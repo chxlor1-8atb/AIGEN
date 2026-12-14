@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 
 import {tela,variants,modelStatus} from './models.mjs'
+import {episodeSize} from './public/plan.js'
 
 const run = promisify(execFile)
 
@@ -23,7 +24,9 @@ export async function capabilities() {
   const smoothModes = []
   if (available && names.has('framerate')) smoothModes.push('light')
   if (available && names.has('minterpolate')) smoothModes.push('motion')
-  return {mp4,smoothModes,...models}
+  const upscale=available && names.has('scale') && names.has('setsar')
+  const clarity=available && names.has('cas')
+  return {mp4,smoothModes,upscale,clarity,...models}
 }
 
 // Wait for close even on cancellation so the next job cannot overlap this process.
@@ -89,10 +92,11 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   })
   if (board) {
     // Tela has exited and released its GPU allocations before FFmpeg starts.
+    const {width,height}=episodeSize(board.picture.ratio,board.picture.resolution)
     await finishEpisode(dir,board.schedule,board.smoothing,signal,progress=>{
-      report({label:'ปรับภาพเป็น 60 fps · '+Math.floor(progress*100)+'%',
+      report({label:'ปรับภาพ '+width+' × '+height+' · 60 fps · '+Math.floor(progress*100)+'%',
               fraction:share+(1-share)*progress,renderFraction:1})
-    })
+    },board.picture)
   }
 }
 
@@ -103,31 +107,41 @@ const interpolation = {
 
 async function videoInfo(path,signal) {
   const {stdout}=await run('ffprobe',['-v','error','-select_streams','v:0',
-    '-show_entries','stream=nb_frames,avg_frame_rate,duration','-of','json',path],
+    '-show_entries','stream=width,height,nb_frames,avg_frame_rate,duration','-of','json',path],
     {signal,timeout:30000,windowsHide:true})
   return JSON.parse(stdout).streams[0]
 }
 
-export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{}){
+export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{},picture){
   const {target,outputFrames,outputFps,seconds}=schedule
   if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
   const result=join(dir,'video.mp4')
   const raw=join(dir,'source-24.mp4')
   const source=await videoInfo(result,signal)
   if (!(Number(source?.nb_frames)>=target)) throw Error('Incomplete source episode')
+  const resize=picture && picture.resolution!=='native'
+  const size=picture ? episodeSize(picture.ratio,picture.resolution) : source
+  if (source.width*size.height!==source.height*size.width) throw Error('Unexpected source aspect ratio')
+  if (!resize && source.width!==size.width) throw Error('Unexpected native episode size')
   await rename(result,raw)
   progress(0)
   // Both interpolators need future frames. Pad only the end of the trimmed input,
   // then stop exactly at the requested frame count. No second encode for trimming.
-  const filter=['trim=end_frame='+target,'settb=1/24','setpts=N','tpad=stop_mode=clone:stop=3',
-    interpolation[smoothing]+':fps='+outputFps].join(',')
+  // Sharpen only the luma of source frames. Keep motion analysis at native
+  // resolution so its frame buffers do not grow with the requested output.
+  const filters=['trim=end_frame='+target,'settb=1/24','setpts=N']
+  if (picture?.clarity) filters.push('cas=strength=0.2:planes=1')
+  filters.push('tpad=stop_mode=clone:stop=3',interpolation[smoothing]+':fps='+outputFps)
+  if (resize) filters.push('scale='+size.width+':'+size.height+':flags=lanczos:param0=2','setsar=1')
+  const buffering=resize ? 'rc-lookahead=2:sync-lookahead=0:bframes=2:ref=1' : 'rc-lookahead=5'
   await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2','-i',raw,
-    '-map','0:v:0','-an','-frames:v',String(outputFrames),'-vf',filter,'-fps_mode','passthrough',
+    '-map','0:v:0','-an','-frames:v',String(outputFrames),'-vf',filters.join(','),'-fps_mode','passthrough',
     '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','2',
-    '-x264-params','rc-lookahead=5','-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
+    '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
     if(line.startsWith('frame='))progress(Math.min(.99,Number(line.slice(6))/outputFrames))
   })
   const output=await videoInfo(result,signal)
+  if (output.width!==size.width || output.height!==size.height) throw Error('Unexpected episode size')
   const [num,den]=output.avg_frame_rate.split('/').map(Number)
   if (Number(output.nb_frames)!==outputFrames || num/den!==outputFps ||
       !(Math.abs(Number(output.duration)-seconds)<.001)) throw Error('Unexpected episode timing')

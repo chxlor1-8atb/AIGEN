@@ -1,6 +1,20 @@
 // Shared by the renderers and the UI. All positions are frame counts, never wall time.
 export const sizes = [[1280,720],[1024,1024],[720,1280]]
 const h3Sizes = [[1024,576],[768,768],[576,1024]]
+// Square presets have the same pixel budget as the corresponding 16:9 output.
+const episodeSizes = {
+  native:h3Sizes,
+  hd:[[1280,720],[960,960],[720,1280]],
+  fullhd:[[1920,1080],[1440,1440],[1080,1920]]
+}
+
+export function episodeSize(ratio, resolution) {
+  if (![0,1,2].includes(ratio) || typeof resolution!=='string' || !Object.hasOwn(episodeSizes,resolution))
+    throw Error('Invalid episode resolution')
+  const [width,height]=episodeSizes[resolution][ratio]
+  return {width,height}
+}
+
 export const durations = [4,8,15,30,60]
 
 export function planVideo(engine, seconds, ratio) {

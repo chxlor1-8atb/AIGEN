@@ -3,7 +3,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createReadStream} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
-import {planVideo,episodePlan} from './public/plan.js'
+import {planVideo,episodePlan,episodeSize} from './public/plan.js'
 import {renderZoom,renderTela,capabilities,execute} from './render.mjs'
 
 import {convertModel} from './models.mjs'
@@ -25,7 +25,8 @@ async function readOptions(req) {
     parts.push(part)
   }
   const form = await new Response(Buffer.concat(parts),{headers}).formData()
-  const plan = planVideo(form.get('engine'), Number(form.get('seconds')), Number(form.get('ratio')))
+  const ratio = Number(form.get('ratio'))
+  const plan = planVideo(form.get('engine'), Number(form.get('seconds')), ratio)
   const text = form.get('text')
   const budget = form.get('budget')
   const image = form.get('image')
@@ -34,13 +35,15 @@ async function readOptions(req) {
   const format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
-    const {prompts,seed,seconds,cadence,smoothing='light'} = JSON.parse(form.get('board'))
+    const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false} = JSON.parse(form.get('board'))
+    episodeSize(ratio,resolution)
+    if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
     const schedule=episodePlan(seconds,cadence)
     if (!status.smoothModes.includes(smoothing) || plan.engine!=='tela' || cadence!==Number(form.get('seconds')) ||
         !Number.isInteger(seed) || seed<0 || seed>2000000000 ||
         !Array.isArray(prompts) || prompts.length!==schedule.shots.length ||
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
-    board={prompts,seed,schedule,smoothing}
+    board={prompts,seed,schedule,smoothing,picture:{ratio,resolution,clarity}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()

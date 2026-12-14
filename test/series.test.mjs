@@ -5,7 +5,7 @@ import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {newProject,assess,context,boardFor,beats,validateProject,cueSheet} from '../public/story.js'
-import {episodePlan,planVideo} from '../public/plan.js'
+import {episodePlan,episodeSize,planVideo} from '../public/plan.js'
 import {targetFor,checkWeights} from '../models.mjs'
 import {telaArguments,finishEpisode} from '../render.mjs'
 
@@ -79,6 +79,20 @@ test('all supported durations fit the H3 grid and reach the requested final fram
   assert.throws(()=>episodePlan(60,0))
 })
 
+test('episode sizes keep H3 proportions and bound the number of pixels for each preset',()=>{
+  for(const ratio of [0,1,2]){
+    const {width,height}=planVideo('tela',8,ratio)
+    assert.deepEqual(episodeSize(ratio,'native'),{width,height})
+    for(const [preset,pixels] of [['hd',1280*720],['fullhd',1920*1080]]){
+      const size=episodeSize(ratio,preset)
+      assert.equal(size.width*height,size.height*width)
+      assert.equal(size.width*size.height,pixels)
+    }
+  }
+  for(const value of ['__proto__','hd,scale=2:2','4k',['hd'],null])assert.throws(()=>episodeSize(0,value))
+  for(const ratio of [-1,3,'1',null])assert.throws(()=>episodeSize(ratio,'hd'))
+})
+
 test('GPU selection and storyboard render flags',()=>{
   for(const cc of [86,89,120,121]){
     const f=targetFor(cc)
@@ -122,6 +136,29 @@ test('final MP4 meets the requested duration after H3 rounding',async t=>{
   assert.equal(Number(probe.streams[0].duration),61)
   assert.equal(Number(probe.streams[0].nb_read_frames),3660)
   assert.equal(probe.streams[0].avg_frame_rate,'60/1')
+})
+
+test('HD portrait export keeps square pixels and exact timing with sharpening enabled',async t=>{
+  if(process.env.TEST_FFMPEG!=='1')return t.skip('Run with TEST_FFMPEG=1')
+  const dir=await mkdtemp(join(tmpdir(),'aigen-portrait-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const file=join(dir,'video.mp4')
+  const schedule=episodePlan(5)
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','testsrc2=size=90x160:r=24',
+    '-frames:v',String(schedule.target+schedule.trim),'-threads','1','-c:v','libx264',file])
+  const render=(ratio,resolution='hd')=>finishEpisode(dir,schedule,'light',new AbortController().signal,undefined,
+    {ratio,resolution,clarity:true})
+  await assert.rejects(render(0),/aspect ratio/)
+  await assert.rejects(render(2,'native'),/native episode size/)
+  await render(2)
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries',
+    'stream=width,height,sample_aspect_ratio,nb_read_frames,avg_frame_rate,duration','-of','json',file]))
+  const video=probe.streams[0]
+  assert.deepEqual([video.width,video.height],[720,1280])
+  assert.equal(video.sample_aspect_ratio,'1:1')
+  assert.equal(video.avg_frame_rate,'60/1')
+  assert.equal(Number(video.nb_read_frames),300)
+  assert.equal(Number(video.duration),5)
 })
 
 test('example project imports and its 22 directions match the published SRT',async()=>{

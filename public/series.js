@@ -1,4 +1,4 @@
-import {episodePlan,planVideo,timecode} from './plan.js'
+import {episodePlan,episodeSize,planVideo,timecode} from './plan.js'
 import {newProject,validateProject,beats,boardFor,context,assess,cueSheet} from './story.js'
 import {fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
@@ -78,11 +78,10 @@ function showShot(){
 }
 function timeline(){
   schedule=duration()
-  const {seconds,shots,outputFrames,outputFps}=schedule
+  const {seconds,shots}=schedule
   const total=project.episodes.reduce((n,e)=>n+e.seconds,0)
   $('timingInfo').textContent=timecode(seconds)+' · '+shots.length+' ช็อต · ทั้งเรื่อง '+timecode(total)
-  $('estimate').textContent='MP4 · '+timecode(seconds)+' · '+outputFps+' fps · '+
-    outputFrames.toLocaleString('en-US')+' เฟรม · ไม่มีเสียง'
+  showPicture()
   const selected=Math.max(0,$('shotList').selectedIndex)
   $('shotList').replaceChildren(...shots.map(({start,part},i)=>
     new Option((i+1)+' · '+timecode(Math.floor(start/24))+' · '+names[part],i)))
@@ -275,6 +274,31 @@ $('reference').onchange=async()=>{
   finally{$('reference').value=''}
 }
 
+function showPicture(){
+  const ratio=$('ratio').selectedIndex
+  const resolution=$('resolution').value
+  const names={native:'ต้นฉบับ',hd:'HD',fullhd:'Full HD'}
+  for(const option of $('resolution').options){
+    const {width,height}=episodeSize(ratio,option.value)
+    option.textContent=names[option.value]+' · '+width+' × '+height
+  }
+  const {width,height}=episodeSize(ratio,resolution)
+  const {seconds,outputFrames,outputFps}=schedule
+  $('estimate').textContent='MP4 · '+width+' × '+height+' · '+timecode(seconds)+' · '+outputFps+' fps · '+
+    outputFrames.toLocaleString('en-US')+' เฟรม · ไม่มีเสียง'
+  $('sizeHint').textContent=!status.upscale?'ตัวเลือกอัปสเกลต้องใช้ FFmpeg ที่มี scale และ setsar':
+    resolution==='native'?'ใช้ขนาดที่ Tela สร้าง ประหยัดที่สุด':
+    resolution==='hd'?'แนะนำสำหรับเครื่องสเปกจำกัด · ขยายด้วย CPU หลังสร้างเฟรมกลาง':
+    'ให้ภาพใหญ่ขึ้น แต่ใช้ CPU หน่วยความจำ และพื้นที่ดิสก์มากกว่า HD'
+  $('clarityHint').textContent=status.clarity?'เพิ่มความคมตามคอนทราสต์ของภาพ ปิดหากขอบภาพเด่นเกินไปหรือเห็นเม็ดรบกวน':'ต้องมีฟิลเตอร์ cas ใน FFmpeg'
+}
+$('ratio').onchange=showPicture
+$('resolution').onchange=()=>{
+  localStorage.setItem('aigen.resolution',$('resolution').value)
+  showPicture()
+}
+$('clarity').onchange=()=>localStorage.setItem('aigen.clarity',String($('clarity').checked))
+
 function smoothHint(){
   const message=$('smoothing').value==='motion' ?
     'คำนวณทิศทางระหว่างเฟรม ใช้เวลานานขึ้น ตรวจขอบตัวละครในฉากเร็ว' :
@@ -288,6 +312,12 @@ $('smoothing').onchange=()=>{
 }
 function configure(data){
   status=data
+  const resolution=localStorage.getItem('aigen.resolution')
+  $('resolution').disabled=!data.upscale
+  $('resolution').value=data.upscale && ['native','hd','fullhd'].includes(resolution) ? resolution : data.upscale?'hd':'native'
+  $('clarity').disabled=!data.clarity
+  $('clarity').checked=!!data.clarity && localStorage.getItem('aigen.clarity')!=='false'
+  showPicture()
   const modes=data.smoothModes||[]
   const saved=localStorage.getItem('aigen.smoothing')
   for(const option of $('smoothing').options)option.disabled=!modes.includes(option.value)
@@ -377,7 +407,9 @@ $('draft').onclick=()=>{
 $('create').onclick=()=>job('กำลังเตรียมตอน',async signal=>{
   const ratio=$('ratio').selectedIndex
   const {width,height}=planVideo('tela',ep().cadence,ratio)
-  const board={...boardFor(project,index),smoothing:$('smoothing').value}
+  const board={...boardFor(project,index),smoothing:$('smoothing').value,
+    resolution:$('resolution').value,clarity:$('clarity').checked}
+  const size=episodeSize(ratio,board.resolution)
   let canvas
   if(project.reference){
     const image=new Image()
@@ -392,7 +424,7 @@ $('create').onclick=()=>job('กำลังเตรียมตอน',async s
   movie=URL.createObjectURL(blob)
   document.querySelector('video').src=movie
   $('save').href=movie
-  $('save').download='AIGEN-EP'+(index+1)+'-'+$('format').value+'-60fps.mp4'
+  $('save').download='AIGEN-EP'+(index+1)+'-'+$('format').value+'-'+size.width+'x'+size.height+'-60fps.mp4'
   $('save').textContent='ดาวน์โหลด '+$('save').download
   $('result').hidden=false
   $('result').scrollIntoView({block:'nearest'})
