@@ -1,0 +1,31 @@
+import {createServer} from 'node:http'
+import {readFile} from 'node:fs/promises'
+import {engines,videoRequest} from './video-api.mjs'
+const types=new Map([['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
+const key=process.env.OPENAI_API_KEY
+createServer(async(req,res)=>{
+ const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
+ const path=req.url==='/'?'/index.html':req.url
+ try{
+  if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
+  if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,...await engines}))
+  if(path==='/api/video'||path.startsWith('/api/video/'))return await videoRequest(req,res)
+  if(path!=='/api/image'||!key)return send(404,'text/plain','Unavailable')
+  if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']!=='same-origin')return send(403,'text/plain','Forbidden')
+  let body=''
+  req.setEncoding('utf8')
+  for await(const part of req){
+   body+=part
+   if(body.length>12000)return send(413,'text/plain','Too large')
+  }
+  const {text,ratio}=JSON.parse(body)
+  if(typeof text!=='string'||!text.trim()||text.length>1500||![0,1,2].includes(ratio))return send(400,'text/plain','Invalid input')
+  const response=await fetch('https://api.openai.com/v1/images/generations',{
+   method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+   body:JSON.stringify({model:'gpt-image-1',prompt:text,size:['1536x1024','1024x1024','1024x1536'][ratio],quality:'medium'}),
+   signal:AbortSignal.timeout(180000)
+  })
+  if(!response.ok)return send(response.status,'text/plain','Generation failed')
+  send(200,'image/png',Buffer.from((await response.json()).data[0].b64_json,'base64'))
+ }catch{send(502,'text/plain','Request failed')}
+}).listen(3000,'127.0.0.1')

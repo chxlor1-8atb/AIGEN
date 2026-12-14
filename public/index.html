@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIGEN Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css">
+<header><strong><i>✦</i> AIGEN</strong><span>สตูดิโอ</span><small id="status">● พร้อมใช้งานในเครื่อง</small></header>
+<main>
+<section>
+<h1>สร้างผลงาน</h1>
+<nav><button class="active">รูปภาพ</button><button>ข้อความ → วิดีโอ</button><button>ภาพ → วิดีโอ</button></nav>
+<form id="controls">
+<div id="videoMode" hidden>
+<label for="renderer">วิธีสร้างวิดีโอ</label>
+<select id="renderer">
+<option value="mp4" disabled>ซูมต่อเนื่อง · MP4</option>
+<option value="tela" disabled>Tela AI · MiniMax-H3 INT8</option>
+<option value="webm" selected>ซูมในเบราว์เซอร์ · WebM</option>
+</select>
+<small id="availability"></small>
+</div>
+<div id="textMode">
+<div id="stillEngine">
+<label for="engine">เครื่องมือสร้างภาพ</label>
+<select id="engine"><option>วาดวิวภูเขาในเครื่อง</option><option disabled>OpenAI · ยังไม่มี API key</option></select>
+</div>
+<label for="promptBox">คำอธิบายภาพ <button type="button" id="idea">สุ่มไอเดีย</button></label>
+<textarea id="promptBox" maxlength="1500" required>ดวงอาทิตย์สีทองเหนือทิวเขาสีม่วง ทะเลหมอกยามเย็นและป่าสน</textarea>
+<small id="hint">ข้อความกำหนดรูปทรงภูเขา ลองใส่คำว่า ทะเล ดาว หรือ หิมะ</small>
+</div>
+<div id="upload" hidden><label for="file">เลือกรูปต้นฉบับ</label><input type="file" accept="image/png,image/jpeg,image/webp" id="file"></div>
+<div id="palette"><label>โทนสี</label><div class="row" id="colors"></div></div>
+<label>สัดส่วนภาพ</label><div class="row" id="ratios"><button type="button" class="active">16:9</button><button type="button">1:1</button><button type="button">9:16</button></div>
+<div id="motion" hidden>
+<div class="row">
+<div><label for="seconds">ความยาว</label><select id="seconds"></select></div>
+<div id="budgetBox" hidden>
+<label for="budget">จำกัด VRAM</label>
+<select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select>
+</div>
+</div>
+<div class="plan"><b id="schedule"></b><div id="timeline" aria-hidden="true"></div><small id="explain"></small></div>
+</div>
+</form>
+<div id="actions">
+<button type="submit" form="controls" id="create">✦　สร้างภาพ</button>
+<div id="work" hidden>
+<div class="bar"><span id="phase" role="status"></span><button type="button" id="cancel">ยกเลิก</button></div>
+<progress id="progress" aria-label="ความคืบหน้า" max="100"></progress>
+</div>
+<div role="alert" id="error"></div></div>
+</section>
+<article><div class="bar"><b>ตัวอย่างผลงาน</b><a id="save" download>⇩　ดาวน์โหลด</a></div>
+<div id="stage"></div>
+<div class="bar"><small id="info"></small><button id="expand">⛶　เต็มจอ</button></div>
+<h3>ผลงานล่าสุด <small>เฉพาะหน้านี้</small></h3><div id="historyList"></div>
+</article></main>
+<script type="module" src="studio.js"></script></html>
