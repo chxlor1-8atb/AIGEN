@@ -7,7 +7,7 @@ import {join} from 'node:path'
 import {newProject,assess,context,boardFor,beats,validateProject,cueSheet} from '../public/story.js'
 import {episodePlan,planVideo} from '../public/plan.js'
 import {targetFor,checkWeights} from '../models.mjs'
-import {telaArguments,finishDuration} from '../render.mjs'
+import {telaArguments,finishEpisode} from '../render.mjs'
 
 test('120-episode plan carries state across the full season and JSON round-trip',()=>{
   const p=validateProject(JSON.parse(JSON.stringify(newProject())))
@@ -56,7 +56,9 @@ test('per-episode duration and deterministic shot seeds are independent',()=>{
 test('all supported durations fit the H3 grid and reach the requested final frame',()=>{
   for(const cadence of [4,8,15]){
     for(let seconds=5;seconds<=10800;seconds++){
-      const {target,trim,shots}=episodePlan(seconds,cadence)
+      const {target,trim,shots,outputFrames,outputFps}=episodePlan(seconds,cadence)
+      assert.equal(outputFps,60)
+      assert.equal(outputFrames,seconds*60)
       const last=shots.at(-1)
       assert.ok(shots.length>=3 && trim>=0 && trim<17)
       assert.equal(last.start+last.frames-trim,target)
@@ -115,10 +117,11 @@ test('final MP4 meets the requested duration after H3 rounding',async t=>{
   assert.ok(trim>0)
   const file=join(dir,'video.mp4')
   execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=size=128x72:r=24','-frames:v',String(target+trim),'-threads','2',file])
-  await finishDuration(dir,target,new AbortController().signal)
-  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries','stream=nb_read_frames,duration','-of','json',file]))
+  await finishEpisode(dir,episodePlan(61),'light',new AbortController().signal)
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries','stream=nb_read_frames,duration,avg_frame_rate','-of','json',file]))
   assert.equal(Number(probe.streams[0].duration),61)
-  assert.equal(Number(probe.streams[0].nb_read_frames),1464)
+  assert.equal(Number(probe.streams[0].nb_read_frames),3660)
+  assert.equal(probe.streams[0].avg_frame_rate,'60/1')
 })
 
 test('example project imports and its 22 directions match the published SRT',async()=>{
@@ -131,3 +134,35 @@ test('example project imports and its 22 directions match the published SRT',asy
   assert.equal(Object.keys(p.episodes[0].directions).length,22)
   assert.equal(cueSheet(p,0),await read('AIGEN-EP01.srt'))
 })
+
+for (const mode of ['light','motion']) {
+  test('60 fps '+mode+' interpolates on a moving chart, protects a hard cut and has no timestamp gaps',async t=>{
+    if(process.env.TEST_FFMPEG!=='1')return t.skip('Run with TEST_FFMPEG=1')
+    const dir=await mkdtemp(join(tmpdir(),'aigen-motion-'))
+    t.after(()=>rm(dir,{recursive:true,force:true}))
+    const file=join(dir,'video.mp4')
+    const schedule=episodePlan(7)
+    assert.equal(schedule.trim,0)
+    // A moving bright block on black, followed by a hard cut to white at 4 seconds.
+    const chart='nullsrc=size=128x72:rate=24,geq=lum=if(gte(N\\,96)\\,235\\,if(between(X\\,mod(5*N\\,88)+8\\,mod(5*N\\,88)+32)\\,200\\,16)):cb=128:cr=128'
+    execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',chart,'-frames:v','168','-threads','1','-c:v','libx264','-crf','0',file])
+    const signal = new AbortController().signal
+    const log=[]
+    await finishEpisode(dir,schedule,mode,signal,n=>log.push(n))
+    assert.equal(log[0],0)
+    assert.equal(log.at(-1),1)
+    assert.ok(log.every((n,i)=>i===0||n>=log[i-1]))
+    const stamps=JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','frame=best_effort_timestamp_time','-of','json',file])).frames
+    assert.equal(stamps.length,420)
+    stamps.forEach((frame,i)=>assert.ok(Math.abs(Number(frame.best_effort_timestamp_time)-i/60)<.00001))
+    const pixels=execFileSync('ffmpeg',['-v','error','-i',file,'-f','rawvideo','-pix_fmt','gray','-'],{maxBuffer:6000000})
+    const row=i=>pixels.subarray((i*72+32)*128,(i*72+33)*128)
+    const center=i=>row(i).reduce((sum,v,x)=>sum+v*x,0)/row(i).reduce((sum,v)=>sum+v,0)
+    // Frame 11 falls between original frames 4 and 5. Duplicating either frame fails.
+    assert.ok(center(11)>center(10)+0.5 && center(11)<center(10)+4.5)
+    for(let i=237;i<243;i++){
+      const luma=row(i).reduce((sum,v)=>sum+v,0)/128
+      assert.ok(luma<60 || luma>230,'unexpected cross-fade at '+i)
+    }
+  })
+}

@@ -34,13 +34,13 @@ async function readOptions(req) {
   const format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
-    const {prompts,seed,seconds,cadence} = JSON.parse(form.get('board'))
+    const {prompts,seed,seconds,cadence,smoothing='light'} = JSON.parse(form.get('board'))
     const schedule=episodePlan(seconds,cadence)
-    if (plan.engine!=='tela' || cadence!==Number(form.get('seconds')) ||
+    if (!status.smoothModes.includes(smoothing) || plan.engine!=='tela' || cadence!==Number(form.get('seconds')) ||
         !Number.isInteger(seed) || seed<0 || seed>2000000000 ||
         !Array.isArray(prompts) || prompts.length!==schedule.shots.length ||
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
-    board={prompts,seed,schedule}
+    board={prompts,seed,schedule,smoothing}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()

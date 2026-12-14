@@ -78,11 +78,11 @@ function showShot(){
 }
 function timeline(){
   schedule=duration()
-  const {seconds,shots,trim,target}=schedule
+  const {seconds,shots,outputFrames,outputFps}=schedule
   const total=project.episodes.reduce((n,e)=>n+e.seconds,0)
   $('timingInfo').textContent=timecode(seconds)+' · '+shots.length+' ช็อต · ทั้งเรื่อง '+timecode(total)
-  $('estimate').textContent='MP4 · '+timecode(seconds)+' · 24 fps · '+target+' เฟรม · ไม่มีเสียง'+
-    (trim?' · ตัดส่วนเกิน '+trim+' เฟรมด้วย FFmpeg':'')
+  $('estimate').textContent='MP4 · '+timecode(seconds)+' · '+outputFps+' fps · '+
+    outputFrames.toLocaleString('en-US')+' เฟรม · ไม่มีเสียง'
   const selected=Math.max(0,$('shotList').selectedIndex)
   $('shotList').replaceChildren(...shots.map(({start,part},i)=>
     new Option((i+1)+' · '+timecode(Math.floor(start/24))+' · '+names[part],i)))
@@ -129,8 +129,9 @@ function update(){
   $('detailsCount').textContent='กำกับแล้ว '+(schedule.shots.length-remaining)+' / '+schedule.shots.length+' ช็อต · AI เติมเฉพาะช่องว่าง ครั้งละไม่เกิน 6 ช็อต'
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
-  $('create').disabled=!!status.telaIssue||!!errors.length||(!status.mp4&&schedule.trim>0)
-  $('videoHint').textContent=status.telaIssue||(!status.mp4&&schedule.trim?'ต้องใช้ FFmpeg พร้อม libx264 เพื่อตัดเฟรมส่วนเกิน':'ระบบส่งเฟรมท้ายต่อไปยังช็อตถัดไป เปิดหน้านี้ไว้จนเสร็จ')
+  const ready=status.smoothModes?.includes($('smoothing').value)
+  $('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  $('videoHint').textContent=status.telaIssue||(!ready?'ต้องใช้ ffprobe และ FFmpeg พร้อม libx264, tpad และฟิลเตอร์เพิ่มเฟรม':'ระบบส่งเฟรมท้ายต่อไปยังช็อตถัดไป เปิดหน้านี้ไว้จนเสร็จ')
 }
 
 function openEpisode(i){
@@ -274,8 +275,25 @@ $('reference').onchange=async()=>{
   finally{$('reference').value=''}
 }
 
+function smoothHint(){
+  const message=$('smoothing').value==='motion' ?
+    'คำนวณทิศทางระหว่างเฟรม ใช้เวลานานขึ้น ตรวจขอบตัวละครในฉากเร็ว' :
+    'ผสมภาพข้างเคียง ใช้ทรัพยากรน้อยกว่า แต่อาจเห็นเงาซ้อนในฉากเร็ว'
+  $('smoothHint').textContent='Tela สร้างที่ 24 fps แล้ว CPU เพิ่มเป็น 60 fps · '+message
+}
+$('smoothing').onchange=()=>{
+  localStorage.setItem('aigen.smoothing',$('smoothing').value)
+  smoothHint()
+  update()
+}
 function configure(data){
   status=data
+  const modes=data.smoothModes||[]
+  const saved=localStorage.getItem('aigen.smoothing')
+  for(const option of $('smoothing').options)option.disabled=!modes.includes(option.value)
+  $('smoothing').disabled=!modes.length
+  $('smoothing').value=modes.includes(saved)?saved:modes[0]||'light'
+  smoothHint()
   $('gpu').textContent=data.gpu||data.telaIssue
   fillFormats($('format'),data)
   $('format').disabled=!data.formats?.length
@@ -359,7 +377,7 @@ $('draft').onclick=()=>{
 $('create').onclick=()=>job('กำลังเตรียมตอน',async signal=>{
   const ratio=$('ratio').selectedIndex
   const {width,height}=planVideo('tela',ep().cadence,ratio)
-  const board=boardFor(project,index)
+  const board={...boardFor(project,index),smoothing:$('smoothing').value}
   let canvas
   if(project.reference){
     const image=new Image()
@@ -374,7 +392,7 @@ $('create').onclick=()=>job('กำลังเตรียมตอน',async s
   movie=URL.createObjectURL(blob)
   document.querySelector('video').src=movie
   $('save').href=movie
-  $('save').download='AIGEN-EP'+(index+1)+'-'+$('format').value+'.mp4'
+  $('save').download='AIGEN-EP'+(index+1)+'-'+$('format').value+'-60fps.mp4'
   $('save').textContent='ดาวน์โหลด '+$('save').download
   $('result').hidden=false
   $('result').scrollIntoView({block:'nearest'})

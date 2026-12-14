@@ -98,6 +98,12 @@
    <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
    <div><label for="budget">VRAM</label><select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
   </div>
+  <label for="smoothing">ภาพเคลื่อนไหว · 60 fps ทุกตอน</label>
+  <select id="smoothing">
+    <option value="light">ประหยัด · ผสมเฟรม</option>
+    <option value="motion">ชดเชยการเคลื่อนไหว · ใช้ CPU มากขึ้น</option>
+  </select>
+  <small id="smoothHint"></small>
   <div id="timeline"><span></span><span></span><span></span></div>
   <small id="estimate"></small>
   <button id="create" disabled>สร้างตอนนี้เป็น MP4</button>

@@ -1,6 +1,6 @@
 import {spawn, execFile} from 'node:child_process'
 import {promisify} from 'node:util'
-import {writeFile, unlink,rename} from 'node:fs/promises'
+import {writeFile, unlink, rename} from 'node:fs/promises'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 
@@ -9,12 +9,21 @@ import {tela,variants,modelStatus} from './models.mjs'
 const run = promisify(execFile)
 
 export async function capabilities() {
-  const [mp4,models] = await Promise.all([
+  const [mp4,models,filters,probe] = await Promise.all([
     run('ffmpeg',['-hide_banner','-encoders'],{timeout:5000,windowsHide:true})
       .then(({stdout}) => /\blibx264\b/.test(stdout)).catch(() => false),
-    modelStatus()
+    modelStatus(),
+    run('ffmpeg',['-hide_banner','-filters'],{timeout:5000,windowsHide:true})
+      .then(({stdout})=>stdout).catch(()=>''),
+    run('ffprobe',['-version'],{timeout:5000,windowsHide:true}).then(()=>true).catch(()=>false)
   ])
-  return {mp4,...models}
+  // Match filter names, not descriptions such as "Force constant framerate".
+  const names = new Set(filters.split('\n').map(row=>row.trim().split(/\s+/)[1]))
+  const available = mp4 && probe && ['tpad','trim','setpts','settb'].every(name=>names.has(name))
+  const smoothModes = []
+  if (available && names.has('framerate')) smoothModes.push('light')
+  if (available && names.has('minterpolate')) smoothModes.push('motion')
+  return {mp4,smoothModes,...models}
 }
 
 // Wait for close even on cancellation so the next job cannot overlap this process.
@@ -61,11 +70,14 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   report({label:'กำลังโหลด MiniMax-H3'})
   let shot=0
   const total=board ? board.prompts.length : 1
+  // Keep progress monotonic while reserving a separate stage for post-processing.
+  const share=board ? 0.85 : 1
+  const renderProgress = fraction=>({fraction:share*fraction,renderFraction:fraction})
   await execute(tela,telaArguments(dir,plan,image,budget,format,!!board),signal,line => {
     const finished = /^shot i=(\d+)\//.exec(line)
     if (board && finished) {
       shot=Number(finished[1])
-      report({label:'สร้างฉากแล้ว '+shot+' / '+total,fraction:shot/total})
+      report({label:'สร้างฉากแล้ว '+shot+' / '+total,...renderProgress(shot/total)})
       return
     }
     const match = /phase=seq window=(\d+)\/(\d+) step=(\d+)\/(\d+)/.exec(line)
@@ -73,23 +85,54 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
     const [,index,count,step,steps] = match.map(Number)
     const prefix = board ? 'ฉาก '+(shot+1)+' / '+total+' · ' : ''
     report({index:index-1,label:prefix+'ช่วง '+index+' / '+count+' · ขั้น '+step+' / '+steps,
-            fraction:(shot+(index-1+step/steps)/count)/total})
+            ...renderProgress((shot+(index-1+step/steps)/count)/total)})
   })
-  if (board?.schedule.trim) {
-    report({label:'กำลังตัดเฟรมส่วนเกินให้ตรงเวลา',fraction:1})
-    await finishDuration(dir,board.schedule.target,signal)
+  if (board) {
+    // Tela has exited and released its GPU allocations before FFmpeg starts.
+    await finishEpisode(dir,board.schedule,board.smoothing,signal,progress=>{
+      report({label:'ปรับภาพเป็น 60 fps · '+Math.floor(progress*100)+'%',
+              fraction:share+(1-share)*progress,renderFraction:1})
+    })
   }
 }
 
-export async function finishDuration(dir,frames,signal){
+const interpolation = {
+  light:'framerate=flags=scd',
+  motion:'minterpolate=mi_mode=mci:mc_mode=obmc:me_mode=bilat:me=ds:mb_size=16:search_param=8:scd=fdiff'
+}
+
+async function videoInfo(path,signal) {
+  const {stdout}=await run('ffprobe',['-v','error','-select_streams','v:0',
+    '-show_entries','stream=nb_frames,avg_frame_rate,duration','-of','json',path],
+    {signal,timeout:30000,windowsHide:true})
+  return JSON.parse(stdout).streams[0]
+}
+
+export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{}){
+  const {target,outputFrames,outputFps,seconds}=schedule
+  if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
   const result=join(dir,'video.mp4')
-  const raw=join(dir,'untrimmed.mp4')
+  const raw=join(dir,'source-24.mp4')
+  const source=await videoInfo(result,signal)
+  if (!(Number(source?.nb_frames)>=target)) throw Error('Incomplete source episode')
   await rename(result,raw)
-  await execute('ffmpeg',['-nostdin','-loglevel','error','-threads','2','-i',raw,
-    '-an','-frames:v',String(frames),'-vf','settb=1/24,setpts=N','-r','24',
-    '-c:v','libx264','-preset','veryfast','-crf','14','-pix_fmt','yuv420p','-threads','2',
-    '-movflags','+faststart',result],signal,()=>{})
+  progress(0)
+  // Both interpolators need future frames. Pad only the end of the trimmed input,
+  // then stop exactly at the requested frame count. No second encode for trimming.
+  const filter=['trim=end_frame='+target,'settb=1/24','setpts=N','tpad=stop_mode=clone:stop=3',
+    interpolation[smoothing]+':fps='+outputFps].join(',')
+  await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2','-i',raw,
+    '-map','0:v:0','-an','-frames:v',String(outputFrames),'-vf',filter,'-fps_mode','passthrough',
+    '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','2',
+    '-x264-params','rc-lookahead=5','-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
+    if(line.startsWith('frame='))progress(Math.min(.99,Number(line.slice(6))/outputFrames))
+  })
+  const output=await videoInfo(result,signal)
+  const [num,den]=output.avg_frame_rate.split('/').map(Number)
+  if (Number(output.nb_frames)!==outputFrames || num/den!==outputFps ||
+      !(Math.abs(Number(output.duration)-seconds)<.001)) throw Error('Unexpected episode timing')
   await unlink(raw)
+  progress(1)
 }
 
 // Sample a continuous camera path at subpixel positions. Using absolute frame

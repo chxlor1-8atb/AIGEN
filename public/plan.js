@@ -17,6 +17,10 @@ export function planVideo(engine, seconds, ratio) {
   return {engine, frames, fps, width, height, span, overlap, count}
 }
 
+// Keep H3 timing, shot JSON and SRT on the original clock. Only the final MP4
+// uses the presentation clock, including for projects saved before 60 fps.
+export const episodeFps = 60
+
 // Keep individual shots short. H3 renders 17k+5 frames per shot.
 // Near the preferred cadence, choose the count with the least excess.
 // Rounding up (never down) lets FFmpeg trim the tail to exact duration.
@@ -40,7 +44,7 @@ export function episodePlan(seconds, cadence=8) {
     const frames=5+17*(portion(i+1)-portion(i))
     return {part:Math.floor(i*3/count),start:5*i+17*portion(i),frames}
   })
-  return {seconds,cadence,shots,trim,target}
+  return {seconds,cadence,shots,trim,target,outputFps:episodeFps,outputFrames:seconds*episodeFps}
 }
 
 export function timecode(seconds){

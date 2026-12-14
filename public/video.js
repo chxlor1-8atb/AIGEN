@@ -76,7 +76,7 @@ export async function renderVideo({canvas,text,ratio,seconds,signal,board}) {
         const percent = Math.min(99,Math.floor(event.fraction*100))
         $('progress').value = percent
         const segments = $('timeline').children
-        const index = board ? Math.floor(event.fraction*segments.length) : event.index ?? segments.length
+        const index = board ? Math.floor(event.renderFraction*segments.length) : event.index ?? segments.length
         Array.from(segments).forEach((part,i)=>{
           part.classList.toggle('done', i<index)
           part.classList.toggle('activePart',i===index)
