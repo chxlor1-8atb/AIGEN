@@ -64,3 +64,13 @@ export function episodePlan(seconds, cadence=8) {
 export function timecode(seconds){
   return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
 }
+
+// A continuous shot needs enough frames to trim, even when nearest-grid rounding falls short.
+export function longTake(seconds,ratio) {
+  if (!Number.isInteger(seconds) || seconds<20 || seconds>60) throw Error('Expected 20–60 seconds')
+  const plan=planVideo('tela',8,ratio)
+  const target=seconds*plan.fps
+  const frames=5+17*Math.ceil((target-5)/17)
+  const count=1+Math.ceil((frames-plan.span)/(plan.span-plan.overlap))
+  return {...plan,frames,count,target,seconds,outputFrames:seconds*episodeFps,outputFps:episodeFps}
+}

@@ -1,3 +1,4 @@
+import {openSeries} from './storage.js'
 import {episodePlan,episodeSize,planVideo,timecode} from './plan.js'
 import {newProject,validateProject,beats,boardFor,context,assess,cueSheet} from './story.js'
 import {fillFormats,readEvents} from './models.js'
@@ -13,23 +14,31 @@ const ep=()=>project.episodes[index]
 const locked=()=>index<project.approved
 const names=['เปิดฉาก','จุดเปลี่ยน','ส่งต่อ']
 const duration=()=>episodePlan(ep().seconds,ep().cadence)
-let firstLoadError=false
+let firstLoadError=false,library,saveSequence=0
 try {
-  const raw=localStorage.getItem(key)
-  if(raw)project=validateProject(JSON.parse(raw))
+  library=await openSeries()
+  if(library.project){project=validateProject(library.project);library.project=null}
+  else {
+    const raw=localStorage.getItem(key)
+    if(raw)project=validateProject(JSON.parse(raw))
+  }
   index=Math.min(project.approved,project.episodes.length-1)
 }catch{
   firstLoadError=true
-  $('stored').textContent='เปิดข้อมูลเดิมไม่ได้ โปรดสำรองก่อนแก้ไข'
+  $('stored').textContent='เปิดที่เก็บข้อมูลไม่ได้ โปรดสำรองก่อนแก้ไข'
 }
 
-function persist(){
+async function persist(changed){
+  const seq=++saveSequence
   try {
-    if(firstLoadError)throw Error()
-    localStorage.setItem(key,JSON.stringify(validateProject(project)))
-    $('stored').textContent='บันทึกในเบราว์เซอร์แล้ว'
+    if(firstLoadError||!library)throw Error()
+    if(changed===undefined)validateProject(project)
+    else validateProject({...project,reference:'',approved:0,episodes:[project.episodes[changed]]})
+    $('stored').textContent='กำลังบันทึก…'
+    await library.save(project,changed)
+    if(seq===saveSequence)$('stored').textContent='บันทึกในเบราว์เซอร์แล้ว'
   }catch{
-    $('stored').textContent='บันทึกไม่สำเร็จ กรุณาดาวน์โหลด JSON'
+    if(seq===saveSequence)$('stored').textContent='บันทึกไม่สำเร็จ ดาวน์โหลด JSON ก่อนโหลดหน้าใหม่'
   }
 }
 function feedback(label){
@@ -158,10 +167,10 @@ function openEpisode(i){
   update()
 }
 
-function record(){
+function record(all=false){
   update()
-  if(!issues().length)persist()
-  else $('stored').textContent='มีข้อขัดแย้ง · ยังไม่บันทึก'
+  if(!issues().length)persist(all?undefined:index)
+  else {saveSequence++;$('stored').textContent='มีข้อขัดแย้ง · ยังไม่บันทึก'}
 }
 for(const k of globalFields)$(k).oninput=()=>{
   project[k]=k==='seed'?$(k).valueAsNumber:$(k).value
@@ -207,7 +216,7 @@ $('applyAll').onclick=()=>{
   if(!confirm('ตั้งเวลา '+timecode(seconds)+' และจังหวะช็อตนี้ให้ '+drafts.length+' ตอนที่รอตรวจ? รายละเอียดเดิมจะอยู่ที่หมายเลขช็อตเดิม'))return
   for(const e of drafts)Object.assign(e,{seconds,cadence})
   timeline()
-  record()
+  record(true)
 }
 $('approve').onclick=()=>{
   if(locked()){
@@ -227,7 +236,7 @@ $('json').onchange=async()=>{
   try{
     const file=$('json').files[0]
     if(!file)return
-    if(file.size>12*1024**2)throw Error('ไฟล์ใหญ่เกินไป')
+    if(file.size>64*1024**2)return feedback('นำเข้าไฟล์ได้สูงสุด 64 MiB')
     const loaded=validateProject(JSON.parse(await file.text()))
     if(!confirm('นำเข้า '+loaded.title+' แทนงานในเบราว์เซอร์นี้? โปรดบันทึก JSON เดิมก่อน'))return
     project=loaded
@@ -285,7 +294,7 @@ function showPicture(){
   const {width,height}=episodeSize(ratio,resolution)
   const {seconds,outputFrames,outputFps}=schedule
   $('estimate').textContent='MP4 · '+width+' × '+height+' · '+timecode(seconds)+' · '+outputFps+' fps · '+
-    outputFrames.toLocaleString('en-US')+' เฟรม · ไม่มีเสียง'
+    outputFrames.toLocaleString('en-US')+' เฟรม · '+($('audio').checked?'สร้างเสียง':'ไม่มีเสียง')
   $('sizeHint').textContent=!status.upscale?'ตัวเลือกอัปสเกลต้องใช้ FFmpeg ที่มี scale และ setsar':
     resolution==='native'?'ใช้ขนาดที่ Tela สร้าง ประหยัดที่สุด':
     resolution==='hd'?'แนะนำสำหรับเครื่องสเปกจำกัด · ขยายด้วย CPU หลังสร้างเฟรมกลาง':
@@ -293,6 +302,7 @@ function showPicture(){
   $('clarityHint').textContent=status.clarity?'เพิ่มความคมตามคอนทราสต์ของภาพ ปิดหากขอบภาพเด่นเกินไปหรือเห็นเม็ดรบกวน':'ต้องมีฟิลเตอร์ cas ใน FFmpeg'
 }
 $('ratio').onchange=showPicture
+$('audio').onchange=showPicture
 $('resolution').onchange=()=>{
   localStorage.setItem('aigen.resolution',$('resolution').value)
   showPicture()
@@ -312,6 +322,9 @@ $('smoothing').onchange=()=>{
 }
 function configure(data){
   status=data
+  $('audio').disabled=!(data.audioVae&&data.audioExport)
+  if($('audio').disabled)$('audio').checked=false
+  $('audioHint').textContent=$('audio').disabled?'ต้องมี Audio VAE และ FFmpeg ที่รองรับ AAC':'สร้างเสียงจากคำกำกับแต่ละช็อต ตรวจเสียงที่จุดตัดก่อนเผยแพร่'
   const resolution=localStorage.getItem('aigen.resolution')
   $('resolution').disabled=!data.upscale
   $('resolution').value=data.upscale && ['native','hd','fullhd'].includes(resolution) ? resolution : data.upscale?'hd':'native'
@@ -408,7 +421,7 @@ $('create').onclick=()=>job('กำลังเตรียมตอน',async s
   const ratio=$('ratio').selectedIndex
   const {width,height}=planVideo('tela',ep().cadence,ratio)
   const board={...boardFor(project,index),smoothing:$('smoothing').value,
-    resolution:$('resolution').value,clarity:$('clarity').checked}
+    resolution:$('resolution').value,clarity:$('clarity').checked,audio:$('audio').checked}
   const size=episodeSize(ratio,board.resolution)
   let canvas
   if(project.reference){

@@ -93,7 +93,7 @@
   <small id="review"></small>
  </section>
  <section>
-  <b>เรนเดอร์ตอนนี้</b>
+  <div class="bar"><b>เรนเดอร์ตอนนี้</b><a href="/h3.html">MiniMax H3</a></div>
   <div class="pair">
    <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
    <div><label for="budget">VRAM</label><select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
@@ -113,6 +113,8 @@
     <option value="motion">ชดเชยการเคลื่อนไหว · ใช้ CPU มากขึ้น</option>
   </select>
   <small id="smoothHint"></small>
+  <label class="check"><input type="checkbox" id="audio" disabled> สร้างเสียงพร้อมภาพ</label>
+  <small id="audioHint"></small>
   <div id="timeline"><span></span><span></span><span></span></div>
   <small id="estimate"></small>
   <button id="create" disabled>สร้างตอนนี้เป็น MP4</button>

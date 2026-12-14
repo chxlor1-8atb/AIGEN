@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniMax H3 · AIGEN Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/studio.css">
+<style>
+header,.row{flex-wrap:wrap}main{max-width:1230px;grid-template-columns:minmax(300px,1fr) minmax(0,1.35fr);gap:18px;align-items:start}
+h1{margin-bottom:2px}section{min-width:0}section+section{margin-top:16px}small{display:block;font-size:13px}
+textarea{height:120px}#prompt{height:265px}#seed,input[type=number],input[type=file]{width:100%}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+video,img{width:100%;max-height:60vh;object-fit:contain;border-radius:12px}
+#phase{color:#a4efd7;overflow-wrap:anywhere}#download{display:inline-block;margin-top:8px}
+#convert{margin:12px 0}#hint{margin-top:9px;overflow-wrap:anywhere}#run{margin-top:20px}
+#stop{margin-top:12px}#result[hidden],#stop[hidden]{display:none}textarea:focus-visible{outline-color:#caabff}
+#ratio label,#audioBox{margin-top:14px}#status{color:#d5c5ff}#promptSave{color:#ccc5fa}
+@media(max-width:850px){section{margin-top:14px}header{gap:8px}header a{padding:7px}}
+</style>
+<header><strong><i>✦</i> AIGEN</strong><a href="/">สตูดิโอ</a><a href="/series.html">สตอรีบอร์ดซีรีส์</a><small>MiniMax H3 · ทดลอง</small></header>
+<main>
+<section id="settings">
+<h1>MiniMax H3</h1>
+<small id="status">กำลังตรวจอุปกรณ์…</small>
+<label for="mode">ประเภทงาน</label>
+<select id="mode">
+<option value="fl">ลองเทค · FL2VA</option>
+<option value="ref">ตัวละครจากภาพอ้างอิง · Ref2VA</option>
+<option value="still">ภาพนิ่งความละเอียดสูง · Ref2VA</option>
+<option value="fixStill">FaceFix · ภาพนิ่ง</option>
+<option value="fixVideo">FaceFix · วิดีโอ</option>
+</select>
+<small id="modeHint"></small>
+<div id="sourceBox"><label id="sourceLabel" for="source">ภาพเปิด</label><input type="file" id="source"></div>
+<div id="maskBox" hidden><label for="mask">หน้ากากขาวดำ</label><input type="file" id="mask">
+<small>ขาวคือบริเวณที่แก้ ดำคือส่วนที่เก็บไว้ ขนาดต้องตรงกับต้นฉบับ ไฟล์รวมต่ำกว่า 18 MiB</small></div>
+<div id="dimensions" class="pair">
+<div><label for="ratio">สัดส่วน</label><select id="ratio"><option>แนวนอน</option><option>จัตุรัส</option><option>แนวตั้ง</option></select></div>
+<div id="length"><label for="seconds">ความยาว (วินาที)</label><input type="number" min="20" max="60" step="1" id="seconds" value="20"></div>
+<div id="stillSize" hidden><label for="detail">ขนาดภาพ</label><select id="detail"><option value="2">2 MP</option><option value="4">4 MP</option></select></div>
+</div>
+<small id="estimate"></small>
+<div id="audioBox"><label><input type="checkbox" id="audio"> สร้างเสียงพร้อมภาพ</label><small id="audioHint"></small></div>
+<div class="pair">
+<div><label for="format">โมเดลที่ตรวจพบ</label><select id="format"></select></div>
+<div><label for="budget">งบ VRAM</label><select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
+</div>
+<label for="seed">Seed</label><input type="number" id="seed" min="0" max="2000000000" step="1" value="7312">
+<button id="convert" disabled>แปลงตาม GPU</button>
+<small id="reason"></small>
+</section>
+<div>
+<section id="words">
+<b>คำกำกับ</b>
+<label for="idea">ไอเดียภาษาไทย</label>
+<textarea id="idea" maxlength="2000" placeholder="อธิบายตัวละคร ฉาก กล้อง และอารมณ์"></textarea>
+<div id="lineBox"><label for="line">บทพูดสั้น ๆ ของตัวละครหลักในช่วงแรก (ถ้ามี)</label>
+<input style="width:100%" id="line" maxlength="240" placeholder="ข้าได้ยินเสียงของแม่แล้ว"></div>
+<div class="row" style="margin-top:16px"><button id="translate" disabled>แปลงเป็น H3 Prompt</button><button id="promptSave">บันทึก TXT</button></div>
+<small id="writer"></small>
+<label for="prompt">พรอมต์ที่ส่งให้ Tela</label>
+<textarea id="prompt" maxlength="24000" spellcheck="false" placeholder="วางพรอมต์เอง หรือแปลงจากไอเดียด้านบน แล้วตรวจบทพูดก่อนสร้าง"></textarea>
+<small>ระบบส่งข้อความในช่องนี้เท่านั้น หากแก้ไอเดียหรือบทพูดให้กดแปลงใหม่ ตรวจการออกเสียงและจังหวะปากก่อนใช้จริง แบ่งช่วงลองเทคด้วย || โมเดลจะใช้คำกำกับช่วงสุดท้ายซ้ำจนจบ</small>
+<button id="create" disabled>เริ่มเรนเดอร์</button>
+<small id="hint"></small>
+</section>
+<section id="run">
+<div role="status" id="phase">พร้อมจัดเตรียมพรอมต์</div>
+<button id="stop" hidden>ยกเลิก</button>
+<div id="result" hidden><video controls hidden></video><img alt="ภาพที่เรนเดอร์" hidden><a id="download">ดาวน์โหลด</a></div>
+</section>
+</div></main>
+<script type="module" src="/h3.js"></script></html>

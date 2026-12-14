@@ -10,6 +10,8 @@ export const variants = {
   nvfp4: {file:'minimax-h3-fl2va-nvfp4.safetensors',dit:'nvfp4',metadata:'nvfp4'}
 }
 
+export const refVariants = Object.fromEntries(Object.entries(variants).map(([key,v])=>
+  [key,{...v,file:v.file.replace('fl2va','ref2va')}]))
 export function targetFor(cc) {
   if ([120,121].includes(cc)) return 'nvfp4'
   if ([86,89].includes(cc)) return 'int4'
@@ -23,27 +25,35 @@ async function exists(path) {
 }
 
 // Only use roots discovered by Tela. Never accept paths, executable names or flags over HTTP.
-async function inspect() {
+async function doctor() {
   const {stdout} = await promisify(execFile)(tela,['doctor','--json'],{timeout:30000,windowsHide:true})
-  const {gpu,media,models} = JSON.parse(stdout)
+  return JSON.parse(stdout)
+}
+
+async function inspect({gpu,media,models,host},files=variants) {
   if (!gpu?.ok || !media?.ffmpeg) return {status:unavailable('ตรวจสอบ CUDA และ FFmpeg ด้วย tela doctor')}
   const target = targetFor(gpu.cc)
   const detected = new Set(models.checkpoints.map(c=>c.name))
   const formats = ['int8','int4','nvfp4'].filter(f =>
-    (f!=='nvfp4' || target==='nvfp4') && detected.has(variants[f].file))
-  const assets = models.text_encoders.includes('qwen3vl_32b_minimax_h3_int8_convrot.safetensors') &&
-    models.vaes.includes('minimax_h3_video_vae_int8_convrot.safetensors')
-  const telaIssue = assets && formats.length ? '' : 'ตรวจสอบชุดโมเดล MiniMax-H3 FL2VA, text encoder และ VAE ตาม README'
-  const status = {formats,target,gpu:gpu.name,telaIssue,canConvert:false}
+    (f!=='nvfp4' || target==='nvfp4') && detected.has(files[f].file))
+  const textEncoder=models.text_encoders.includes('qwen3vl_32b_minimax_h3_int8_convrot.safetensors')
+  const videoVae=models.vaes.includes('minimax_h3_video_vae_int8_convrot.safetensors')
+  const audioVae=models.vaes.includes('minimax_h3_audio_vae_fp32.safetensors')
+  const imageVae=['ostris_h3_image_vae_fp16.safetensors','minimax_h3_image_vae_fp16.safetensors'].some(name=>models.vaes.includes(name))
+  const assets = textEncoder && videoVae
+  const family=files===variants?'FL2VA':'Ref2VA'
+  const telaIssue = assets && formats.length ? '' : 'ตรวจสอบชุดโมเดล MiniMax-H3 '+family+', text encoder และ VAE ตาม README'
+  const status = {formats,target,textEncoder,videoVae,audioVae,imageVae,gpu:gpu.name,telaIssue,canConvert:false,
+    vramFreeMiB:gpu.vram_free_mb,vramTotalMiB:gpu.vram_total_mb,ramAvailableMiB:host?.ram_avail_mb}
   if (!target) return {status:{...status,reason:'GPU นี้อยู่นอกรุ่นที่รองรับการแปลงอัตโนมัติ'}}
   if (formats.includes(target)) return {status:{...status,reason:'พบไฟล์ '+target.toUpperCase()+' แล้ว'}}
-  if (!formats.includes('int8')) return {status:{...status,reason:'ต้องมีต้นฉบับ FL2VA INT8 ConvRot'}}
+  if (!formats.includes('int8')) return {status:{...status,reason:'ต้องมีต้นฉบับ INT8 ConvRot'}}
   const roots = models.roots?.map(r=>r.path) || []
   for (const root of new Set([...roots,models.dir])) {
     if (!root || !isAbsolute(root)) continue
     const dir = join(root,'diffusion_models')
-    const source = join(dir,variants.int8.file)
-    const output = join(dir,variants[target].file)
+    const source = join(dir,files.int8.file)
+    const output = join(dir,files[target].file)
     if (!(await exists(source))?.isFile()) continue
     if (await exists(output)) return {status:{...status,reason:'ไฟล์ปลายทางมีอยู่แล้ว ระบบจะไม่เขียนทับ'}}
     const {bavail,bsize} = await statfs(dir)
@@ -54,7 +64,11 @@ async function inspect() {
 }
 
 export async function modelStatus() {
-  try {return (await inspect()).status}
+  try {
+    const info=await doctor()
+    const [fl,ref]=await Promise.all([inspect(info),inspect(info,refVariants)])
+    return {...fl.status,ref:ref.status}
+  }
   catch (err) {
     return unavailable(err.code==='ENOENT'?'ต้องติดตั้ง Tela และใช้ GPU NVIDIA':'ตรวจสอบการติดตั้งด้วย tela doctor')
   }
@@ -83,12 +97,13 @@ export async function checkWeights(path,target) {
   } finally {await file.close()}
 }
 
-export async function convertModel(execute,signal,report) {
-  const {status,source,dir,output} = await inspect()
+export async function convertModel(execute,signal,report,ref=false) {
+  const files=ref?refVariants:variants
+  const {status,source,dir,output} = await inspect(await doctor(),files)
   if (!status.canConvert) throw Error('Conversion unavailable')
   const {target} = status
   const staging = await mkdtemp(join(dir,'.aigen-'))
-  const tmp = join(staging,variants[target].file)
+  const tmp = join(staging,files[target].file)
   try {
     report({label:'กำลังแปลง INT8 เป็น '+target.toUpperCase()})
     await execute(tela,['quantize','--in',source,'--format',target,'-o',tmp],signal,()=>{})

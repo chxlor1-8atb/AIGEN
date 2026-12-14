@@ -10,9 +10,9 @@ import {episodeSize} from './public/plan.js'
 const run = promisify(execFile)
 
 export async function capabilities() {
-  const [mp4,models,filters,probe] = await Promise.all([
+  const [encoders,models,filters,probe] = await Promise.all([
     run('ffmpeg',['-hide_banner','-encoders'],{timeout:5000,windowsHide:true})
-      .then(({stdout}) => /\blibx264\b/.test(stdout)).catch(() => false),
+      .then(({stdout}) => stdout).catch(() => ''),
     modelStatus(),
     run('ffmpeg',['-hide_banner','-filters'],{timeout:5000,windowsHide:true})
       .then(({stdout})=>stdout).catch(()=>''),
@@ -20,13 +20,15 @@ export async function capabilities() {
   ])
   // Match filter names, not descriptions such as "Force constant framerate".
   const names = new Set(filters.split('\n').map(row=>row.trim().split(/\s+/)[1]))
+  const mp4=/\blibx264\b/.test(encoders)
+  const audioExport=/\baac\b/.test(encoders) && ['apad','atrim','asetpts'].every(name=>names.has(name))
   const available = mp4 && probe && ['tpad','trim','setpts','settb'].every(name=>names.has(name))
   const smoothModes = []
   if (available && names.has('framerate')) smoothModes.push('light')
   if (available && names.has('minterpolate')) smoothModes.push('motion')
   const upscale=available && names.has('scale') && names.has('setsar')
   const clarity=available && names.has('cas')
-  return {mp4,smoothModes,upscale,clarity,...models}
+  return {mp4,audioExport,smoothModes,upscale,clarity,...models}
 }
 
 // Wait for close even on cancellation so the next job cannot overlap this process.
@@ -50,12 +52,12 @@ export function execute(cmd, args, signal, line) {
   })
 }
 
-export function telaArguments(dir,plan,image,budget,format='int8',board=false) {
+export function telaArguments(dir,plan,image,budget,format='int8',board=false,audio=false) {
   const {width,height,frames,span,overlap} = plan
   return [
     'render','--checkpoint',variants[format].file,'--quant','dit='+variants[format].dit,'--quant','text=int8',
     '--lora','none','--sampler','euler','--cfg','1.0','--shift','6/3','--steps','30',
-    '--size',width+'x'+height,'--frames',String(frames),'--audio','none','--crf','14',
+    '--size',width+'x'+height,'--frames',String(frames),'--audio',audio?'generate':'none','--crf','14',
     '--window-frames',String(span),'--window-overlap',String(overlap),'--window-blend','pin',
     ...(budget === 'auto' ? [] : ['--vram-budget',budget]),
     ...(image ? ['--first-frame',join(dir,'source.png')] : []),
@@ -76,7 +78,7 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   // Keep progress monotonic while reserving a separate stage for post-processing.
   const share=board ? 0.85 : 1
   const renderProgress = fraction=>({fraction:share*fraction,renderFraction:fraction})
-  await execute(tela,telaArguments(dir,plan,image,budget,format,!!board),signal,line => {
+  await execute(tela,telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio),signal,line => {
     const finished = /^shot i=(\d+)\//.exec(line)
     if (board && finished) {
       shot=Number(finished[1])
@@ -112,6 +114,15 @@ async function videoInfo(path,signal) {
   return JSON.parse(stdout).streams[0]
 }
 
+async function checkAudio(path,seconds,signal,output=false) {
+  const {stdout}=await run('ffprobe',['-v','error','-select_streams','a:0',
+    '-show_entries','stream=start_time,duration','-of','json',path],{signal,timeout:30000,windowsHide:true})
+  const audio=JSON.parse(stdout).streams[0]
+  if (!audio || !(Math.abs(Number(audio.start_time))<0.045) ||
+      !(Number(audio.duration)>=seconds-0.045) || (output && Number(audio.duration)>seconds+0.045))
+    throw Error('Missing or mistimed audio')
+}
+
 export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{},picture){
   const {target,outputFrames,outputFps,seconds}=schedule
   if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
@@ -119,6 +130,8 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   const raw=join(dir,'source-24.mp4')
   const source=await videoInfo(result,signal)
   if (!(Number(source?.nb_frames)>=target)) throw Error('Incomplete source episode')
+  const audio=!!picture?.audio
+  if (audio) await checkAudio(result,seconds,signal)
   const resize=picture && picture.resolution!=='native'
   const size=picture ? episodeSize(picture.ratio,picture.resolution) : source
   if (source.width*size.height!==source.height*size.width) throw Error('Unexpected source aspect ratio')
@@ -133,9 +146,13 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   if (picture?.clarity) filters.push('cas=strength=0.2:planes=1')
   filters.push('tpad=stop_mode=clone:stop=3',interpolation[smoothing]+':fps='+outputFps)
   if (resize) filters.push('scale='+size.width+':'+size.height+':flags=lanczos:param0=2','setsar=1')
+  // Avoid -frames:v ending the mux before the last AAC packet.
+  if (audio) filters.push('trim=end_frame='+outputFrames)
+  const timing=audio?['-map','0:a:0','-af','atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
+    '-c:a','aac','-b:a','160k','-t',String(seconds)]:['-an','-frames:v',String(outputFrames)]
   const buffering=resize ? 'rc-lookahead=2:sync-lookahead=0:bframes=2:ref=1' : 'rc-lookahead=5'
   await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2','-i',raw,
-    '-map','0:v:0','-an','-frames:v',String(outputFrames),'-vf',filters.join(','),'-fps_mode','passthrough',
+    '-map','0:v:0',...timing,'-vf',filters.join(','),'-fps_mode','passthrough',
     '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','2',
     '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
     if(line.startsWith('frame='))progress(Math.min(.99,Number(line.slice(6))/outputFrames))
@@ -145,6 +162,7 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   const [num,den]=output.avg_frame_rate.split('/').map(Number)
   if (Number(output.nb_frames)!==outputFrames || num/den!==outputFps ||
       !(Math.abs(Number(output.duration)-seconds)<.001)) throw Error('Unexpected episode timing')
+  if (audio) await checkAudio(result,seconds,signal,true)
   await unlink(raw)
   progress(1)
 }

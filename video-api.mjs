@@ -6,6 +6,7 @@ import {pipeline} from 'node:stream/promises'
 import {planVideo,episodePlan,episodeSize} from './public/plan.js'
 import {renderZoom,renderTela,capabilities,execute} from './render.mjs'
 
+import {h3Options,renderH3,makePrompt} from './h3.mjs'
 import {convertModel} from './models.mjs'
 import {writer,draftShots} from './writer.mjs'
 
@@ -25,6 +26,7 @@ async function readOptions(req) {
     parts.push(part)
   }
   const form = await new Response(Buffer.concat(parts),{headers}).formData()
+  if (form.has('mode'))return h3Options(form,await engines)
   const ratio = Number(form.get('ratio'))
   const plan = planVideo(form.get('engine'), Number(form.get('seconds')), ratio)
   const text = form.get('text')
@@ -35,15 +37,16 @@ async function readOptions(req) {
   const format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
-    const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false} = JSON.parse(form.get('board'))
+    const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
+    if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
     const schedule=episodePlan(seconds,cadence)
     if (!status.smoothModes.includes(smoothing) || plan.engine!=='tela' || cadence!==Number(form.get('seconds')) ||
         !Number.isInteger(seed) || seed<0 || seed>2000000000 ||
         !Array.isArray(prompts) || prompts.length!==schedule.shots.length ||
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
-    board={prompts,seed,schedule,smoothing,picture:{ratio,resolution,clarity}}
+    board={prompts,seed,schedule,smoothing,picture:{ratio,resolution,clarity,audio}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
@@ -62,14 +65,14 @@ const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})
   .catch(err => console.error('Temporary video cleanup failed',err.code))
 
 // Keep only the compressed output for a one-use, same-origin download.
-function handOff(dir,size) {
+function handOff(dir,size,output) {
   const path = '/api/video/'+crypto.randomUUID()
   const timer = setTimeout(() => {
     pending.delete(path)
     void discard(dir)
   },120000)
   timer.unref()
-  pending.set(path,{dir,size,timer})
+  pending.set(path,{dir,size,timer,output})
   return path
 }
 
@@ -80,18 +83,20 @@ export async function videoRequest(req,res) {
   }
   if (req.headers['sec-fetch-site'] !== 'same-origin') return fail(403,'Forbidden')
   if (req.method === 'GET' && pending.has(req.url)) {
-    const {dir,size,timer} = pending.get(req.url)
+    const {dir,size,timer,output} = pending.get(req.url)
     pending.delete(req.url)
     clearTimeout(timer)
-    res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':size,'Cache-Control':'no-store'})
-    try { await pipeline(createReadStream(join(dir,'video.mp4')),res) }
+    res.writeHead(200,{'Content-Type':output==='image.png'?'image/png':'video/mp4','Content-Length':size,'Cache-Control':'no-store'})
+    try { await pipeline(createReadStream(join(dir,output)),res) }
     catch { res.destroy() }
     finally { await discard(dir) }
     return
   }
-  const convert=req.url==='/api/convert'
+  const ref=req.url==='/api/convert-ref'
+  const convert=ref||req.url==='/api/convert'
+  const prompt=req.url==='/api/h3-prompt'&&writer
   const draft=req.url==='/api/draft' && writer
-  if (req.method !== 'POST' || !(convert || draft || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
+  if (req.method !== 'POST' || !(convert || prompt || draft || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
   if (busy || pending.size >= 3) return fail(409,'เครื่องกำลังประมวลผลงานอื่นอยู่ ลองอีกครั้งเมื่อเสร็จ')
   if (Number(req.headers['content-length']) > limits) return fail(413,'ไฟล์ภาพใหญ่เกินไป')
   busy = true
@@ -102,7 +107,13 @@ export async function videoRequest(req,res) {
     if (!res.destroyed) res.write(JSON.stringify(data)+'\n')
   }
   try {
-    if ((convert||draft) && req.headers['content-type']!=='application/json') return fail(400,'Invalid request')
+    if ((convert||prompt||draft) && req.headers['content-type']!=='application/json') return fail(400,'Invalid request')
+    if(prompt){
+      const text=await makePrompt(req,controller.signal).catch(()=>null)
+      if(!text)return fail(502,'แปลงพรอมต์ไม่สำเร็จ ตรวจ Ollama และรูปแบบข้อความ')
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+      return res.end(JSON.stringify({text}))
+    }
     if (draft) {
       const shots=await draftShots(req,controller.signal).catch(()=>null)
       if (!shots) return fail(502,'ตรวจสอบ Ollama และจำนวนช็อตในคำตอบ แล้วลองอีกครั้ง')
@@ -115,22 +126,23 @@ export async function videoRequest(req,res) {
     heartbeat = setInterval(()=>report({}),15000)
     if (convert) {
       report({label:'กำลังตรวจ GPU และไฟล์ต้นฉบับ'})
-      const converted=await convertModel(execute,controller.signal,report)
+      const converted=await convertModel(execute,controller.signal,report,ref)
       engines=capabilities()
       const status=await engines
-      if (!status.formats.includes(converted)) throw Error('Tela did not detect the converted model')
+      if (!(ref?status.ref:status)?.formats.includes(converted)) throw Error('Tela did not detect the converted model')
       report({converted,status})
       return
     }
     dir = await mkdtemp(join(tmpdir(),'aigen-'))
     if (options.image) await writeFile(join(dir,'source.png'),options.image)
-    const render = options.plan.engine === 'tela' ? renderTela : renderZoom
+    const render = options.mode ? renderH3 : options.plan.engine === 'tela' ? renderTela : renderZoom
     await render({...options,dir,signal:controller.signal,report})
-    const {size} = await stat(join(dir,'video.mp4'))
+    const output=options.output||'video.mp4'
+    const {size} = await stat(join(dir,output))
     if (!size) throw Error('Empty video')
-    await Promise.all(['source.png','prompt.txt','shots.json','clips.txt'].map(name=>rm(join(dir,name),{force:true})))
+    await Promise.all(['source.png','prompt.txt','shots.json','clips.txt','input.png','input.mp4','region.png','region.mp4'].map(name=>rm(join(dir,name),{force:true})))
     controller.signal.throwIfAborted()
-    report({file:handOff(dir,size)})
+    report({file:handOff(dir,size,output)})
     dir = undefined
   } catch (err) {
     if (!controller.signal.aborted) {
