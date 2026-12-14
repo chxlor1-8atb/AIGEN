@@ -1,0 +1,211 @@
+import {createHash,randomUUID} from 'node:crypto'
+import {mkdir,open,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
+import {join,resolve} from 'node:path'
+import {pipeline} from 'node:stream/promises'
+import {rangeFor} from './episode-files.mjs'
+import {processEpisode} from './checkpoints.mjs'
+
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const digest=(text,image)=>createHash('sha256').update(text).update(image||'').digest('hex')
+const failure=(message,status=409)=>Object.assign(Error(message),{status})
+
+async function save(dir,job){
+  const temp=join(dir,'state.tmp')
+  await writeFile(temp,JSON.stringify(job),{flush:true})
+  await rename(temp,join(dir,'state.json'))
+}
+
+function details(job){
+  const {id,episode,created,status,total,seconds,batch,budget,message,version,repair,format}=job
+  return {id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,done:job.hashes.length}
+}
+
+// One active worker shares the existing renderer lock with direct requests.
+// Only current settings and hashes live in RAM. Images and prompts stay on disk
+// until their job reaches the front of the queue.
+export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-queue'),
+    worker=processEpisode,acquire=()=>true,release=()=>{}}={}){
+  const jobs=new Map(),readers=new Map()
+  const folder=id=>join(root,id)
+  let active,closed=false,ready,pending=Promise.resolve()
+  async function load(){
+    await mkdir(root,{recursive:true,mode:0o700})
+    for(const entry of await readdir(root,{withFileTypes:true})){
+      if(!entry.isDirectory()||!uuid.test(entry.name))continue
+      const dir=folder(entry.name)
+      try{
+        const job=JSON.parse(await readFile(join(dir,'state.json'),'utf8'))
+        if(job.id!==entry.name||!Array.isArray(job.hashes)||job.hashes.some(h=>!/^[0-9a-f]{64}$/.test(h)))throw Error('Invalid state')
+        if(['running','queued'].includes(job.status)){
+          job.status='paused'
+          job.message='เซิร์ฟเวอร์เริ่มใหม่ กดทำต่อเมื่อพร้อม'
+        }
+        jobs.set(job.id,job)
+      }catch(err){console.error('Cannot load queue job',entry.name,err.code)}
+    }
+  }
+  // Serialize admission and button clicks, not the long-running render.
+  function change(fn){
+    const result=pending.then(async()=>{
+      await (ready??=load())
+      return fn()
+    })
+    pending=result.catch(()=>{})
+    return result
+  }
+  const list=owner=>change(()=>[...jobs.values()].filter(j=>j.owner===owner)
+    .sort((a,b)=>a.created-b.created).map(details))
+  function kick(){
+    if(!closed&&!active&&ready)setImmediate(()=>void change(start).catch(e=>console.error('Queue unavailable',e.code)))
+  }
+  function start(){
+    if(active||closed)return
+    const job=[...jobs.values()].filter(j=>j.status==='queued').sort((a,b)=>a.order-b.order)[0]
+    if(!job||!acquire())return
+    const controller=new AbortController()
+    active={job,controller}
+    job.status='running'
+    job.message='กำลังเปิดงาน'
+    void run(job,controller.signal)
+  }
+  async function run(job,signal){
+    const dir=folder(job.id)
+    const commit=async patch=>{
+      const next={...job,...patch}
+      await save(dir,next)
+      Object.assign(job,next)
+    }
+    const progress=(message,budget)=>{
+      job.message=message
+      if(budget)job.budget=budget
+    }
+    let patch
+    try{
+      await save(dir,job)
+      const text=await readFile(join(dir,'input.json'),'utf8')
+      const image=job.hasImage?await readFile(join(dir,'opening.png')):undefined
+      if(digest(text,image)!==job.key)throw Error('ข้อมูลตั้งต้นเสียหาย กรุณาสร้างงานใหม่')
+      const input={...JSON.parse(text),image}
+      await worker({job,dir,input,signal,commit,progress})
+      patch={status:'done',message:'พร้อมดาวน์โหลด',version:job.version+1,repair:null,repaired:false}
+    }catch(err){
+      if(!signal.aborted)console.error('Queue render failed',err.message)
+      const message=/[ก-๙]/.test(err.message)?err.message:'ตรวจ Tela, FFmpeg และพื้นที่ดิสก์ แล้วกดทำต่อ'
+      patch=signal.aborted?{status:'paused',message:'พักงานแล้ว'}:{status:'failed',message}
+    }
+    try{await commit(patch)}
+    catch(err){
+      Object.assign(job,{status:'failed',message:'บันทึกสถานะไม่สำเร็จ ตรวจพื้นที่ดิสก์'})
+      console.error('Cannot save queue state',err.code)
+    }finally{
+      active=null
+      release()
+      kick()
+    }
+  }
+  async function add(owner,options){
+    const {image,...input}=options
+    const {board,format,budget}=input
+    const {episode,schedule,picture}=board
+    const text=JSON.stringify(input),key=digest(text,image)
+    return change(async()=>{
+      const existing=[...jobs.values()].find(j=>j.owner===owner&&j.key===key&&j.status!=='done')
+      if(existing)return details(existing)
+      if(jobs.size>=12)throw failure('เก็บได้ 12 งาน ดาวน์โหลดแล้วลบงานที่ไม่ใช้ก่อน')
+      const id=randomUUID(),dir=folder(id),created=Date.now()
+      const job={id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+        total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
+        status:'queued',message:'รอเครื่องว่าง',hashes:[]}
+      await mkdir(dir,{mode:0o700})
+      try{
+        await writeFile(join(dir,'input.json'),text,{flush:true})
+        if(image)await writeFile(join(dir,'opening.png'),image,{flush:true})
+        await save(dir,job)
+      }catch(err){await rm(dir,{recursive:true,force:true});throw err}
+      jobs.set(id,job)
+      kick()
+      return details(job)
+    })
+  }
+
+  function control(owner,id,action,index){
+    return change(async()=>{
+      const job=jobs.get(id)
+      if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
+      if(action==='pause'&&active?.job===job){
+        active.controller.abort()
+        return details(job)
+      }
+      if(job.status==='running')throw failure('กรุณาพักงานก่อน')
+      if(action==='remove'){
+        if(readers.has(id))throw failure('รอให้ดาวน์โหลดเสร็จก่อนลบ')
+        await rm(folder(id),{recursive:true,force:true,maxRetries:3})
+        jobs.delete(id)
+        return {}
+      }
+      let patch
+      if(action==='pause'&&job.status==='queued')patch={status:'paused',message:'พักงานแล้ว'}
+      else if(action==='resume'&&['paused','failed'].includes(job.status))
+        patch={status:'queued',message:'รอทำต่อ',order:Date.now()}
+      else if(action==='repair'&&job.status==='done'&&Number.isInteger(index)&&index>=0&&index<job.total)
+        patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false}
+      else throw failure('สถานะงานหรือหมายเลขช็อตไม่ถูกต้อง')
+      await save(folder(id),{...job,...patch})
+      Object.assign(job,patch)
+      kick()
+      return details(job)
+    })
+  }
+  async function download(id,req,res){
+    const path=join(folder(id),'episode.mp4')
+    await change(()=>{
+      if(!jobs.get(id)?.version)throw failure('ยังไม่มีไฟล์',404)
+      readers.set(id,(readers.get(id)||0)+1)
+    })
+    let file
+    try{
+      file=await open(path)
+      const {size}=await file.stat()
+      const range=rangeFor(req.headers.range,size)
+      if(!range)return res.writeHead(416,{'Content-Range':'bytes */'+size}).end()
+      const {start,end}=range
+      const headers={'Content-Type':'video/mp4','Content-Length':end-start+1,
+        'Accept-Ranges':'bytes','Cache-Control':'private, no-store'}
+      if(req.headers.range)headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+      res.writeHead(req.headers.range?206:200,headers)
+      if(req.method==='HEAD')return res.end()
+      await pipeline(file.createReadStream({start,end}),res)
+    }finally{
+      await file?.close()
+      if(readers.get(id)===1)readers.delete(id)
+      else readers.set(id,readers.get(id)-1)
+    }
+  }
+  async function request(req,res,readOptions){
+    const reply=(code,value)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value))
+    try{
+      const [,api,jobsPath,id,action,...extra]=req.url.split('/')
+      if(api!=='api'||jobsPath!=='jobs'||extra.length||(id!==undefined&&!uuid.test(id)))throw failure('ไม่พบงาน',404)
+      if(action==='video'&&id&&['GET','HEAD'].includes(req.method))return await download(id,req,res)
+      const token=req.headers['x-aigen-queue']
+      if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
+      const owner=digest(token)
+      if(!id&&req.method==='GET')return reply(200,await list(owner))
+      if(!id&&req.method==='POST'){
+        const options=await readOptions(req).catch(()=>null)
+        if(!options?.board||options.board.sourceId)throw failure('ตรวจโมเดลและข้อมูลตอนก่อนเข้าคิว',400)
+        return reply(202,await add(owner,options))
+      }
+      if(id&&req.method==='DELETE'&&!action)return reply(200,await control(owner,id,'remove'))
+      if(id&&req.method==='POST'&&['pause','resume','repair'].includes(action)){
+        const shot=req.headers['x-aigen-shot']
+        return reply(200,await control(owner,id,action,Number(shot)-1))
+      }
+      throw failure('ไม่พบคำสั่ง',404)
+    }catch(err){
+      if(res.headersSent)return res.destroy()
+      reply(err.status||500,{error:err.status?err.message:'เปิดคิวไม่ได้ ตรวจพื้นที่และสิทธิ์เขียนไฟล์'})
+    }
+  }
+  return {add,control,list,kick,request,close(){closed=true;active?.controller.abort()}}
+}

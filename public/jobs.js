@@ -1,0 +1,115 @@
+import {videoForm} from './video.js'
+import {timecode} from './plan.js'
+
+const $=id=>document.getElementById(id)
+const labels={queued:'รอคิว',running:'กำลังทำงาน',paused:'พักไว้',failed:'ต้องตรวจสอบ',done:'เสร็จแล้ว'}
+let timer,sequence=0
+function token(){
+  const key='aigen.queue.key'
+  if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID())
+  return localStorage.getItem(key)
+}
+async function request(path='',method='GET',body,signal,shot){
+  const headers={'X-Aigen-Queue':token()}
+  if(shot!==undefined)headers['X-Aigen-Shot']=String(shot)
+  const response=await fetch('/api/jobs'+path,{method,headers,body,signal})
+  const data=await response.json()
+  if(!response.ok)throw Error(data.error)
+  return data
+}
+
+function card(item){
+  const {id,episode,seconds,status,version,done,total,format,batch}=item
+  const box=document.createElement('article')
+  box.dataset.job=id
+  box.dataset.status=status
+  const add=(el,text)=>{
+    const node=document.createElement(el)
+    node.textContent=text
+    box.append(node)
+    return node
+  }
+  add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
+  add('small',format.toUpperCase()+' · '+done+' / '+total+' ช็อต · ชุดละ '+batch+
+    (item.budget?.endsWith('b')?' · VRAM '+item.budget:''))
+  const bar=add('progress','')
+  bar.max=total
+  bar.value=done
+  bar.setAttribute('aria-label','ช็อตที่บันทึกแล้ว')
+  add('small',(item.repair!==null?'ซ่อมช็อต '+(item.repair+1)+' · ':'')+item.message)
+  const controls=add('div','')
+  controls.className='row'
+  if(version){
+    const a=document.createElement('a')
+    a.textContent='ดาวน์โหลด MP4 รุ่น '+version
+    a.href='/api/jobs/'+id+'/video'
+    a.download='AIGEN-EP'+episode+'-v'+version+'-60fps.mp4'
+    controls.append(a)
+  }
+  function button(label,action,field){
+    const button=document.createElement('button')
+    controls.append(button)
+    button.textContent=label
+    button.dataset.action=action
+    button.onclick=async()=>{
+      if(field&&!field.reportValidity())return
+      if(action==='remove'&&!confirm('ลบคลิปย่อย ข้อมูลคิว และ MP4 ของงานนี้ออกจากเซิร์ฟเวอร์?'))return
+      if(action==='repair'&&!confirm('สร้างช็อต '+field.value+' ใหม่ด้วย seed ใหม่และภาพข้างเคียง แล้วส่งออกทั้งตอนอีกครั้ง? ดาวน์โหลดรุ่นเดิมก่อนหากต้องการเก็บไว้'))return
+      button.disabled=true
+      try{
+        await request('/'+id+(action==='remove'?'':'/'+action),action==='remove'?'DELETE':'POST',undefined,undefined,field?.value)
+        await refresh()
+      }catch(err){$('queueStatus').textContent=err.message}
+      finally{button.disabled=false}
+    }
+  }
+  if(['running','queued'].includes(status))button('พักงาน','pause')
+  if(['failed','paused'].includes(status))button('ทำต่อ','resume')
+  if(status==='done'){
+    const field=document.createElement('input')
+    Object.assign(field,{type:'number',min:1,max:total,value:1,required:true})
+    field.setAttribute('aria-label','หมายเลขช็อตที่จะซ่อม')
+    controls.append(field)
+    button('ซ่อมช็อต','repair',field)
+  }
+  if(status!=='running')button('ลบงาน','remove')
+  return box
+}
+
+async function refresh(){
+  const current=++sequence
+  clearTimeout(timer)
+  if(document.hidden)return
+  try{
+    const items=await request()
+    if(current!==sequence)return
+    const list=$('jobs')
+    $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
+    for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job))node.remove()
+    for(const item of items){
+      const prev=list.querySelector('[data-job="'+item.id+'"]')
+      const state=JSON.stringify(item)
+      if(prev?.dataset.state===state)continue
+      const next=card(item)
+      next.dataset.state=state
+      if(prev)prev.replaceWith(next)
+      else list.append(next)
+    }
+    if(items.some(j=>['queued','running'].includes(j.status)))timer=setTimeout(refresh,2000)
+  }catch{
+    if(current!==sequence)return
+    $('queueStatus').textContent='เชื่อมต่อคิวไม่ได้ กดรีเฟรชเมื่อเซิร์ฟเวอร์พร้อม'
+  }
+}
+
+export async function enqueue(options){
+  const item=await request('','POST',await videoForm(options),options.signal)
+  await refresh()
+  $('queue').scrollIntoView({block:'nearest'})
+  return item
+}
+export function initQueue(){
+  $('refreshJobs').onclick=refresh
+  document.addEventListener('visibilitychange',refresh)
+  refresh()
+}

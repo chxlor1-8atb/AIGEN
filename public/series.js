@@ -3,6 +3,7 @@ import {episodePlan,episodeSize,planVideo,timecode,windowCount} from './plan.js'
 import {newProject,validateProject,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
+import {initQueue,enqueue} from './jobs.js'
 
 const $=id=>document.getElementById(id)
 const key='aigen.series.v1'
@@ -151,7 +152,7 @@ function update(){
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
   const ready=status.smoothModes?.includes($('smoothing').value)
-  $('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  $('enqueue').disabled=$('create').disabled=!!status.telaIssue||!!errors.length||!ready
   $('reexport').disabled=!!errors.length||!ready
   $('videoHint').textContent=status.telaIssue||(!ready?'ต้องใช้ ffprobe และ FFmpeg พร้อม libx264, tpad และฟิลเตอร์เพิ่มเฟรม':'ระบบส่งเฟรมท้ายต่อไปยังช็อตถัดไป เปิดหน้านี้ไว้จนเสร็จ')
   return errors
@@ -342,6 +343,13 @@ $('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
 $('span').onchange=()=>{clearSource();showWindows()}
 
 function showPicture(){
+  const batch=$('batch')
+  if($('audio').checked&&!batch.disabled){
+    batch.dataset.last=batch.value
+    batch.value='1'
+  }else if(!$('audio').checked&&batch.disabled)batch.value=batch.dataset.last||'3'
+  batch.disabled=$('audio').checked
+  $('batchHint').textContent=$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
   const ratio=$('ratio').selectedIndex
   const resolution=$('resolution').value
   const names={native:'ต้นฉบับ',hd:'HD',fullhd:'Full HD'}
@@ -483,9 +491,11 @@ $('draft').onclick=()=>{
     return 'ร่างแล้ว ตรวจเนื้อหาและปรับช็อตก่อนอนุมัติ'
   })
 }
+$('budget').onchange=()=>{$('budgetHint').hidden=$('budget').value!=='adaptive'}
+$('enqueue').onclick=()=>exportEpisode(false,true)
 $('create').onclick=()=>exportEpisode(false)
 $('reexport').onclick=()=>exportEpisode(true)
-function exportEpisode(reuse){
+function exportEpisode(reuse,queued=false){
   return job(reuse?'กำลังเปิดต้นฉบับ':'กำลังเตรียมตอน',async signal=>{
     if(reuse && (!original||original.episode!==ep()))throw Error('ไม่พบต้นฉบับของตอนนี้')
     const ratio=$('ratio').selectedIndex
@@ -500,6 +510,13 @@ function exportEpisode(reuse){
       image.src=project.reference
       await image.decode()
       canvas=cover(image,width,height)
+    }
+    if(queued){
+      board.episode=index+1
+      board.batch=board.audio?1:Number($('batch').value)
+      board.retain=false
+      const item=await enqueue({board,canvas,ratio,seconds:ep().cadence,signal})
+      return 'ตอน '+item.episode+' อยู่ในคิวแล้ว ดูสถานะด้านล่าง'
     }
     for(const part of $('timeline').children)part.className=''
     const started=performance.now()
@@ -517,6 +534,7 @@ function exportEpisode(reuse){
     const seconds=ms=>(ms/1000).toFixed(1)+' วิ'
     const stats=[metrics.reused?'ใช้วิดีโอเดิม · ไม่เรียก Tela':'สร้างต้นฉบับ '+seconds(metrics.renderMs),
       'ส่งออก '+seconds(metrics.finishMs)]
+    if(memory?.budget&&memory.budget!=='auto')stats.push('งบ VRAM '+memory.budget)
     if(Number.isFinite(memory?.vram))stats.push('VRAM ว่างก่อนสร้าง '+memory.vram+' MiB')
     if(Number.isFinite(memory?.ram))stats.push('RAM ว่างก่อนสร้าง '+memory.ram+' MiB')
     $('metrics').textContent=stats.join(' · ')
@@ -532,3 +550,4 @@ function exportEpisode(reuse){
 
 await openEpisode(index)
 configure(await fetch('/api/status').then(r=>r.json()).catch(()=>({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})))
+initQueue()

@@ -1,0 +1,154 @@
+import {createHash} from 'node:crypto'
+import {createReadStream} from 'node:fs'
+import {mkdir,readdir,rename,rm,statfs,writeFile} from 'node:fs/promises'
+import {join} from 'node:path'
+import {checkSource,execute,finishEpisode,renderTela} from './render.mjs'
+import {modelStatus} from './models.mjs'
+import {releaseWriter} from './writer.mjs'
+import {chooseBudget,fallbackBudget} from './memory.mjs'
+
+const ffmpeg=(args,signal)=>execute('ffmpeg',['-nostdin','-v','error','-threads','2',...args],signal,()=>{})
+const clean=path=>rm(path,{force:true,recursive:true,maxRetries:3})
+
+export async function hashClip(path,signal){
+  const hash=createHash('sha256')
+  for await(const block of createReadStream(path,{signal}))hash.update(block)
+  return hash.digest('hex')
+}
+
+async function guardSpace(dir){
+  const {bavail,bsize}=await statfs(dir)
+  if(bavail*bsize<1024**3)throw Error('พื้นที่ว่างเหลือน้อยกว่า 1 GiB กรุณาเพิ่มพื้นที่แล้วทำต่อ')
+}
+
+async function frame(clip,index,target,signal){
+  await ffmpeg(['-i',clip,'-vf','select=eq(n\\,'+index+')','-frames:v','1','-threads','1',target],signal)
+}
+
+// Each native shot starts with its own keyframe. Reject non-aligned groups
+// instead of re-encoding them or publishing an incorrect checkpoint.
+async function split(work,shots,plan,audio,signal){
+  const source=join(work,'video.mp4')
+  if(shots.length===1)await rename(source,join(work,'clip0.mp4'))
+  else{
+    const offsets=shots.slice(1).map(s=>s.start-shots[0].start)
+    await ffmpeg(['-i',source,'-map','0:v:0','-c','copy','-avoid_negative_ts','disabled',
+      '-f','segment','-segment_format_options','avoid_negative_ts=disabled',
+      '-segment_frames',offsets.join(','),'-reset_timestamps','1',join(work,'clip%d.mp4')],signal)
+  }
+  const parts=[]
+  for(const [i,{frames}] of shots.entries()){
+    const path=join(work,'clip'+i+'.mp4')
+    const video=await checkSource(path,frames,frames/24,audio,signal)
+    if(Number(video.nb_frames)!==frames||plan.width!==video.width||plan.height!==video.height)
+      throw Error('ขนาดหรือจำนวนเฟรมของช็อตไม่ตรงแผน')
+    parts.push({path,hash:await hashClip(path,signal)})
+  }
+  return parts
+}
+
+export async function processEpisode({job,dir,input,signal,commit,progress},{render=renderTela,inspect=modelStatus}={}){
+  const {board,plan,format}=input
+  const {schedule,picture}=board
+  const shots=schedule.shots
+  const work=join(dir,'work')
+  const clipName=(i,hash=job.hashes[i])=>i+'-'+hash+'.mp4'
+  const clip=(i,hash)=>join(dir,'clips',clipName(i,hash))
+  await mkdir(join(dir,'clips'),{recursive:true})
+  await guardSpace(dir)
+  await clean(work)
+  await clean(join(dir,'video.mp4'))
+  progress('ตรวจช็อตที่บันทึกไว้')
+  for(let i=0;i<job.hashes.length;i++){
+    const digest=await hashClip(clip(i),signal).catch(err=>{
+      if(err.code!=='ENOENT')throw err
+    })
+    if(digest!==job.hashes[i]){
+      if(job.repair!==null)throw Error('ไฟล์เดิมไม่ครบ ไม่สามารถซ่อมโดยอ้างอิงช็อตข้างเคียงได้')
+      // Rebuild the dependent suffix. Never join an old tail to a changed scene.
+      await commit({hashes:job.hashes.slice(0,i)})
+      break
+    }
+  }
+
+  // Remove orphaned clip versions left by an interrupted commit or a bad suffix.
+  const keep=new Set(job.hashes.map((hash,i)=>clipName(i,hash)))
+  for(const name of await readdir(join(dir,'clips'))){
+    if(/^\d+-[0-9a-f]{64}\.mp4$/.test(name)&&!keep.has(name))await clean(join(dir,'clips',name))
+  }
+  const batch=job.batch
+  let repair=job.repair!==null&&!job.repaired
+  let adaptiveCap=job.adaptiveCap
+  try{
+    while(repair||job.hashes.length<shots.length){
+      signal.throwIfAborted()
+      const start=repair?job.repair:job.hashes.length
+      const end=Math.min(start+(repair?1:batch),shots.length)
+      const group=shots.slice(start,end)
+      await guardSpace(dir)
+      await clean(work)
+      await mkdir(work)
+      if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
+      else if(input.image)await writeFile(join(work,'source.png'),input.image)
+      const lastFrame=repair&&end<shots.length
+      if(lastFrame)await frame(clip(end),0,join(work,'end.png'),signal)
+      await releaseWriter()
+      const info=await inspect()
+      if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
+        throw Error('ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
+      let budget=chooseBudget(input.budget,info)
+      if(adaptiveCap&&parseInt(budget)>parseInt(adaptiveCap))budget=adaptiveCap
+      // The normal seed range reserves 10,000 values for each of 500 episodes.
+      const startSeed=board.seed+start+(repair?job.version*5000000:0)
+      const part={...board,seed:startSeed,prompts:board.prompts.slice(start,end),schedule:{shots:group}}
+      const label='ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
+      const run=async()=>{
+        const report=e=>progress(label+' · '+e.label,budget)
+        await render({dir:work,plan,signal,report,image:start>0||!!input.image,lastFrame,
+          budget,format,board:part})
+      }
+      try{await run()}
+      catch(err){
+        const lower=fallbackBudget(budget)
+        if(input.budget!=='adaptive'||err.code!=='GPU_OOM'||!lower||signal.aborted)throw err
+        budget=adaptiveCap=lower
+        await clean(join(work,'video.mp4'))
+        await run()
+      }
+      progress('ตรวจเฟรม · '+label,budget)
+      let parts
+      try{parts=await split(work,group,plan,picture.audio,signal)}
+      catch(err){
+        if(group.length>1&&!signal.aborted){
+          // Do not silently spend a second GPU pass. Resume in single-shot mode.
+          await commit({batch:1})
+          throw Error('แยกช็อตไม่ได้ กดทำต่อเพื่อสร้างทีละช็อต')
+        }
+        throw err
+      }
+      signal.throwIfAborted()
+      const previous=repair?clip(start):null
+      const hashes=job.hashes.slice()
+      for(const [offset,{path,hash}] of parts.entries()){
+        await rename(path,clip(start+offset,hash))
+        hashes[start+offset]=hash
+      }
+      await commit({hashes,budget,adaptiveCap,repaired:repair})
+      if(previous&&previous!==clip(start))await clean(previous)
+      repair=false
+    }
+    signal.throwIfAborted()
+    await guardSpace(dir)
+    const playlist=shots.map(({frames},i)=>'file clips/'+clipName(i)+'\nduration '+(frames/24).toFixed(9)+'\n').join('')
+    await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
+    // Decode the playlist as one stream. Interpolate and encode exactly once.
+    await finishEpisode(dir,schedule,board.smoothing,signal,
+      n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),picture,undefined,true)
+    signal.throwIfAborted()
+    await rename(join(dir,'video.mp4'),join(dir,'episode.mp4'))
+  }finally{
+    await clean(work)
+    await clean(join(dir,'video.mp4'))
+    await clean(join(dir,'shots.ffconcat'))
+  }
+}

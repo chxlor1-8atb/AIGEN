@@ -54,3 +54,15 @@ p{color:#c1bfcc;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 #metrics,#windowHint{margin:10px 0;color:#a8f0d9}
 #sourceHint{color:#ccbafa}
 #result a{overflow-wrap:anywhere}
+
+#queue small{margin:8px 0;line-height:1.6}
+#queueStatus{color:#b69dff}
+#jobs article{padding:16px;margin-top:12px;border-radius:14px;background:#181821;overflow-wrap:anywhere}
+#jobs article[data-status=failed] b{color:#ffbca7}
+#jobs article[data-status=done] b{color:#8adbc3}
+#jobs progress{width:100%;height:6px;accent-color:#bd9ffc}
+#jobs .row{flex-wrap:wrap;margin-top:12px}
+#jobs input[type=number]{width:85px}
+#jobs [data-action=remove]{color:#f3b5ac;margin-left:auto}
+#jobs a{margin-right:auto}
+#budgetHint[hidden]{display:none}

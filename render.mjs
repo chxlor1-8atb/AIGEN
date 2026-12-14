@@ -38,14 +38,18 @@ export function execute(cmd, args, signal, line) {
     const child = spawn(cmd,args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
     const stop = () => child.kill('SIGKILL')
     signal.addEventListener('abort',stop,{once:true})
-    let failure
+    let failure,oom=false
     child.once('error', err => { failure = err })
     for (const stream of [child.stdout,child.stderr]) {
-      createInterface({input:stream}).on('line',line)
+      createInterface({input:stream}).on('line',text=>{
+        if(/cuda(?: error)?.{0,60}out of memory|cudaErrorMemoryAllocation|CUDA_ERROR_OUT_OF_MEMORY|VRAM budget exceeded/i.test(text))oom=true
+        line(text)
+      })
     }
     child.once('close',code => {
       signal.removeEventListener('abort',stop)
       if (signal.aborted) reject(signal.reason)
+      else if(code!==0 && oom)reject(Object.assign(Error('VRAM ไม่พอ'),{code:'GPU_OOM'}))
       else if (failure || code !== 0) reject(failure || Error('Render exited with '+code))
       else resolve()
     })
@@ -66,7 +70,7 @@ export function telaArguments(dir,plan,image,budget,format='int8',board=false,au
   ]
 }
 
-export async function renderTela({dir,plan,signal,report,image,text,budget,format,board}) {
+export async function renderTela({dir,plan,signal,report,image,text,budget,format,board,lastFrame=false}) {
   if (board) {
     const shots = board.prompts.map((prompt,i)=>({
       prompt,frames:board.schedule.shots[i].frames,seed:board.seed+i,chain:i>0
@@ -79,7 +83,9 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   // Keep progress monotonic while reserving a separate stage for post-processing.
   const share=board ? 0.85 : 1
   const renderProgress = fraction=>({fraction:share*fraction,renderFraction:fraction})
-  await execute(tela,telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio),signal,line => {
+  const args=telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio)
+  if(lastFrame)args.push('--last-frame',join(dir,'end.png'))
+  await execute(tela,args,signal,line => {
     const finished = /^shot i=(\d+)\//.exec(line)
     if (board && finished) {
       shot=Number(finished[1])
@@ -114,23 +120,29 @@ function checkAudio(audio,seconds,output=false) {
     throw Error('Missing or mistimed audio')
 }
 
-export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{},picture,onValidated){
-  const {target,outputFrames,outputFps,seconds}=schedule
-  if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
-  const result=join(dir,'video.mp4')
-  const raw=join(dir,'source-24.mp4')
+export async function checkSource(result,target,seconds,audio,signal) {
   const {video:source,audio:sourceAudio}=await mediaInfo(result,signal)
   if (!(Number(source?.nb_frames)>=target)) throw Error('Incomplete source episode')
   const [rate,scale]=source.avg_frame_rate.split('/').map(Number)
   if (rate/scale!==24 || !(Math.abs(Number(source.start_time))<1/48))
     throw Error('Expected source at 24 fps starting at zero')
-  const audio=!!picture?.audio
   if (audio) checkAudio(sourceAudio,seconds)
+  return source
+}
+
+export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{},picture,onValidated,playlist=false){
+  const {target,outputFrames,outputFps,seconds}=schedule
+  if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
+  const result=join(dir,'video.mp4')
+  const raw=join(dir,playlist?'shots.ffconcat':'source-24.mp4')
+  const audio=!!picture?.audio
+  // Queued clips have each passed checkSource before being committed.
+  const source=playlist?episodeSize(picture.ratio,'native'):await checkSource(result,target,seconds,audio,signal)
   const resize=picture && picture.resolution!=='native'
   const size=picture ? episodeSize(picture.ratio,picture.resolution) : source
   if (source.width*size.height!==source.height*size.width) throw Error('Unexpected source aspect ratio')
   if (!resize && source.width!==size.width) throw Error('Unexpected native episode size')
-  await rename(result,raw)
+  if(!playlist)await rename(result,raw)
   progress(0)
   // Both interpolators need future frames. Pad only the end of the trimmed input,
   // then stop exactly at the requested frame count. No second encode for trimming.
@@ -142,10 +154,11 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   if (resize) filters.push('scale='+size.width+':'+size.height+':flags=lanczos:param0=2','setsar=1')
   // Avoid -frames:v ending the mux before the last AAC packet.
   if (audio) filters.push('trim=end_frame='+outputFrames)
-  const timing=audio?['-map','0:a:0','-af','atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
+  const timing=audio?['-map','0:a:0','-af',(playlist?'aresample=async=1:first_pts=0,':'')+'atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
     '-c:a','aac','-b:a','160k','-t',String(seconds)]:['-an','-frames:v',String(outputFrames)]
   const buffering=resize ? 'rc-lookahead=2:sync-lookahead=0:bframes=2:ref=1' : 'rc-lookahead=5'
-  await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2','-i',raw,
+  await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2',
+    ...(playlist?['-f','concat','-safe','1']:[]),'-i',raw,
     '-map','0:v:0',...timing,'-vf',filters.join(','),'-fps_mode','passthrough',
     '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','2',
     '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
