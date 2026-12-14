@@ -60,6 +60,7 @@ export function telaArguments(dir,plan,image,budget,format='int8',board=false,au
     '--size',width+'x'+height,'--frames',String(frames),'--audio',audio?'generate':'none','--crf','14',
     '--window-frames',String(span),'--window-overlap',String(overlap),'--window-blend','pin',
     ...(budget === 'auto' ? [] : ['--vram-budget',budget]),
+    ...(plan.ram && plan.ram!=='auto'?['--ram-budget',plan.ram]:[]),
     ...(image ? ['--first-frame',join(dir,'source.png')] : []),
     '--preview','off',...(board ? ['--shots','@'+join(dir,'shots.json')] : ['--prompt','@'+join(dir,'prompt.txt')]),'-o',join(dir,'video.mp4')
   ]
@@ -92,14 +93,6 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
     report({index:index-1,label:prefix+'ช่วง '+index+' / '+count+' · ขั้น '+step+' / '+steps,
             ...renderProgress((shot+(index-1+step/steps)/count)/total)})
   })
-  if (board) {
-    // Tela has exited and released its GPU allocations before FFmpeg starts.
-    const {width,height}=episodeSize(board.picture.ratio,board.picture.resolution)
-    await finishEpisode(dir,board.schedule,board.smoothing,signal,progress=>{
-      report({label:'ปรับภาพ '+width+' × '+height+' · 60 fps · '+Math.floor(progress*100)+'%',
-              fraction:share+(1-share)*progress,renderFraction:1})
-    },board.picture)
-  }
 }
 
 const interpolation = {
@@ -107,31 +100,32 @@ const interpolation = {
   motion:'minterpolate=mi_mode=mci:mc_mode=obmc:me_mode=bilat:me=ds:mb_size=16:search_param=8:scd=fdiff'
 }
 
-async function videoInfo(path,signal) {
-  const {stdout}=await run('ffprobe',['-v','error','-select_streams','v:0',
-    '-show_entries','stream=width,height,nb_frames,avg_frame_rate,duration','-of','json',path],
+async function mediaInfo(path,signal) {
+  const {stdout}=await run('ffprobe',['-v','error','-show_entries',
+    'stream=codec_type,width,height,nb_frames,avg_frame_rate,duration,start_time','-of','json',path],
     {signal,timeout:30000,windowsHide:true})
-  return JSON.parse(stdout).streams[0]
+  const {streams}=JSON.parse(stdout)
+  return {video:streams.find(s=>s.codec_type==='video'),audio:streams.find(s=>s.codec_type==='audio')}
 }
 
-async function checkAudio(path,seconds,signal,output=false) {
-  const {stdout}=await run('ffprobe',['-v','error','-select_streams','a:0',
-    '-show_entries','stream=start_time,duration','-of','json',path],{signal,timeout:30000,windowsHide:true})
-  const audio=JSON.parse(stdout).streams[0]
+function checkAudio(audio,seconds,output=false) {
   if (!audio || !(Math.abs(Number(audio.start_time))<0.045) ||
       !(Number(audio.duration)>=seconds-0.045) || (output && Number(audio.duration)>seconds+0.045))
     throw Error('Missing or mistimed audio')
 }
 
-export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{},picture){
+export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{},picture,onValidated){
   const {target,outputFrames,outputFps,seconds}=schedule
   if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
   const result=join(dir,'video.mp4')
   const raw=join(dir,'source-24.mp4')
-  const source=await videoInfo(result,signal)
+  const {video:source,audio:sourceAudio}=await mediaInfo(result,signal)
   if (!(Number(source?.nb_frames)>=target)) throw Error('Incomplete source episode')
+  const [rate,scale]=source.avg_frame_rate.split('/').map(Number)
+  if (rate/scale!==24 || !(Math.abs(Number(source.start_time))<1/48))
+    throw Error('Expected source at 24 fps starting at zero')
   const audio=!!picture?.audio
-  if (audio) await checkAudio(result,seconds,signal)
+  if (audio) checkAudio(sourceAudio,seconds)
   const resize=picture && picture.resolution!=='native'
   const size=picture ? episodeSize(picture.ratio,picture.resolution) : source
   if (source.width*size.height!==source.height*size.width) throw Error('Unexpected source aspect ratio')
@@ -157,12 +151,13 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
     '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
     if(line.startsWith('frame='))progress(Math.min(.99,Number(line.slice(6))/outputFrames))
   })
-  const output=await videoInfo(result,signal)
+  const {video:output,audio:outputAudio}=await mediaInfo(result,signal)
   if (output.width!==size.width || output.height!==size.height) throw Error('Unexpected episode size')
   const [num,den]=output.avg_frame_rate.split('/').map(Number)
   if (Number(output.nb_frames)!==outputFrames || num/den!==outputFps ||
       !(Math.abs(Number(output.duration)-seconds)<.001)) throw Error('Unexpected episode timing')
-  if (audio) await checkAudio(result,seconds,signal,true)
+  if (audio) checkAudio(outputAudio,seconds,true)
+  if(onValidated)await onValidated(raw)
   await unlink(raw)
   progress(1)
 }

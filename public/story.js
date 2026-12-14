@@ -82,19 +82,58 @@ export function context(p,i){
     milestones:p.episodes.slice(0,i).filter(ep=>ep.advance).slice(-12).map(ep=>ep.fact||ep.event)}
 }
 
-export function boardFor(p,i) {
-  const {before,after}=assess(p,i)
+// The writer sees only a projection. Never edit the inventory used by assess,
+// the timeline, backups or render prompts to fit a model request.
+export function writerContext(base,extra={}){
+  const current={...base,...extra}
+  const limit=10000
+  if(base.before.items.length<=12){
+    const text=JSON.stringify(current)
+    if(text.length<=limit)return text
+  }
+  const {before,after,milestones,...scene}=current
+  const focus=JSON.stringify(scene)
+  const items=before.items.filter(item=>item===base.uses.trim()||focus.includes(item))
+  const compact={...scene,inventoryFiltered:true,
+    before:{...before,items},after:{...after,items:base.reward.trim()?[...items,base.reward.trim()]:items},
+    milestones:milestones.slice()}
+  let text=JSON.stringify(compact)
+  if(text.length<=limit)return text
+  // The current prop and reward also have explicit fields. Keep the most
+  // recent history when long names or repeated flashbacks fill the budget.
+  compact.before.items=items.filter(item=>item===base.uses.trim())
+  compact.after.items=base.reward.trim()?[...compact.before.items,base.reward.trim()]:compact.before.items
+  text=JSON.stringify(compact)
+  while(text.length>limit && compact.milestones.length){
+    compact.milestones.shift()
+    text=JSON.stringify(compact)
+  }
+  if(text.length>limit)throw Error('ข้อมูลฉากยาวเกิน 10,000 ตัวอักษร โปรดย่อข้อความก่อนให้ AI ช่วยร่าง')
+  return text
+}
+
+export function shotText(p,i,{before,after}=assess(p,i)) {
   const e=p.episodes[i]
   const camera=['ภาพกว้าง กล้องเคลื่อนช้า','ภาพกลางตามการเคลื่อนไหว','ภาพใกล้ เน้นปฏิกิริยาทางสายตา']
   const sections=beats(p,i)
   const angles=['เปิดพื้นที่รอบตัว','ตามสายตาไปยังจุดสนใจ','กล้องเลื่อนเข้าหามือ','กล้องอ้อมไหล่ช้า ๆ','เน้นสีหน้าเมื่อเห็นผล','ถอยกล้องออกช้า ๆ']
-  const {shots}=episodePlan(e.seconds,e.cadence)
-  const prompts=shots.map(({part:j},k)=>{
+  const prefixes=sections.map((section,j)=>{
     const state=j===2?after:before
     const prop=j===2?e.receive:e.use
-    const move=e.directions[k] || angles[k%angles.length]
-    return [p.style,p.hero,e.place,'พลังขั้น '+state.level,prop&&'ของในฉาก '+prop,camera[j],sections[j],move].filter(Boolean).join(' · ')
+    return [p.style,p.hero,e.place,'พลังขั้น '+state.level,prop&&'ของในฉาก '+prop,camera[j],section].filter(Boolean).join(' · ')+' · '
   })
+  const direction=k=>e.directions[k] || angles[k%angles.length]
+  return {
+    prompt:({part},k)=>prefixes[part]+direction(k),
+    invalid:shots=>prefixes.some(s=>s.trimStart().startsWith('@'))||
+      shots.some(({part},k)=>prefixes[part].length+direction(k).length>1500)
+  }
+}
+
+export function boardFor(p,i) {
+  const e=p.episodes[i]
+  const {shots}=episodePlan(e.seconds,e.cadence)
+  const prompts=shots.map(shotText(p,i).prompt)
   return {prompts,seed:p.seed+i*10000,seconds:e.seconds,cadence:e.cadence}
 }
 

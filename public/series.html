@@ -98,6 +98,22 @@
    <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
    <div><label for="budget">VRAM</label><select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
   </div>
+  <details id="tuning">
+    <summary>ปรับการใช้หน่วยความจำ</summary>
+    <div class="pair">
+     <div><label for="span">เฟรมต่อช่วง</label><select id="span">
+       <option value="73">73 · ช่วงสั้น</option>
+       <option value="90" selected>90 · ค่าเดิม</option>
+       <option value="107">107 · ช่วงยาว</option>
+     </select></div>
+     <div><label for="ram">งบ RAM ของ Tela</label><select id="ram">
+       <option value="auto">ตามค่าเครื่อง</option><option value="16gb">16 GiB</option>
+       <option value="24gb">24 GiB</option><option value="32gb">32 GiB</option><option value="48gb">48 GiB</option>
+     </select></div>
+    </div>
+    <small id="windowHint"></small>
+    <small>ช่วงยาวอาจใช้ VRAM มากขึ้นและเปลี่ยนภาพที่ได้ การจำกัด RAM ต่ำเกินไปอาจทำให้ช้าลงเมื่อใช้ดิสก์</small>
+  </details>
   <label for="resolution">ความละเอียดไฟล์ที่ส่งออก</label>
   <select id="resolution" disabled>
     <option value="native">ต้นฉบับ</option>
@@ -117,9 +133,18 @@
   <small id="audioHint"></small>
   <div id="timeline"><span></span><span></span><span></span></div>
   <small id="estimate"></small>
+  <label class="check"><input type="checkbox" id="retain" checked> เก็บต้นฉบับ 24 fps ไว้ส่งออกซ้ำ</label>
+  <small>เก็บตอนล่าสุดไว้บนดิสก์ไม่เกิน 15 นาทีเมื่อพื้นที่พอ เปลี่ยนความคม ขนาด หรือความลื่นได้โดยไม่ต้องเจนใหม่</small>
   <button id="create" disabled>สร้างตอนนี้เป็น MP4</button>
   <small id="videoHint"></small>
-  <div id="result" hidden><video controls playsinline></video><a id="save" download></a></div>
+  <button id="reexport" hidden>ส่งออกซ้ำจากต้นฉบับ · ใช้ CPU</button>
+  <small id="sourceHint"></small>
+  <div id="result" hidden>
+    <small id="metrics"></small>
+    <video controls playsinline preload="metadata"></video>
+    <a id="save" download></a>
+    <small>ดาวน์โหลดเก็บไว้ก่อนเปลี่ยนงาน ไฟล์บนเครื่องเซิร์ฟเวอร์หมดอายุหลังไม่มีการอ่าน 30 นาที หรือเมื่อมีไฟล์ใหม่ครบ 2 ตอน</small>
+  </div>
  </section>
 </div>
 </div>

@@ -1,51 +1,154 @@
-// Keep the image out of the per-keystroke update and commit related records together.
-// Revision checks prevent an older tab from splicing its episode into a new import.
-export async function openSeries(){
-  const db=await new Promise((resolve,reject)=>{
-    const open=indexedDB.open('aigen.series',1)
-    open.onupgradeneeded=()=>open.result.createObjectStore('records')
-    open.onsuccess=()=>resolve(open.result)
-    open.onerror=()=>reject(open.error)
-  })
-  db.onversionchange=()=>db.close()
-  const tx=db.transaction('records')
-  const store=tx.objectStore('records')
-  const head=store.get('header'),picture=store.get('picture'),rows=store.getAll(IDBKeyRange.bound(0,499))
-  // Numeric episode keys sort before the string metadata keys.
-  await complete(tx)
-  let project=null,revision=null
-  if(head.result){
-    const {versionId,count,...fields}=head.result
-    const episodes=rows.result
-    if(!versionId||episodes.length!==count||typeof picture.result!=='string')throw Error('Invalid stored project')
-    project={...fields,reference:picture.result,episodes}
-    revision=versionId
-  }
-  return {project,save(value,index){
-    const {episodes,reference,...fields}=value
-    const full=index===undefined||!revision
-    const previous=revision
-    const versionId=crypto.randomUUID()
-    // Snapshot only what changed, before returning control to the editor.
-    const changes=structuredClone(full?episodes:[episodes[index]])
-    const count=episodes.length
-    const tx=db.transaction('records','readwrite')
-    const store=tx.objectStore('records')
-    const current=store.get('header')
-    current.onsuccess=()=>{
-      if((current.result?.versionId??null)!==previous){tx.abort();return}
-      if(full){store.clear();store.put(reference,'picture')}
-      store.put({...fields,count,versionId},'header')
-      changes.forEach((ep,i)=>store.put(ep,full?i:index))
-    }
-    revision=versionId
-    return complete(tx)
-  }}
-}
+// Version 2 keeps only the small story records in memory. This sentinel is
+// deliberately distinct from an episode whose directions have been cleared.
+const unloaded=Object.freeze({})
+const range=()=>IDBKeyRange.bound(0,499)
+const stale=()=>Error('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาสำรองงานแล้วโหลดหน้าใหม่')
 
 function complete(tx){
   return new Promise((resolve,reject)=>{
     tx.oncomplete=()=>resolve()
-    tx.onabort=()=>reject(tx.error||Error('Stale series'))
+    tx.onabort=()=>reject(tx.error||stale())
   })
+}
+
+function upgrade(open){
+  const db=open.result
+  const details=db.createObjectStore('directions')
+  if(!db.objectStoreNames.contains('records')){
+    db.createObjectStore('records')
+    return
+  }
+  // Upgrade v1 atomically, reading one episode at a time. A failed upgrade
+  // leaves the original store intact.
+  const rows=open.transaction.objectStore('records').openCursor(range())
+  rows.onsuccess=()=>{
+    const row=rows.result
+    if(!row)return
+    const {directions,...episode}=row.value
+    if(!directions || typeof directions!=='object' || Array.isArray(directions)){
+      open.transaction.abort()
+      return
+    }
+    details.put(directions,row.key)
+    row.update(episode)
+    row.continue()
+  }
+}
+
+export async function openSeries(){
+  const db=await new Promise((resolve,reject)=>{
+    const open=indexedDB.open('aigen.series',2)
+    open.onupgradeneeded=()=>upgrade(open)
+    open.onsuccess=()=>resolve(open.result)
+    open.onerror=()=>reject(open.error)
+  })
+  db.onversionchange=()=>db.close()
+  const stores=['records','directions']
+  const tx=db.transaction(stores)
+  const store=tx.objectStore('records')
+  const head=store.get('header'),picture=store.get('picture'),rows=store.getAll(range())
+  const keys=tx.objectStore('directions').getAllKeys(),rowKeys=store.getAllKeys(range())
+  await complete(tx)
+  let project=null,revision=null
+  if(head.result){
+    const {versionId,count,...fields}=head.result
+    if(!versionId||rows.result.length!==count||keys.result.length!==count||
+        keys.result.some((key,i)=>key!==i||rowKeys.result[i]!==i)||typeof picture.result!=='string')throw Error('Invalid stored project')
+    const episodes=rows.result.map(e=>({...e,directions:unloaded}))
+    project={...fields,reference:picture.result,episodes}
+    revision=versionId
+  }
+  // Queue writes even across an episode switch. Never publish the next
+  // revision before the transaction is durable in IndexedDB.
+  let pending=Promise.resolve(),retryAll=false,retryReplace=false
+  function guard(tx){
+    const current=tx.objectStore('records').get('header')
+    current.onsuccess=()=>{
+      if((current.result?.versionId??null)!==revision)tx.abort()
+    }
+  }
+  const saved=new WeakSet()
+  const edits=new WeakMap()
+  function save(value,index,replace=false){
+    const {episodes,reference,...fields}=value
+    const versionId=crypto.randomUUID(),count=episodes.length
+    const full=replace||!revision||retryReplace
+    const all=full||index===undefined||retryAll
+    const changed=all?episodes.slice():[episodes[index]]
+    const rows=changed.map(({directions,...ep},offset)=>{
+      const i=all?offset:index
+      if(directions===unloaded && (full||!all))throw Error('Missing shot data')
+      return {i,ep:structuredClone(ep),directions:directions===unloaded?null:structuredClone(directions)}
+    })
+    for(const ep of changed){saved.delete(ep);edits.set(ep,versionId)}
+    const write=async()=>{
+      // A quota failure must never let a queued single-episode write attach
+      // the new header to an older or partly imported project.
+      if((retryAll&&!all)||(retryReplace&&!full))throw Error('Full save required')
+      const tx=db.transaction(stores,'readwrite')
+      guard(tx)
+      const main=tx.objectStore('records'),shots=tx.objectStore('directions')
+      if(full){main.clear();shots.clear()}
+      if(all)main.put(reference,'picture')
+      main.put({...fields,count,versionId},'header')
+      for(const row of rows){
+        main.put(row.ep,row.i)
+        if(row.directions)shots.put(row.directions,row.i)
+      }
+      await complete(tx)
+      revision=versionId
+      retryAll=retryReplace=false
+    }
+    const result=pending.then(write)
+    pending=result.catch(()=>{retryAll=true;retryReplace||=full})
+    return result.then(()=>{
+      for(const ep of changed)if(edits.get(ep)===versionId)saved.add(ep)
+    })
+  }
+
+  return {
+    project,save,
+    hasDetails:ep=>ep.directions!==unloaded,
+    dirty(ep){saved.delete(ep);edits.delete(ep)},
+    release(ep){
+      if(saved.has(ep))ep.directions=unloaded
+    },
+    async load(ep,i){
+      if(ep.directions!==unloaded)return
+      await pending
+      const tx=db.transaction(stores)
+      guard(tx)
+      const data=tx.objectStore('directions').get(i)
+      await complete(tx)
+      if(!data.result)throw Error('อ่านรายละเอียดของตอนไม่ได้')
+      ep.directions=data.result
+      saved.add(ep)
+    },
+    // Read unloaded rows only for the backup. Avoid a second, project-sized
+    // JSON string or replacing the currently edited draft with an older copy.
+    async backup({episodes,...fields}){
+      await pending
+      const parts=[JSON.stringify(fields).slice(0,-1),',"episodes":[']
+      const add=(i,directions)=>{
+        const ep=episodes[i]
+        const detail=ep.directions===unloaded?directions:ep.directions
+        if(!detail)throw Error('Missing episode')
+        parts.push(new Blob([i?',':'',JSON.stringify({...ep,directions:detail})]))
+      }
+      if(episodes.every(e=>e.directions!==unloaded)){
+        episodes.forEach((_,i)=>add(i))
+      }else{
+        const tx=db.transaction(stores)
+        guard(tx)
+        const details=tx.objectStore('directions')
+        episodes.forEach((ep,i)=>{
+          const request=details.get(i)
+          request.onsuccess=()=>add(i,request.result)
+        })
+        await complete(tx)
+      }
+      parts.push(']}')
+      return new Blob(parts,{type:'application/json'})
+    }
+  }
 }

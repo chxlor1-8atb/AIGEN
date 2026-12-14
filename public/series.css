@@ -49,3 +49,8 @@ p{color:#c1bfcc;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 #notice:has(progress[hidden]){top:10px;bottom:auto;pointer-events:none}
 #notice button{pointer-events:auto}
 .heading button{white-space:nowrap}
+
+#reexport{width:100%;border-color:#7acfb7;color:#a8f0d9;background:#142926;margin:6px 0}
+#metrics,#windowHint{margin:10px 0;color:#a8f0d9}
+#sourceHint{color:#ccbafa}
+#result a{overflow-wrap:anywhere}

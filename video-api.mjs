@@ -3,13 +3,16 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createReadStream} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
-import {planVideo,episodePlan,episodeSize} from './public/plan.js'
-import {renderZoom,renderTela,capabilities,execute} from './render.mjs'
+import {planVideo,episodePlan,episodeSize,windowCount} from './public/plan.js'
+import {renderZoom,renderTela,capabilities,execute,finishEpisode} from './render.mjs'
 
 import {h3Options,renderH3,makePrompt} from './h3.mjs'
-import {convertModel} from './models.mjs'
-import {writer,draftShots} from './writer.mjs'
+import {convertModel,modelStatus} from './models.mjs'
+import {writer,draftShots,releaseWriter} from './writer.mjs'
 
+import {sourceCache,episodeFiles} from './episode-files.mjs'
+const originals=sourceCache({maxMiB:Number(process.env.AIGEN_SOURCE_MIB??1024)})
+const episodes=episodeFiles()
 const limits = 18 * 1024 * 1024
 export let engines = capabilities()
 let busy = false
@@ -37,7 +40,8 @@ async function readOptions(req) {
   const format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
-    const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false} = JSON.parse(form.get('board'))
+    const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
+      span=90,ram='auto',retain=false,sourceId=null} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
@@ -46,7 +50,12 @@ async function readOptions(req) {
         !Number.isInteger(seed) || seed<0 || seed>2000000000 ||
         !Array.isArray(prompts) || prompts.length!==schedule.shots.length ||
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
-    board={prompts,seed,schedule,smoothing,picture:{ratio,resolution,clarity,audio}}
+    if(typeof retain!=='boolean'||!['auto','16gb','24gb','32gb','48gb'].includes(ram)||
+       (sourceId!==null&&(typeof sourceId!=='string'||!/^[a-f0-9-]{36}$/.test(sourceId))))throw Error()
+    plan.span=span
+    plan.ram=ram
+    plan.count=windowCount(schedule,span)
+    board={prompts,seed,schedule,smoothing,retain,sourceId,picture:{ratio,resolution,clarity,audio}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
@@ -76,12 +85,28 @@ function handOff(dir,size,output) {
   return path
 }
 
+export function closeVideoFiles(){
+  episodes.clear()
+  void originals.clear()
+  for(const {timer,dir} of pending.values()){
+    clearTimeout(timer)
+    void discard(dir)
+  }
+  pending.clear()
+}
+
 export async function videoRequest(req,res) {
   const fail = (status,message) => {
     res.writeHead(status,{'Content-Type':'text/plain; charset=utf-8'})
     res.end(message)
   }
   if (req.headers['sec-fetch-site'] !== 'same-origin') return fail(403,'Forbidden')
+  if(req.method==='DELETE' && req.url.startsWith('/api/source/')){
+    await originals.drop(req.url.slice('/api/source/'.length))
+    res.writeHead(204).end()
+    return
+  }
+  if(req.url.startsWith('/api/video/') && await episodes.serve(req,res))return
   if (req.method === 'GET' && pending.has(req.url)) {
     const {dir,size,timer,output} = pending.get(req.url)
     pending.delete(req.url)
@@ -96,18 +121,24 @@ export async function videoRequest(req,res) {
   const convert=ref||req.url==='/api/convert'
   const prompt=req.url==='/api/h3-prompt'&&writer
   const draft=req.url==='/api/draft' && writer
-  if (req.method !== 'POST' || !(convert || prompt || draft || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
+  const release=req.url==='/api/release-writer' && writer
+  if (req.method !== 'POST' || !(convert || prompt || draft || release || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
   if (busy || pending.size >= 3) return fail(409,'เครื่องกำลังประมวลผลงานอื่นอยู่ ลองอีกครั้งเมื่อเสร็จ')
   if (Number(req.headers['content-length']) > limits) return fail(413,'ไฟล์ภาพใหญ่เกินไป')
   busy = true
   const controller = new AbortController()
   res.on('close',() => controller.abort())
-  let dir,heartbeat
+  let dir,heartbeat,source
   const report = data => {
     if (!res.destroyed) res.write(JSON.stringify(data)+'\n')
   }
   try {
     if ((convert||prompt||draft) && req.headers['content-type']!=='application/json') return fail(400,'Invalid request')
+    if(release){
+      await releaseWriter().catch(()=>{})
+      res.writeHead(204).end()
+      return
+    }
     if(prompt){
       const text=await makePrompt(req,controller.signal).catch(()=>null)
       if(!text)return fail(502,'แปลงพรอมต์ไม่สำเร็จ ตรวจ Ollama และรูปแบบข้อความ')
@@ -115,7 +146,10 @@ export async function videoRequest(req,res) {
       return res.end(JSON.stringify({text}))
     }
     if (draft) {
-      const shots=await draftShots(req,controller.signal).catch(()=>null)
+      const shots=await draftShots(req,controller.signal).catch(async()=>{
+        await releaseWriter().catch(()=>{})
+        return null
+      })
       if (!shots) return fail(502,'ตรวจสอบ Ollama และจำนวนช็อตในคำตอบ แล้วลองอีกครั้ง')
       res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
       return res.end(JSON.stringify({shots}))
@@ -124,6 +158,11 @@ export async function videoRequest(req,res) {
     if (!options) return fail(400,'ตรวจสอบภาพและเครื่องมือที่เลือก')
     res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'})
     heartbeat = setInterval(()=>report({}),15000)
+    const board=options.board
+    if(!board?.sourceId && (convert||options.mode||options.plan?.engine==='tela')){
+      try{await releaseWriter()}
+      catch{return report({error:'Ollama ยังไม่คืนหน่วยความจำ โปรดลองอีกครั้งใน 15 วินาที'})}
+    }
     if (convert) {
       report({label:'กำลังตรวจ GPU และไฟล์ต้นฉบับ'})
       const converted=await convertModel(execute,controller.signal,report,ref)
@@ -134,15 +173,45 @@ export async function videoRequest(req,res) {
       return
     }
     dir = await mkdtemp(join(tmpdir(),'aigen-'))
-    if (options.image) await writeFile(join(dir,'source.png'),options.image)
-    const render = options.mode ? renderH3 : options.plan.engine === 'tela' ? renderTela : renderZoom
-    await render({...options,dir,signal:controller.signal,report})
+    const signal=controller.signal
+    const started=performance.now()
+    if(board?.sourceId){
+      const found=await originals.attach(board.sourceId,options,dir).catch(()=>false)
+      if(!found)return report({error:'ต้นฉบับหมดอายุหรือข้อมูลการสร้างเปลี่ยนไป กรุณาสร้างตอนใหม่'})
+    }else{
+      if(board){
+        report({label:'ตรวจโมเดลและหน่วยความจำก่อนเริ่มงาน'})
+        const info=await modelStatus()
+        if(info.telaIssue||!info.formats.includes(options.format)||(board.picture.audio&&!info.audioVae))
+          return report({error:info.telaIssue||'ตรวจโมเดลและ Audio VAE แล้วเปิดเซิร์ฟเวอร์ใหม่'})
+        report({memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB}})
+      }
+      if (options.image) await writeFile(join(dir,'source.png'),options.image)
+      const render = options.mode ? renderH3 : options.plan.engine === 'tela' ? renderTela : renderZoom
+      await render({...options,dir,signal,report})
+    }
+    if(board){
+      const {picture,schedule,smoothing,sourceId,retain}=board
+      const {width,height}=episodeSize(picture.ratio,picture.resolution)
+      const share=sourceId?0:0.85
+      const generated=performance.now()
+      await finishEpisode(dir,schedule,smoothing,signal,progress=>{
+        report({label:'ปรับภาพ '+width+' × '+height+' · 60 fps · '+Math.floor(progress*100)+'%',
+          fraction:share+(1-share)*progress,renderFraction:1})
+      },picture,async raw=>{
+        signal.throwIfAborted()
+        if(retain&&!sourceId)source=await originals.retain(raw,options).catch(()=>null)
+      })
+      report({metrics:{renderMs:sourceId?0:Math.round(generated-started),finishMs:Math.round(performance.now()-generated),
+        reused:!!sourceId,windows:options.plan.count}})
+    }
     const output=options.output||'video.mp4'
     const {size} = await stat(join(dir,output))
     if (!size) throw Error('Empty video')
     await Promise.all(['source.png','prompt.txt','shots.json','clips.txt','input.png','input.mp4','region.png','region.mp4'].map(name=>rm(join(dir,name),{force:true})))
     controller.signal.throwIfAborted()
-    report({file:handOff(dir,size,output)})
+    if(board)report({file:episodes.add(dir,size),source})
+    else report({file:handOff(dir,size,output)})
     dir = undefined
   } catch (err) {
     if (!controller.signal.aborted) {
@@ -151,6 +220,7 @@ export async function videoRequest(req,res) {
     }
   } finally {
     clearInterval(heartbeat)
+    if (dir && source)await originals.drop(source.id)
     if (dir) await discard(dir)
     busy = false
     res.end()

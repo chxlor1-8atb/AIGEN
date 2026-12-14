@@ -1,17 +1,17 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {engines,videoRequest} from './video-api.mjs'
+import {engines,videoRequest,closeVideoFiles} from './video-api.mjs'
 import {writer} from './writer.mjs'
 const types=new Map([['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
 const key=process.env.OPENAI_API_KEY
-createServer(async(req,res)=>{
+const server=createServer(async(req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
  const path=req.url==='/'?'/index.html':req.url
  try{
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
   if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,...await engines}))
-  if(['/api/convert','/api/convert-ref','/api/h3-prompt','/api/draft','/api/video'].includes(path)||path.startsWith('/api/video/'))return await videoRequest(req,res)
+  if(['/api/convert','/api/convert-ref','/api/h3-prompt','/api/draft','/api/release-writer','/api/video'].includes(path)||path.startsWith('/api/video/')||path.startsWith('/api/source/'))return await videoRequest(req,res)
   if(path!=='/api/image'||!key)return send(404,'text/plain','Unavailable')
   if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']!=='same-origin')return send(403,'text/plain','Forbidden')
   let body=''
@@ -31,3 +31,10 @@ createServer(async(req,res)=>{
   send(200,'image/png',Buffer.from((await response.json()).data[0].b64_json,'base64'))
  }catch{send(502,'text/plain','Request failed')}
 }).listen(3000,'127.0.0.1')
+
+function shutdown(){
+  server.close(closeVideoFiles)
+  server.closeAllConnections()
+}
+process.once('SIGINT',shutdown)
+process.once('SIGTERM',shutdown)

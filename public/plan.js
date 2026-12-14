@@ -74,3 +74,9 @@ export function longTake(seconds,ratio) {
   const count=1+Math.ceil((frames-plan.span)/(plan.span-plan.overlap))
   return {...plan,frames,count,target,seconds,outputFrames:seconds*episodeFps,outputFps:episodeFps}
 }
+
+// Counts padded windows, not elapsed time. Larger windows can cost more VRAM.
+export function windowCount(schedule,span=90){
+  if(![73,90,107].includes(span))throw Error('Unsupported window size')
+  return schedule.shots.reduce((n,{frames})=>n+1+Math.max(0,Math.ceil((frames-span)/(span-22))),0)
+}

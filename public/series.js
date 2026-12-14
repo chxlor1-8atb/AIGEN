@@ -1,6 +1,6 @@
 import {openSeries} from './storage.js'
-import {episodePlan,episodeSize,planVideo,timecode} from './plan.js'
-import {newProject,validateProject,beats,boardFor,context,assess,cueSheet} from './story.js'
+import {episodePlan,episodeSize,planVideo,timecode,windowCount} from './plan.js'
+import {newProject,validateProject,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
 
@@ -9,6 +9,7 @@ const key='aigen.series.v1'
 const globalFields=['title','hero','style','rules','seed']
 const episodeFields=['arc','place','event','fact','gain','advance','use','receive']
 let project=newProject(), index=0, schedule, current, movie
+let original,sourceTimer,renderedEpisode
 let status={telaIssue:'กำลังตรวจสอบ Tela',formats:[]}
 const ep=()=>project.episodes[index]
 const locked=()=>index<project.approved
@@ -28,14 +29,17 @@ try {
   $('stored').textContent='เปิดที่เก็บข้อมูลไม่ได้ โปรดสำรองก่อนแก้ไข'
 }
 
-async function persist(changed){
+async function persist(changed,replace=false){
   const seq=++saveSequence
   try {
     if(firstLoadError||!library)throw Error()
     if(changed===undefined)validateProject(project)
     else validateProject({...project,reference:'',approved:0,episodes:[project.episodes[changed]]})
     $('stored').textContent='กำลังบันทึก…'
-    await library.save(project,changed)
+    const owner=project
+    await library.save(owner,changed,replace)
+    if(changed===undefined)owner.episodes.forEach((e,i)=>{if(owner!==project||i!==index)library.release(e)})
+    else if(owner===project && changed!==index)library.release(owner.episodes[changed])
     if(seq===saveSequence)$('stored').textContent='บันทึกในเบราว์เซอร์แล้ว'
   }catch{
     if(seq===saveSequence)$('stored').textContent='บันทึกไม่สำเร็จ ดาวน์โหลด JSON ก่อนโหลดหน้าใหม่'
@@ -49,7 +53,7 @@ function feedback(label){
 }
 function download(name,value){
   const link=document.createElement('a')
-  link.href=URL.createObjectURL(typeof value==='string'?new Blob([value],{type:'application/x-subrip;charset=utf-8'}):new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
+  link.href=URL.createObjectURL(value instanceof Blob?value:typeof value==='string'?new Blob([value],{type:'application/x-subrip;charset=utf-8'}):new Blob([JSON.stringify(value,null,2)],{type:'application/json'}))
   link.download=name
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
@@ -83,7 +87,7 @@ function navigation(){
 function showShot(){
   const k=$('shotList').selectedIndex
   $('direction').value=ep().directions[k]||''
-  $('prompts').textContent=boardFor(project,index).prompts[k]
+  $('prompts').textContent=shotText(project,index).prompt(schedule.shots[k],k)
 }
 function timeline(){
   schedule=duration()
@@ -91,41 +95,49 @@ function timeline(){
   const total=project.episodes.reduce((n,e)=>n+e.seconds,0)
   $('timingInfo').textContent=timecode(seconds)+' · '+shots.length+' ช็อต · ทั้งเรื่อง '+timecode(total)
   showPicture()
+  showWindows()
   const selected=Math.max(0,$('shotList').selectedIndex)
   $('shotList').replaceChildren(...shots.map(({start,part},i)=>
     new Option((i+1)+' · '+timecode(Math.floor(start/24))+' · '+names[part],i)))
   $('shotList').selectedIndex=Math.min(selected,shots.length-1)
-  showShot()
+  $('direction').value=ep().directions[$('shotList').selectedIndex]||''
 }
 function timingOK(){
   const m=$('minutes').valueAsNumber,s=$('remainder').valueAsNumber
   return Number.isInteger(m)&&Number.isInteger(s)&&m>=0&&s>=0&&s<60&&m*60+s>=5&&m*60+s<=10800
 }
-function issues(){
-  const {errors}=assess(project,index)
+function issues(state=assess(project,index),text=shotText(project,index,state)){
+  const errors=state.errors.slice()
   if(!timingOK())errors.unshift('ระบุช่วงเวลา 0:05 ถึง 180:00 วินาทีในช่องหลังต้องอยู่ระหว่าง 0 ถึง 59')
   if(globalFields.some(k=>String(project[k]).trim()==='')||!Number.isInteger(project.seed)||project.seed<0||project.seed>999999999)
     errors.push('ตรวจข้อมูลตัวละคร กฎเรื่อง และ seed')
   if([...globalFields.map(k=>project[k]),...episodeFields.map(k=>ep()[k]),...ep().shots,...Object.values(ep().directions)]
     .some(s=>String(s).includes('|')))errors.push('ใช้ข้อความธรรมดาโดยไม่มีเครื่องหมาย |')
-  if(boardFor(project,index).prompts.some(p=>p.length>1500||p.trimStart().startsWith('@')))
+  if(text.invalid(schedule.shots))
     errors.push('คำสั่งต้องไม่ขึ้นต้นด้วย @ และยาวได้สูงสุด 1,500 ตัวอักษร')
   return errors
 }
 
+let inventory=[]
 function update(){
   $('name').textContent=project.title
   $('arcTitle').textContent=ep().arc
-  const {before,after}=assess(project,index)
+  const state=assess(project,index)
+  const {before,after}=state
+  const text=shotText(project,index,state)
   $('level').textContent='ขั้น '+before.level+' → '+after.level
   $('points').textContent='แต้ม '+before.points+' → '+after.points
   $('items').textContent=after.items.join(' · ')||'ยังไม่มีของติดตัว'
   $('inventory').textContent='ของสะสมหลังจบตอน ('+after.items.length+')'
-  $('bag').replaceChildren(...before.items.map(item=>new Option(item,item)))
+  if(before.items.length!==inventory.length || before.items.some((item,i)=>item!==inventory[i])){
+    inventory=before.items
+    $('bag').replaceChildren(...inventory.map(item=>new Option(item,item)))
+  }
   const fallback=beats(project,index)
   for(let j=0;j<3;j++)$('s'+j).placeholder=fallback[j]
-  $('prompts').textContent=boardFor(project,index).prompts[$('shotList').selectedIndex]
-  const errors=issues()
+  const k=$('shotList').selectedIndex
+  $('prompts').textContent=text.prompt(schedule.shots[k],k)
+  const errors=issues(state,text)
   $('conflicts').textContent=errors.slice(0,3).join('\n')
   $('approve').disabled=!locked()&&(!!errors.length||index!==project.approved)
   $('approve').textContent=locked()?'ปลดล็อกเพื่อแก้ไข':'อนุมัติตอนนี้'
@@ -133,17 +145,36 @@ function update(){
     index>project.approved?'แบบร่าง · ตรวจตอน '+(project.approved+1)+' ก่อนอนุมัติตอนนี้':'อนุมัติแล้วจะล็อกข้อมูลเรื่องและเปิดตอนถัดไป'
   $('applyAll').disabled=!timingOK()
   $('srt').disabled=$('exportShots').disabled=!!errors.length
-  const remaining=schedule.shots.filter((_,i)=>!ep().directions[i]?.trim()).length
+  let remaining=0
+  for(let i=0;i<schedule.shots.length;i++)if(!ep().directions[i]?.trim())remaining++
   $('detailsCount').textContent='กำกับแล้ว '+(schedule.shots.length-remaining)+' / '+schedule.shots.length+' ช็อต · AI เติมเฉพาะช่องว่าง ครั้งละไม่เกิน 6 ช็อต'
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
   const ready=status.smoothModes?.includes($('smoothing').value)
   $('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  $('reexport').disabled=!!errors.length||!ready
   $('videoHint').textContent=status.telaIssue||(!ready?'ต้องใช้ ffprobe และ FFmpeg พร้อม libx264, tpad และฟิลเตอร์เพิ่มเฟรม':'ระบบส่งเฟรมท้ายต่อไปยังช็อตถัดไป เปิดหน้านี้ไว้จนเสร็จ')
+  return errors
 }
 
-function openEpisode(i){
+async function openEpisode(i){
+  const next=project.episodes[i]
+  if(!next)return
+  if(library&&!library.hasDetails(next)){
+    document.querySelector('main').inert=true
+    try{
+      await library.load(next,i)
+      validateProject({...project,reference:'',approved:0,episodes:[next]})
+    }catch(err){
+      feedback(err.message||'อ่านตอนนี้ไม่ได้')
+      return
+    }finally{document.querySelector('main').inert=false}
+  }
+  if(i!==index && ep())library?.release(ep())
   index=i
+  $('result').hidden=renderedEpisode!==ep()
+  if($('result').hidden)document.querySelector('video').pause()
+  showSource()
   navigation()
   const e=ep()
   for(const k of globalFields)$(k).value=project[k]
@@ -168,9 +199,9 @@ function openEpisode(i){
 }
 
 function record(all=false){
-  update()
-  if(!issues().length)persist(all?undefined:index)
-  else {saveSequence++;$('stored').textContent='มีข้อขัดแย้ง · ยังไม่บันทึก'}
+  if(original)clearSource()
+  if(!update().length)persist(all?undefined:index)
+  else {library?.dirty(ep());saveSequence++;$('stored').textContent='มีข้อขัดแย้ง · ยังไม่บันทึก'}
 }
 for(const k of globalFields)$(k).oninput=()=>{
   project[k]=k==='seed'?$(k).valueAsNumber:$(k).value
@@ -198,7 +229,7 @@ $('append').onclick=()=>{
   project.episodes.push({arc:ep().arc,place:ep().place,seconds:ep().seconds,cadence:ep().cadence,
     event:'ระบุเหตุการณ์ของตอนใหม่',gain:0,advance:false,use:'',receive:'',shots:['','',''],directions:{},fact:''})
   openEpisode(project.episodes.length-1)
-  persist()
+  persist(index)
   $('event').select()
 }
 
@@ -225,12 +256,17 @@ $('approve').onclick=()=>{
   }else{
     if(issues().length||index!==project.approved)return
     project.approved++
-    index=Math.min(project.approved,project.episodes.length-1)
   }
-  persist()
-  openEpisode(index)
+  persist(index)
+  openEpisode(Math.min(project.approved,project.episodes.length-1))
 }
-$('backup').onclick=()=>download('AIGEN-series.json',project)
+$('backup').onclick=async()=>{
+  if(!library)return download('AIGEN-series.json',project)
+  document.querySelector('main').inert=true
+  try{download('AIGEN-series.json',await library.backup(project))}
+  catch{feedback('ข้อมูลไม่ตรงกับที่เก็บ จึงสำรองเฉพาะตอนที่เปิดอยู่');download('AIGEN-episode-draft.json',ep())}
+  finally{document.querySelector('main').inert=false}
+}
 $('restore').onclick=()=>$('json').click()
 $('json').onchange=async()=>{
   try{
@@ -239,10 +275,11 @@ $('json').onchange=async()=>{
     if(file.size>64*1024**2)return feedback('นำเข้าไฟล์ได้สูงสุด 64 MiB')
     const loaded=validateProject(JSON.parse(await file.text()))
     if(!confirm('นำเข้า '+loaded.title+' แทนงานในเบราว์เซอร์นี้? โปรดบันทึก JSON เดิมก่อน'))return
+    clearSource()
     project=loaded
     firstLoadError=false
     openEpisode(Math.min(project.approved,project.episodes.length-1))
-    persist()
+    await persist(undefined,true)
   }catch{feedback('อ่านไฟล์ซีรีส์ไม่ได้ โปรดตรวจรูปแบบ JSON')}
   finally{$('json').value=''}
 }
@@ -263,6 +300,7 @@ function cover(img,w,h){
   return canvas
 }
 $('remove').onclick=()=>{
+  clearSource()
   project.reference=''
   openEpisode(index)
   persist()
@@ -276,12 +314,32 @@ $('reference').onchange=async()=>{
     const jpg=canvas.toDataURL('image/jpeg',.84)
     if(jpg.length>900000||!jpg.startsWith('data:image/jpeg;'))throw Error()
     if(project.approved>0)return
+    clearSource()
     project.reference=jpg
     openEpisode(index)
     persist()
   }catch{feedback('อ่านภาพไม่ได้ โปรดเลือกรูปขนาดเล็กลง')}
   finally{$('reference').value=''}
 }
+
+function showWindows(){
+  const count=windowCount(schedule,Number($('span').value))
+  $('windowHint').textContent=count.toLocaleString('en-US')+' ช่วง · ซ้อนอย่างน้อย 22 เฟรม · จำนวนช่วงไม่ได้บอกความเร็วจริง'
+}
+function clearSource(){
+  if(original)fetch('/api/source/'+original.id,{method:'DELETE'}).catch(()=>{})
+  clearTimeout(sourceTimer)
+  original=undefined
+  showSource()
+}
+function showSource(){
+  const available=original&&original.episode===ep()&&original.expires>Date.now()
+  $('reexport').hidden=!available
+  $('sourceHint').textContent=available?'ต้นฉบับ '+(original.size/1048576).toFixed(1)+' MiB · ส่งออกซ้ำได้ถึง '+
+    new Date(original.expires).toLocaleTimeString('th-TH'):''
+}
+$('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
+$('span').onchange=()=>{clearSource();showWindows()}
 
 function showPicture(){
   const ratio=$('ratio').selectedIndex
@@ -301,8 +359,7 @@ function showPicture(){
     'ให้ภาพใหญ่ขึ้น แต่ใช้ CPU หน่วยความจำ และพื้นที่ดิสก์มากกว่า HD'
   $('clarityHint').textContent=status.clarity?'เพิ่มความคมตามคอนทราสต์ของภาพ ปิดหากขอบภาพเด่นเกินไปหรือเห็นเม็ดรบกวน':'ต้องมีฟิลเตอร์ cas ใน FFmpeg'
 }
-$('ratio').onchange=showPicture
-$('audio').onchange=showPicture
+$('ratio').onchange=$('audio').onchange=()=>{clearSource();showPicture()}
 $('resolution').onchange=()=>{
   localStorage.setItem('aigen.resolution',$('resolution').value)
   showPicture()
@@ -339,6 +396,8 @@ function configure(data){
   smoothHint()
   $('gpu').textContent=data.gpu||data.telaIssue
   fillFormats($('format'),data)
+  const chooseFormat=$('format').onchange
+  $('format').onchange=()=>{clearSource();chooseFormat()}
   $('format').disabled=!data.formats?.length
   $('convert').disabled=!data.canConvert
   $('convert').textContent=data.target?'แปลง INT8 เป็น '+data.target.toUpperCase():'แปลงตาม GPU'
@@ -381,30 +440,37 @@ $('convert').onclick=()=>job('กำลังตรวจไฟล์',async sig
   $('format').onchange()
   return 'แปลงสำเร็จและเลือก '+result.converted.toUpperCase()+' แล้ว สลับกลับ INT8 ได้'
 })
-async function requestDraft(signal,more={},count=3){
-  const body=JSON.stringify({context:JSON.stringify({...context(project,index),...more}),count,detail:!!more.targets})
+async function requestDraft(signal,more={},count=3,keep=false,base=context(project,index)){
+  const body=JSON.stringify({context:writerContext(base,more),count,detail:!!more.targets,more:keep})
   const response=await fetch('/api/draft',{method:'POST',headers:{'Content-Type':'application/json'},body,signal})
   if(!response.ok)throw Error(await response.text())
   return (await response.json()).shots
 }
 $('breakdown').onclick=()=>job('กำลังเตรียมไทม์ไลน์',async signal=>{
   const parts=beats(project,index)
+  const base=context(project,index)
   const shots=schedule.shots
-  for(let i=0;i<shots.length;){
-    if(ep().directions[i]?.trim()){i++;continue}
-    const targets=[]
-    while(targets.length<6 && i+targets.length<shots.length){
-      const k=i+targets.length
-      if(ep().directions[k]?.trim())break
-      const {part,start,frames}=shots[k]
-      targets.push({shot:k+1,beat:part+1,startSeconds:start/24,duration:Math.min(frames,schedule.target-start)/24})
+  let remaining=shots.reduce((n,_,i)=>n+Number(!ep().directions[i]?.trim()),0)
+  try{
+    for(let i=0;i<shots.length;){
+      if(ep().directions[i]?.trim()){i++;continue}
+      const targets=[]
+      while(targets.length<6 && i+targets.length<shots.length){
+        const k=i+targets.length
+        if(ep().directions[k]?.trim())break
+        const {part,start,frames}=shots[k]
+        targets.push({shot:k+1,beat:part+1,startSeconds:start/24,duration:Math.min(frames,schedule.target-start)/24})
+      }
+      feedback('ร่างช็อต '+(i+1)+'–'+(i+targets.length)+' จาก '+shots.length)
+      const details=await requestDraft(signal,{parts,targets,previous:[ep().directions[i-2],ep().directions[i-1]],next:ep().directions[i+targets.length]},targets.length,remaining>targets.length,base)
+      remaining-=targets.length
+      for(const detail of details)ep().directions[i++]=detail
+      $('progress').value=i/shots.length*100
+      showShot()
+      record()
     }
-    feedback('ร่างช็อต '+(i+1)+'–'+(i+targets.length)+' จาก '+shots.length)
-    const details=await requestDraft(signal,{parts,targets,previous:[ep().directions[i-2],ep().directions[i-1]],next:ep().directions[i+targets.length]},targets.length)
-    for(const detail of details)ep().directions[i++]=detail
-    $('progress').value=i/shots.length*100
-    showShot()
-    record()
+  }finally{
+    if(remaining)await fetch('/api/release-writer',{method:'POST'}).catch(()=>{})
   }
   return 'ร่างรายละเอียดรายช็อตแล้ว ควรตรวจลำดับและความต่อเนื่องก่อนเรนเดอร์'
 })
@@ -417,32 +483,52 @@ $('draft').onclick=()=>{
     return 'ร่างแล้ว ตรวจเนื้อหาและปรับช็อตก่อนอนุมัติ'
   })
 }
-$('create').onclick=()=>job('กำลังเตรียมตอน',async signal=>{
-  const ratio=$('ratio').selectedIndex
-  const {width,height}=planVideo('tela',ep().cadence,ratio)
-  const board={...boardFor(project,index),smoothing:$('smoothing').value,
-    resolution:$('resolution').value,clarity:$('clarity').checked,audio:$('audio').checked}
-  const size=episodeSize(ratio,board.resolution)
-  let canvas
-  if(project.reference){
-    const image=new Image()
-    image.src=project.reference
-    await image.decode()
-    canvas=cover(image,width,height)
-  }
-  for(const part of $('timeline').children)part.className=''
-  const started=performance.now()
-  const blob=await renderVideo({board,canvas,ratio,seconds:ep().cadence,signal})
-  if(movie)URL.revokeObjectURL(movie)
-  movie=URL.createObjectURL(blob)
-  document.querySelector('video').src=movie
-  $('save').href=movie
-  $('save').download='AIGEN-EP'+(index+1)+'-'+$('format').value+'-'+size.width+'x'+size.height+'-60fps.mp4'
-  $('save').textContent='ดาวน์โหลด '+$('save').download
-  $('result').hidden=false
-  $('result').scrollIntoView({block:'nearest'})
-  return 'สร้างตอน '+(index+1)+' สำเร็จใน '+timecode(Math.round((performance.now()-started)/1000))+' · ดาวน์โหลดก่อนเริ่มตอนใหม่'
-})
+$('create').onclick=()=>exportEpisode(false)
+$('reexport').onclick=()=>exportEpisode(true)
+function exportEpisode(reuse){
+  return job(reuse?'กำลังเปิดต้นฉบับ':'กำลังเตรียมตอน',async signal=>{
+    if(reuse && (!original||original.episode!==ep()))throw Error('ไม่พบต้นฉบับของตอนนี้')
+    const ratio=$('ratio').selectedIndex
+    const {width,height}=planVideo('tela',ep().cadence,ratio)
+    const board={...boardFor(project,index),smoothing:$('smoothing').value,
+      span:Number($('span').value),ram:$('ram').value,retain:$('retain').checked,sourceId:reuse?original.id:null,
+      resolution:$('resolution').value,clarity:$('clarity').checked,audio:$('audio').checked}
+    const size=episodeSize(ratio,board.resolution)
+    let canvas
+    if(project.reference){
+      const image=new Image()
+      image.src=project.reference
+      await image.decode()
+      canvas=cover(image,width,height)
+    }
+    for(const part of $('timeline').children)part.className=''
+    const started=performance.now()
+    const {file,source,metrics,memory}=await renderVideo({board,canvas,ratio,seconds:ep().cadence,signal})
+    movie=file
+    renderedEpisode=ep()
+    if(!reuse){
+      clearSource()
+      if(source){
+        original={...source,episode:ep()}
+        sourceTimer=setTimeout(clearSource,Math.max(0,source.expires-Date.now()))
+        showSource()
+      }else if(board.retain)$('sourceHint').textContent='ไม่ได้เก็บต้นฉบับ ตรวจพื้นที่ว่างและขีดจำกัดไฟล์'
+    }
+    const seconds=ms=>(ms/1000).toFixed(1)+' วิ'
+    const stats=[metrics.reused?'ใช้วิดีโอเดิม · ไม่เรียก Tela':'สร้างต้นฉบับ '+seconds(metrics.renderMs),
+      'ส่งออก '+seconds(metrics.finishMs)]
+    if(Number.isFinite(memory?.vram))stats.push('VRAM ว่างก่อนสร้าง '+memory.vram+' MiB')
+    if(Number.isFinite(memory?.ram))stats.push('RAM ว่างก่อนสร้าง '+memory.ram+' MiB')
+    $('metrics').textContent=stats.join(' · ')
+    document.querySelector('video').src=movie
+    $('save').href=movie
+    $('save').download='AIGEN-EP'+(index+1)+'-'+$('format').value+'-'+size.width+'x'+size.height+'-60fps.mp4'
+    $('save').textContent='ดาวน์โหลด '+$('save').download
+    $('result').hidden=false
+    $('result').scrollIntoView({block:'nearest'})
+    return 'สร้างตอน '+(index+1)+' สำเร็จใน '+timecode(Math.round((performance.now()-started)/1000))+' · ดาวน์โหลดก่อนเริ่มตอนใหม่'
+  })
+}
 
-openEpisode(index)
+await openEpisode(index)
 configure(await fetch('/api/status').then(r=>r.json()).catch(()=>({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})))
