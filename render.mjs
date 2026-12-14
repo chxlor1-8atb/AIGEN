@@ -1,40 +1,24 @@
 import {spawn, execFile} from 'node:child_process'
 import {promisify} from 'node:util'
-import {writeFile, unlink} from 'node:fs/promises'
+import {writeFile, unlink,rename} from 'node:fs/promises'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 
-const run = promisify(execFile)
-const tela = process.env.TELA_BIN || 'tela'
-const checkpoint = 'minimax_h3_fl2va_pruned_int8_convrot.safetensors'
+import {tela,variants,modelStatus} from './models.mjs'
 
-async function checkTela() {
-  try {
-    const {stdout} = await run(tela, ['doctor','--json'], {timeout:20000, windowsHide:true})
-    const {gpu, media, models} = JSON.parse(stdout)
-    if (!gpu.ok || !media.ffmpeg) return 'ตรวจสอบ CUDA และ FFmpeg ด้วย tela doctor'
-    if (!models.checkpoints.some(c => c.name === checkpoint) ||
-        !models.text_encoders.includes('qwen3vl_32b_minimax_h3_int8_convrot.safetensors') ||
-        !models.vaes.includes('minimax_h3_video_vae_int8_convrot.safetensors')) {
-      return 'ต้องติดตั้งชุดโมเดล MiniMax-H3 FL2VA INT8 ตาม README'
-    }
-    return ''
-  } catch (err) {
-    return err.code === 'ENOENT' ? 'ต้องติดตั้ง Tela และใช้ GPU NVIDIA' : 'ตรวจสอบการติดตั้งด้วย tela doctor'
-  }
-}
+const run = promisify(execFile)
 
 export async function capabilities() {
-  const [mp4,telaIssue] = await Promise.all([
+  const [mp4,models] = await Promise.all([
     run('ffmpeg',['-hide_banner','-encoders'],{timeout:5000,windowsHide:true})
       .then(({stdout}) => /\blibx264\b/.test(stdout)).catch(() => false),
-    checkTela()
+    modelStatus()
   ])
-  return {mp4,telaIssue}
+  return {mp4,...models}
 }
 
 // Wait for close even on cancellation so the next job cannot overlap this process.
-function execute(cmd, args, signal, line) {
+export function execute(cmd, args, signal, line) {
   signal.throwIfAborted()
   return new Promise((resolve,reject) => {
     const child = spawn(cmd,args,{windowsHide:true,stdio:['ignore','pipe','pipe']})
@@ -54,30 +38,58 @@ function execute(cmd, args, signal, line) {
   })
 }
 
-export function telaArguments(dir,plan,image,budget) {
+export function telaArguments(dir,plan,image,budget,format='int8',board=false) {
   const {width,height,frames,span,overlap} = plan
   return [
-    'render','--checkpoint',checkpoint,'--quant','dit=int8','--quant','text=int8',
+    'render','--checkpoint',variants[format].file,'--quant','dit='+variants[format].dit,'--quant','text=int8',
     '--lora','none','--sampler','euler','--cfg','1.0','--shift','6/3','--steps','30',
     '--size',width+'x'+height,'--frames',String(frames),'--audio','none','--crf','14',
     '--window-frames',String(span),'--window-overlap',String(overlap),'--window-blend','pin',
     ...(budget === 'auto' ? [] : ['--vram-budget',budget]),
     ...(image ? ['--first-frame',join(dir,'source.png')] : []),
-    '--preview','off','--prompt','@'+join(dir,'prompt.txt'),'-o',join(dir,'video.mp4')
+    '--preview','off',...(board ? ['--shots','@'+join(dir,'shots.json')] : ['--prompt','@'+join(dir,'prompt.txt')]),'-o',join(dir,'video.mp4')
   ]
 }
 
-export async function renderTela({dir,plan,signal,report,image,text,budget}) {
-  await writeFile(join(dir,'prompt.txt'),text)
+export async function renderTela({dir,plan,signal,report,image,text,budget,format,board}) {
+  if (board) {
+    const shots = board.prompts.map((prompt,i)=>({
+      prompt,frames:board.schedule.shots[i].frames,seed:board.seed+i,chain:i>0
+    }))
+    await writeFile(join(dir,'shots.json'),JSON.stringify({shots}))
+  } else await writeFile(join(dir,'prompt.txt'),text)
   report({label:'กำลังโหลด MiniMax-H3'})
-  await execute(tela,telaArguments(dir,plan,image,budget),signal,line => {
-    // Tela emits one-based sequential window_step events when using pin.
+  let shot=0
+  const total=board ? board.prompts.length : 1
+  await execute(tela,telaArguments(dir,plan,image,budget,format,!!board),signal,line => {
+    const finished = /^shot i=(\d+)\//.exec(line)
+    if (board && finished) {
+      shot=Number(finished[1])
+      report({label:'สร้างฉากแล้ว '+shot+' / '+total,fraction:shot/total})
+      return
+    }
     const match = /phase=seq window=(\d+)\/(\d+) step=(\d+)\/(\d+)/.exec(line)
     if (!match) return
     const [,index,count,step,steps] = match.map(Number)
-    report({index:index-1,label:'ช่วง '+index+' / '+count+' · ขั้น '+step+' / '+steps,
-            fraction:(index-1+step/steps)/count})
+    const prefix = board ? 'ฉาก '+(shot+1)+' / '+total+' · ' : ''
+    report({index:index-1,label:prefix+'ช่วง '+index+' / '+count+' · ขั้น '+step+' / '+steps,
+            fraction:(shot+(index-1+step/steps)/count)/total})
   })
+  if (board?.schedule.trim) {
+    report({label:'กำลังตัดเฟรมส่วนเกินให้ตรงเวลา',fraction:1})
+    await finishDuration(dir,board.schedule.target,signal)
+  }
+}
+
+export async function finishDuration(dir,frames,signal){
+  const result=join(dir,'video.mp4')
+  const raw=join(dir,'untrimmed.mp4')
+  await rename(result,raw)
+  await execute('ffmpeg',['-nostdin','-loglevel','error','-threads','2','-i',raw,
+    '-an','-frames:v',String(frames),'-vf','settb=1/24,setpts=N','-r','24',
+    '-c:v','libx264','-preset','veryfast','-crf','14','-pix_fmt','yuv420p','-threads','2',
+    '-movflags','+faststart',result],signal,()=>{})
+  await unlink(raw)
 }
 
 // Sample a continuous camera path at subpixel positions. Using absolute frame

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>สตอรีบอร์ดซีรีส์ · AIGEN Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/series.css">
+<header><strong><i>✦</i> AIGEN</strong><a href="/">กลับสตูดิโอ</a><small id="stored">บันทึกในเบราว์เซอร์</small></header>
+<main>
+<div class="heading">
+ <div><small>สตอรีบอร์ดซีรีส์</small><h1 id="name"></h1></div>
+ <div class="row"><button id="backup">บันทึก JSON</button><button id="restore">นำเข้า</button><input hidden type="file" id="json" accept=".json"></div>
+</div>
+<div class="columns">
+<aside>
+ <section>
+  <div class="bar"><b>แผนตอน</b><small id="count"></small></div>
+  <progress id="done" aria-label="จำนวนตอนที่ตรวจแล้ว"></progress>
+  <label for="arcList">ช่วงเรื่อง</label><select id="arcList"></select>
+  <div id="episodes"></div>
+  <div class="bar"><small>✓ อนุมัติแล้ว</small><button id="append">+ เพิ่มตอน</button></div>
+  <button id="resume" class="full">ไปตอนที่รอตรวจ</button>
+ </section>
+ <section>
+  <details id="bible"><summary>ตัวละครและกฎของเรื่อง</summary>
+   <small>ใช้ร่วมกันทุกตอน ล็อกเมื่ออนุมัติตอนแรก</small>
+   <fieldset id="canon">
+    <label for="title">ชื่อเรื่อง</label><input id="title" maxlength="100">
+    <label for="hero">ตัวเอกและรูปลักษณ์</label><textarea id="hero" maxlength="260"></textarea>
+    <label for="style">แสง สี และภาพระบบ</label><textarea id="style" maxlength="240"></textarea>
+    <label for="rules">เป้าหมายและกฎสำหรับผู้เขียน</label><textarea id="rules" maxlength="300"></textarea>
+    <label for="seed">Seed เริ่มต้น</label><input id="seed" type="number" min="0" max="999999999">
+    <label for="reference">ภาพเปิดประจำเรื่อง</label>
+    <input id="reference" type="file" accept="image/jpeg,image/png,image/webp">
+    <img id="avatar" alt="ภาพเปิดของซีรีส์" hidden><button id="remove" hidden>เอาภาพออก</button>
+    <small>ใช้เป็นเฟรมแรกทุกตอน ภาพจะถูกครอปกลางและรวมใน JSON</small>
+   </fieldset>
+  </details>
+ </section>
+ <section id="models">
+  <b>โมเดลในเครื่อง</b>
+  <p id="gpu">กำลังตรวจสอบ Tela…</p>
+  <label for="format">MiniMax-H3 · FL2VA</label>
+  <select id="format" disabled></select>
+  <button id="convert" class="full" disabled>แปลงตาม GPU</button>
+  <small id="reason"></small>
+  <details><summary>ก่อนแปลงโมเดล</summary><small>RTX 50 ใช้ NVFP4 ส่วน RTX 30 และ 40 ใช้ INT4 ระบบเก็บ INT8 ไว้และต้องมีพื้นที่ว่าง 15 GiB สำหรับไฟล์ใหม่ ทดสอบด้วยฉากและ seed เดียวกันก่อนเปลี่ยนทั้งซีรีส์</small></details>
+ </section>
+</aside>
+<div class="editor">
+ <section>
+  <div class="bar">
+   <div><small id="number"></small><h2 id="arcTitle"></h2></div>
+   <div class="row"><button id="prev" aria-label="ตอนก่อน">←</button><button id="next" aria-label="ตอนถัดไป">→</button></div>
+  </div>
+  <div class="carry"><small>ต่อจากตอนก่อน</small><div id="prior"></div></div>
+  <fieldset id="timing">
+   <div class="settings">
+    <div><label for="minutes">นาทีต่อตอน</label><input id="minutes" type="number" min="0" max="180"></div>
+    <div><label for="remainder">วินาที</label><input id="remainder" type="number" min="0" max="59"></div>
+    <div><label for="seconds">จังหวะช็อต</label><select id="seconds"><option value="4">เร็ว · ~4 วิ</option><option value="8">กลาง · ~8 วิ</option><option value="15">ช้า · ~15 วิ</option></select></div>
+   </div>
+   <small>กำหนดได้ 0:05 ถึง 180:00 นาที · รายละเอียดมุมกล้องจะยึดตามหมายเลขช็อต</small><div class="bar bottom"><small id="timingInfo"></small><button id="applyAll">ใช้กับทุกตอนที่รอตรวจ</button></div>
+  </fieldset>
+  <fieldset id="script">
+   <div class="pair"><div><label for="arc">ภาค</label><input id="arc" maxlength="80"></div>
+    <div><label for="place">สถานที่</label><input id="place" maxlength="100"></div></div>
+   <label for="event">เหตุการณ์หลัก</label><textarea id="event" maxlength="300"></textarea>
+   <label for="fact">ผลที่ต้องจำหรือปมส่งต่อตอนหน้า</label><textarea id="fact" maxlength="300" placeholder="บันทึกสิ่งที่เปลี่ยนไป เช่น ใครรู้ความลับแล้ว"></textarea>
+   <div class="pair"><div><label for="gain">แต้มที่ได้</label><input id="gain" type="number" min="0" max="100"></div>
+    <label class="check"><input id="advance" type="checkbox"> เลื่อนขั้น · ใช้ 100 แต้ม</label></div>
+   <div class="pair"><div><label for="use">ของที่ใช้ในฉาก</label><input id="use" list="bag" maxlength="80" placeholder="ต้องมีอยู่ก่อน"><datalist id="bag"></datalist></div>
+    <div><label for="receive">ของที่ได้ตอนจบ</label><input id="receive" maxlength="80" placeholder="ถ้ามี"></div></div>
+  </fieldset>
+  <div class="bar state"><b id="level"></b><span id="points"></span></div>
+  <details><summary id="inventory"></summary><p id="items"></p></details>
+  <div id="conflicts" role="alert"></div>
+ </section>
+ <section>
+  <div class="bar"><b>สตอรีบอร์ด · 3 ช่วง</b><button id="draft" disabled>ร่างด้วย AI</button></div>
+  <small id="aiHint"></small>
+  <fieldset id="shots">
+   <label for="s0">01　เปิดฉาก</label><textarea id="s0" maxlength="300"></textarea>
+   <label for="s1">02　จุดเปลี่ยน</label><textarea id="s1" maxlength="300"></textarea>
+   <label for="s2">03　ส่งต่อ</label><textarea id="s2" maxlength="300"></textarea>
+  </fieldset>
+  <small>ช่องว่างใช้ข้อความสีเทาอัตโนมัติ ตรวจใบหน้า ชุด ระดับพลัง และปมก่อนอนุมัติ</small>
+  <div class="bar bottom"><b>ไทม์ไลน์ช็อต</b><button id="breakdown" disabled>AI เขียนรายช็อต</button></div>
+  <small id="detailsCount"></small><select aria-label="ไทม์ไลน์ช็อต" id="shotList"></select>
+  <textarea id="direction" maxlength="180" placeholder="เพิ่มรายละเอียดการเคลื่อนไหวหรือมุมกล้องเฉพาะช็อต"></textarea>
+  <details><summary>ดูคำสั่งของช็อตนี้</summary><p id="prompts"></p></details>
+  <div class="bar bottom"><button id="exportShots">ช็อต JSON</button><button id="srt">ไทม์ไลน์ SRT</button><button id="approve" class="primary">อนุมัติตอนนี้</button></div>
+  <small id="review"></small>
+ </section>
+ <section>
+  <b>เรนเดอร์ตอนนี้</b>
+  <div class="pair">
+   <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
+   <div><label for="budget">VRAM</label><select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
+  </div>
+  <div id="timeline"><span></span><span></span><span></span></div>
+  <small id="estimate"></small>
+  <button id="create" disabled>สร้างตอนนี้เป็น MP4</button>
+  <small id="videoHint"></small>
+  <div id="result" hidden><video controls playsinline></video><a id="save" download></a></div>
+ </section>
+</div>
+</div>
+</main>
+<div id="notice" hidden><span id="phase" role="status"></span><button id="stop">ยกเลิก</button><progress id="progress" max="100" aria-label="ความคืบหน้า"></progress></div>
+<script type="module" src="/series.js"></script>
+</html>

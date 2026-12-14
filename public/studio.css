@@ -63,3 +63,5 @@ progress{accent-color:#b99aff;width:100%;height:8px;display:block}
  textarea{height:84px}
  #stage{height:clamp(300px,54vh,610px)}
 }
+a.inline{display:inline-block;background:none;border:none;padding:3px 0;color:#c8afff}
+@media(max-width:540px){header{justify-content:space-between}header #status{display:none}}

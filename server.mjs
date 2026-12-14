@@ -1,15 +1,17 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {engines,videoRequest} from './video-api.mjs'
-const types=new Map([['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
+import {writer} from './writer.mjs'
+const types=new Map([['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
+  ['/story.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
 const key=process.env.OPENAI_API_KEY
 createServer(async(req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
  const path=req.url==='/'?'/index.html':req.url
  try{
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
-  if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,...await engines}))
-  if(path==='/api/video'||path.startsWith('/api/video/'))return await videoRequest(req,res)
+  if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,...await engines}))
+  if(['/api/convert','/api/draft','/api/video'].includes(path)||path.startsWith('/api/video/'))return await videoRequest(req,res)
   if(path!=='/api/image'||!key)return send(404,'text/plain','Unavailable')
   if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']!=='same-origin')return send(403,'text/plain','Forbidden')
   let body=''

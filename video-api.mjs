@@ -3,11 +3,14 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {createReadStream} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
-import {planVideo} from './public/plan.js'
-import {renderZoom,renderTela,capabilities} from './render.mjs'
+import {planVideo,episodePlan} from './public/plan.js'
+import {renderZoom,renderTela,capabilities,execute} from './render.mjs'
 
-const limits = 6 * 1024 * 1024
-export const engines = capabilities()
+import {convertModel} from './models.mjs'
+import {writer,draftShots} from './writer.mjs'
+
+const limits = 18 * 1024 * 1024
+export let engines = capabilities()
 let busy = false
 const pending = new Map()
 
@@ -28,8 +31,19 @@ async function readOptions(req) {
   const image = form.get('image')
   const status = await engines
   if (!['auto','8gb','12gb','14gb'].includes(budget) || !form.has('ratio')) throw Error()
+  const format = form.get('format') || 'int8'
+  let board
+  if (form.has('board')) {
+    const {prompts,seed,seconds,cadence} = JSON.parse(form.get('board'))
+    const schedule=episodePlan(seconds,cadence)
+    if (plan.engine!=='tela' || cadence!==Number(form.get('seconds')) ||
+        !Number.isInteger(seed) || seed<0 || seed>2000000000 ||
+        !Array.isArray(prompts) || prompts.length!==schedule.shots.length ||
+        prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
+    board={prompts,seed,schedule}
+  }
   if (plan.engine === 'tela') {
-    if (status.telaIssue || typeof text !== 'string' || !text.trim() || text.length > 1500) throw Error()
+    if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
   } else if (!status.mp4 || !image) throw Error()
   let png
   if (image) {
@@ -38,7 +52,7 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
-  return {plan,text,budget,image:png}
+  return {plan,text,budget,image:png,format,board}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})
@@ -72,8 +86,10 @@ export async function videoRequest(req,res) {
     finally { await discard(dir) }
     return
   }
-  if (req.method !== 'POST' || req.url !== '/api/video') return fail(404,'ไม่พบไฟล์วิดีโอ')
-  if (busy || pending.size >= 3) return fail(409,'เครื่องกำลังสร้างวิดีโออยู่ ลองอีกครั้งเมื่อเสร็จ')
+  const convert=req.url==='/api/convert'
+  const draft=req.url==='/api/draft' && writer
+  if (req.method !== 'POST' || !(convert || draft || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
+  if (busy || pending.size >= 3) return fail(409,'เครื่องกำลังประมวลผลงานอื่นอยู่ ลองอีกครั้งเมื่อเสร็จ')
   if (Number(req.headers['content-length']) > limits) return fail(413,'ไฟล์ภาพใหญ่เกินไป')
   busy = true
   const controller = new AbortController()
@@ -83,24 +99,40 @@ export async function videoRequest(req,res) {
     if (!res.destroyed) res.write(JSON.stringify(data)+'\n')
   }
   try {
-    const options = await readOptions(req).catch(() => null)
+    if ((convert||draft) && req.headers['content-type']!=='application/json') return fail(400,'Invalid request')
+    if (draft) {
+      const shots=await draftShots(req,controller.signal).catch(()=>null)
+      if (!shots) return fail(502,'ตรวจสอบ Ollama และจำนวนช็อตในคำตอบ แล้วลองอีกครั้ง')
+      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+      return res.end(JSON.stringify({shots}))
+    }
+    const options = convert ? {} : await readOptions(req).catch(() => null)
     if (!options) return fail(400,'ตรวจสอบภาพและเครื่องมือที่เลือก')
     res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'})
     heartbeat = setInterval(()=>report({}),15000)
+    if (convert) {
+      report({label:'กำลังตรวจ GPU และไฟล์ต้นฉบับ'})
+      const converted=await convertModel(execute,controller.signal,report)
+      engines=capabilities()
+      const status=await engines
+      if (!status.formats.includes(converted)) throw Error('Tela did not detect the converted model')
+      report({converted,status})
+      return
+    }
     dir = await mkdtemp(join(tmpdir(),'aigen-'))
     if (options.image) await writeFile(join(dir,'source.png'),options.image)
     const render = options.plan.engine === 'tela' ? renderTela : renderZoom
     await render({...options,dir,signal:controller.signal,report})
     const {size} = await stat(join(dir,'video.mp4'))
     if (!size) throw Error('Empty video')
-    await Promise.all(['source.png','prompt.txt','clips.txt'].map(name=>rm(join(dir,name),{force:true})))
+    await Promise.all(['source.png','prompt.txt','shots.json','clips.txt'].map(name=>rm(join(dir,name),{force:true})))
     controller.signal.throwIfAborted()
     report({file:handOff(dir,size)})
     dir = undefined
   } catch (err) {
     if (!controller.signal.aborted) {
       console.error('Video render failed',err.message)
-      report({error:'สร้างวิดีโอไม่สำเร็จ ตรวจสอบ FFmpeg หรือรัน tela doctor สำหรับโหมด AI'})
+      report({error:convert?'แปลงไม่สำเร็จ ตรวจพื้นที่ว่าง สิทธิ์เขียนไฟล์และผล tela doctor ก่อนลองใหม่':'สร้างวิดีโอไม่สำเร็จ ตรวจสอบ FFmpeg หรือรัน tela doctor สำหรับโหมด AI'})
     }
   } finally {
     clearInterval(heartbeat)

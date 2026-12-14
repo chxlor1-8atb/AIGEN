@@ -1,0 +1,133 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdtemp,rm,writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {newProject,assess,context,boardFor,beats,validateProject,cueSheet} from '../public/story.js'
+import {episodePlan,planVideo} from '../public/plan.js'
+import {targetFor,checkWeights} from '../models.mjs'
+import {telaArguments,finishDuration} from '../render.mjs'
+
+test('120-episode plan carries state across the full season and JSON round-trip',()=>{
+  const p=validateProject(JSON.parse(JSON.stringify(newProject())))
+  assert.equal(p.episodes.length,120)
+  assert.equal(new Set(p.episodes.map(e=>e.event)).size,120)
+  assert.equal(new Set(p.episodes.map(e=>e.arc)).size,12)
+  const last=assess(p,119)
+  assert.deepEqual(last.errors,[])
+  assert.equal(last.after.level,13)
+  assert.equal(last.after.points,0)
+  assert.equal(last.after.items.length,12)
+  p.episodes[98].shots[2]='ป้ายเรืองแสง'
+  assert.equal(beats(p,99)[0],'ป้ายเรืองแสง')
+  assert.equal(context(p,99).priorEnding,'ป้ายเรืองแสง')
+  assert.equal(context(p,99).before.level,10)
+  assert.equal(context(p,99).after.level,11)
+  assert.ok(!JSON.stringify(context(p,99)).includes(p.episodes[100].event))
+})
+
+test('invalid item, early advancement and broken locked prefix are detected',()=>{
+  const p=newProject()
+  p.episodes[0].use=p.episodes[9].receive
+  p.episodes[0].advance=true
+  assert.equal(assess(p,1).errors.length,2)
+  p.approved=3
+  assert.throws(()=>validateProject(p))
+  assert.throws(()=>validateProject({...newProject(),reference:'https://example.com/image'}))
+})
+
+test('per-episode duration and deterministic shot seeds are independent',()=>{
+  const p=newProject()
+  const other=boardFor(p,2)
+  p.episodes[1].seconds=337
+  p.episodes[1].directions[0]='กล้องเลื่อนมาที่ฝ่ามือ'
+  const ep=boardFor(p,1)
+  assert.match(ep.prompts[0],/กล้องเลื่อนมาที่ฝ่ามือ/)
+  assert.ok(ep.prompts.every(s=>s.includes(p.hero)))
+  assert.equal(ep.prompts.length,episodePlan(337).shots.length)
+  assert.equal(ep.seed,p.seed+10000)
+  assert.deepEqual(boardFor(p,2),other)
+  assert.match(cueSheet(p,1),/ --> 00:05:37,000/)
+  p.episodes[1].seconds=10800
+  assert.match(cueSheet(p,1),/ --> 03:00:00,000/)
+})
+
+test('all supported durations fit the H3 grid and reach the requested final frame',()=>{
+  for(const cadence of [4,8,15]){
+    for(let seconds=5;seconds<=10800;seconds++){
+      const {target,trim,shots}=episodePlan(seconds,cadence)
+      const last=shots.at(-1)
+      assert.ok(shots.length>=3 && trim>=0 && trim<17)
+      assert.equal(last.start+last.frames-trim,target)
+      assert.equal(target,seconds*24)
+      assert.ok(last.frames<=362 && shots[0].frames>=39)
+      if(seconds%100===0 || seconds<60){
+        assert.deepEqual([...new Set(shots.map(s=>s.part))],[0,1,2])
+        let frames=0
+        for(const s of shots){
+          assert.equal((s.frames-5)%17,0)
+          assert.equal(s.start,frames)
+          frames+=s.frames
+        }
+      }
+    }
+  }
+  for(const bad of [4,5.1,-1,10801,NaN])assert.throws(()=>episodePlan(bad))
+  assert.throws(()=>episodePlan(60,0))
+})
+
+test('GPU selection and storyboard render flags',()=>{
+  for(const cc of [86,89,120,121]){
+    const f=targetFor(cc)
+    assert.equal(f,cc>=120?'nvfp4':'int4')
+    const args=telaArguments('work',planVideo('tela',8,0),true,'12gb',f,true)
+    assert.ok(args.includes('--shots') && !args.includes('--prompt'))
+    assert.ok(args.includes('minimax-h3-fl2va-'+f+'.safetensors'))
+    assert.ok(args.includes(f==='int4'?'dit=w4a8':'dit=nvfp4'))
+    assert.ok(args.includes('--first-frame'))
+  }
+  assert.equal(targetFor(75),null)
+  assert.equal(targetFor(undefined),null)
+})
+
+test('SafeTensors check refuses wrong format and truncated output',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'aigen-test-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const path=join(dir,'tiny.safetensors')
+  const header=Buffer.from(JSON.stringify({__metadata__:{format:'tela_w4a4_v1',self_contained:'true'},
+    weight:{shape:[4],dtype:'U8',data_offsets:[0,4]}}))
+  const prefix=Buffer.alloc(8)
+  prefix.writeBigUInt64LE(BigInt(header.length))
+  const data=Buffer.concat([prefix,header,Buffer.alloc(4)])
+  await writeFile(path,data)
+  await checkWeights(path,'int4')
+  await assert.rejects(checkWeights(path,'nvfp4'))
+  await writeFile(path,data.subarray(0,-1))
+  await assert.rejects(checkWeights(path,'int4'))
+})
+
+test('final MP4 meets the requested duration after H3 rounding',async t=>{
+  if(process.env.TEST_FFMPEG!=='1')return t.skip('Run with TEST_FFMPEG=1')
+  const dir=await mkdtemp(join(tmpdir(),'aigen-frames-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const {target,trim}=episodePlan(61)
+  assert.ok(trim>0)
+  const file=join(dir,'video.mp4')
+  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','color=size=128x72:r=24','-frames:v',String(target+trim),'-threads','2',file])
+  await finishDuration(dir,target,new AbortController().signal)
+  const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries','stream=nb_read_frames,duration','-of','json',file]))
+  assert.equal(Number(probe.streams[0].duration),61)
+  assert.equal(Number(probe.streams[0].nb_read_frames),1464)
+})
+
+test('example project imports and its 22 directions match the published SRT',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const read=name=>readFile(new URL('../examples/'+name,import.meta.url),'utf8')
+  const p=validateProject(JSON.parse(await read('AIGEN-120-episodes.json')))
+  assert.equal(p.episodes[0].seconds,210)
+  assert.equal(p.episodes[1].seconds,600)
+  assert.equal(boardFor(p,0).prompts.length,22)
+  assert.equal(Object.keys(p.episodes[0].directions).length,22)
+  assert.equal(cueSheet(p,0),await read('AIGEN-EP01.srt'))
+})

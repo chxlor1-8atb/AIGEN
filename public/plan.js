@@ -16,3 +16,33 @@ export function planVideo(engine, seconds, ratio) {
   const [width,height] = (ai ? h3Sizes : sizes)[ratio]
   return {engine, frames, fps, width, height, span, overlap, count}
 }
+
+// Keep individual shots short. H3 renders 17k+5 frames per shot.
+// Near the preferred cadence, choose the count with the least excess.
+// Rounding up (never down) lets FFmpeg trim the tail to exact duration.
+export function episodePlan(seconds, cadence=8) {
+  if (!Number.isInteger(seconds)||seconds<5||seconds>10800||![4,8,15].includes(cadence))
+    throw Error('กำหนดความยาวตั้งแต่ 5 วินาทีถึง 180 นาที')
+  const target=24*seconds
+  const preferred=Math.max(3,Math.ceil(target/362),Math.round(seconds/cadence))
+  const radius=Math.min(9,Math.floor(preferred/4))
+  let count=preferred,trim=Infinity
+  for(let delta=0;delta<=radius;delta++){
+    for(const n of [preferred+delta,preferred-delta]){
+      if(n<3||n*39>target||n*362<target)continue
+      const extra=(5*n-target%17+17)%17
+      if(extra<trim){count=n;trim=extra}
+    }
+  }
+  const blocks=(target+trim-count*5)/17
+  const shots=Array.from({length:count},(_,i)=>{
+    const portion=k=>Math.floor(k*blocks/count)
+    const frames=5+17*(portion(i+1)-portion(i))
+    return {part:Math.floor(i*3/count),start:5*i+17*portion(i),frames}
+  })
+  return {seconds,cadence,shots,trim,target}
+}
+
+export function timecode(seconds){
+  return Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')
+}

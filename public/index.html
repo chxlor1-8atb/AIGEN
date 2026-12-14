@@ -3,7 +3,7 @@
 <title>AIGEN Studio</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="studio.css">
-<header><strong><i>✦</i> AIGEN</strong><span>สตูดิโอ</span><small id="status">● พร้อมใช้งานในเครื่อง</small></header>
+<header><strong><i>✦</i> AIGEN</strong><a href="/series.html">สตอรีบอร์ดซีรีส์</a><small id="status">● พร้อมใช้งานในเครื่อง</small></header>
 <main>
 <section>
 <h1>สร้างผลงาน</h1>
@@ -13,9 +13,11 @@
 <label for="renderer">วิธีสร้างวิดีโอ</label>
 <select id="renderer">
 <option value="mp4" disabled>ซูมต่อเนื่อง · MP4</option>
-<option value="tela" disabled>Tela AI · MiniMax-H3 INT8</option>
+<option value="tela" disabled>Tela AI · MiniMax-H3</option>
 <option value="webm" selected>ซูมในเบราว์เซอร์ · WebM</option>
 </select>
+<div id="modelChoice" hidden><label for="format">โมเดลวิดีโอ</label><select id="format"></select>
+<small><a class="inline" href="/series.html#models">แปลงโมเดลตาม GPU</a></small></div>
 <small id="availability"></small>
 </div>
 <div id="textMode">

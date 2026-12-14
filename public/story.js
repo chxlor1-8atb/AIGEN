@@ -1,0 +1,136 @@
+import {episodePlan} from './plan.js'
+// Twelve arcs. The last action of one arc is the opening beat of the next.
+// These are editable plot beats, not generated footage.
+const arcs = [
+ ['เสียงของคนไร้ชื่อ','หอคัดตำราร้าง','แผ่นหยกแตก',
+ 'เปิดสมุดที่เขียนชื่อตนเองผิด|ป้ายชื่อแม่จางหายเมื่อระฆังดัง|ระบบให้สิบแต้มเมื่อคัดชื่อคนแปลกหน้า|พบลายมือแม่ใต้หน้าที่เพิ่งคัด|เด็กเฝ้าหอลืมชื่อพี่สาวต่อหน้าเขา|วางป้ายสองแผ่นซ้อนกันจนเห็นรอยลบ|ยอมเสียสิทธิ์สอบเพื่อคัดชื่อที่กำลังเลือน|แสงสีฟ้าของระบบไหลลงใต้พื้นหอ|รื้อแผ่นไม้ตามเสียงเคาะสามครั้ง|ประกบแผ่นหยกแตกจนเห็นแผนที่บ่อน้ำ'],
+ ['เงาใต้บ่อ','บ่อน้ำหลังสำนัก','กระดิ่งดิน',
+ 'ก้มมองบ่อน้ำแล้วเห็นเงาแม่ยืนแทนเงาตัวเอง|หย่อนเชือกลงไปแต่ปลายเชือกกลับแห้งสนิท|เงาชี้ให้หมุนรอกทวนเข็ม|เผยบันไดดินซ่อนในผนังบ่อ|นับขั้นบันไดแล้วพบว่าขั้นที่สิบหายไป|ระบบขอชื่อหนึ่งชื่อเป็นค่าผ่านทาง|เขียนคำว่าไม่มีชื่อบนฝ่ามือแล้วยื่นให้เงา|เงาคืนภาพเด็กเฝ้าหอที่ยังจำพี่สาวได้|เสียงกระดิ่งดังจากในภาพ|รับกระดิ่งดินที่มีตราตลาดแลกฝัน'],
+ ['ราคาความฝัน','ตลาดโคมกระดาษ','ใบเสร็จสีชาด',
+ 'เขย่ากระดิ่งเรียกพ่อค้าหน้ากากกระดาษ|เห็นฝันของแม่ถูกแขวนขายในโคม|พบป้ายราคาที่เปลี่ยนทุกครั้งที่กะพริบตา|ลองจับชีพจรให้ตรงกับแสงโคม|เห็นหญิงขนโคมแอบซ่อนป้ายชื่อ|ตามเธอผ่านม่านลูกปัดย้อนแสง|เธอชี้รอยนิ้วมือบนโต๊ะแลกแต้ม|ทาบนิ้วตนเองแล้วโต๊ะเผยยอดหักสิบปี|พ่อค้าพยายามกลบหลักฐานด้วยหมึก|ดึงใบเสร็จสีชาดออกจากหมึกทันก่อนจาง'],
+ ['สำนักที่ถูกลืม','ลานสอบกลางฝน','ตราศิษย์คนที่ศูนย์',
+ 'น้ำฝนเผยเลขศูนย์บนใบเสร็จ|พบเบาะว่างอยู่นอกแถวผู้เข้าสอบ|นั่งลงแล้วทุกคนหันมองทะลุร่างเขา|ลองเดินผ่านม่านที่คนอื่นผ่านไม่ได้|เห็นอาจารย์คัดชื่อผู้สอบตกลงสมุดดำ|ปิดสมุดแล้วฝนหยุดอยู่กลางอากาศ|ตามหยดฝนย้อนขึ้นไปพบเงาเด็กเฝ้าหอ|เด็กชี้ให้สังเกตตราที่หายไปจากอกเสื้อ|ยอมออกจากม่านเพื่อให้ทุกคนมองเห็นอีกครั้ง|รับตราศิษย์คนที่ศูนย์จากมืออาจารย์'],
+ ['ผู้เขียนกฎ','โรงหล่ออักษร','แม่พิมพ์กลับด้าน',
+ 'กดตราศิษย์ลงบนขี้ผึ้งอุ่น|รอยตรากลายเป็นรหัสเรียกช่างหล่อ|ช่างหล่อชูแบบอักษรของระบบขึ้นเทียบแสง|พบรอยแก้กฎในบรรทัดจ่ายรางวัล|เงาลายมือแม่ปรากฏบนแบบเก่า|ช่างหล่อเผยว่ามีแบบซ้อนอีกชั้น|ใช้ไอน้ำแยกกระดาษสองแผ่นออกจากกัน|พบข้อห้ามจ่ายแต้มด้วยชื่อคนอื่น|ระฆังเตือนทำให้แบบเก่าเริ่มละลาย|หล่อแม่พิมพ์กลับด้านเก็บข้อความเดิมไว้'],
+ ['หนี้หนึ่งร้อยชื่อ','คลังบัญชีใต้เขา','กุญแจหินเกลือ',
+ 'พิมพ์กฎเดิมลงบนประตูคลัง|ประตูเผยบัญชีฝึกตนของศิษย์ทั้งสำนัก|มองเห็นด้ายจากคะแนนของตนโยงไปยังร้อยป้าย|จับเส้นที่สั่นตรงกับชีพจรแม่|พบชื่อแม่อยู่ฝั่งเจ้าหนี้|ลองส่งแต้มใหม่เข้าไหสำรองแทนการเบิกจากใคร|ไหส่องแสงเมื่อเด็กเฝ้าหอช่วยถือ|ค้นพบว่าแรงใจที่มอบให้โดยสมัครใจใช้แทนชื่อได้|ชวนศิษย์ที่ตามมาช่วยกันเปิดตู้เกลือ|หยิบกุญแจหินเกลือสลักรูปเรือไร้ฝั่ง'],
+ ['แม่น้ำทวนคืน','ท่าเรือหมอกขาว','เข็มทิศไร้เงา',
+ 'ไขโซ่เรือแล้วเห็นสายน้ำไหลย้อน|ชายชราส่งไม้พายที่ลอยเองได้|ภาพวัยเด็กของผู้โดยสารลอยขึ้นข้างเรือ|ประคองภาพของแม่ไว้บนผิวน้ำ|ภาพเผยว่าแม่เคยพาคนไร้ชื่อข้ามแม่น้ำ|เงานายทะเบียนปิดทางน้ำ|ระบบเสนอทางลัดแลกความทรงจำวัยเด็ก|วางไม้พายให้เรือไหลตามกระแสแทน|หมอกแหวกออกเป็นทางเมื่อทุกคนเรียกชื่อกัน|รับเข็มทิศไร้เงาจากชายชราก่อนขึ้นฝั่ง'],
+ ['เงาของผู้ดูแล','สวนกระจกพันบาน','เศษกระจกจันทรา',
+ 'เข็มทิศชี้ไปยังกระจกที่ไม่มีเงา|ใบหน้าอีกคนปรากฏเมื่อหันหลังให้กระจก|อีกฝ่ายเลียนการหายใจช้ากว่าหนึ่งจังหวะ|หยุดหายใจชั่วครู่เพื่อฟังเสียงจากอีกฝั่ง|เสียงแม่เรียกเงานั้นว่าผู้ดูแลคนแรก|ผู้ดูแลเปิดภาพวันที่สำนักเกือบดับสูญ|เห็นนายทะเบียนเปลี่ยนวิธีเก็บแต้มในคืนนั้น|ลองยื่นมือผ่านกระจกส่งแสงจากไหสำรอง|เงาจับมือเขาและยอมเปิดทาง|เก็บเศษกระจกจันทราที่ฉายภาพห้องพิจารณา'],
+ ['คำให้การของเงา','ศาลาผู้รักษากฎ','ม้วนคำให้การ',
+ 'ฉายภาพจากกระจกกลางวงผู้เฒ่า|นายทะเบียนอ้างว่าเป็นความฝันที่ซื้อมา|หญิงขนโคมเปิดโคมของตนให้เห็นรอยต่อ|เปรียบเทียบเงาในโคมกับภาพกระจก|เด็กเฝ้าหอชี้เงาพี่สาวในหมู่พยาน|ผู้เฒ่าคนหนึ่งยอมวางป้ายชื่อปลอมลง|เสียงจากหลายป้ายเริ่มทับกันจนแยกไม่ออก|กำหนดลมหายใจให้พยานเล่าทีละคน|มือของนายทะเบียนสั่นเมื่อได้ยินชื่อลูกตน|ม้วนคำให้การปิดผนึกเองพร้อมแผนผังแกนระบบ'],
+ ['สิบลมหายใจ','ห้องแกนปราณ','เมล็ดปราณต้นกำเนิด',
+ 'คลี่แผนผังทาบวงแหวนแกนปราณ|วงแหวนขยับตามลมหายใจสิบคน|พบช่องว่างหนึ่งช่องตรงตำแหน่งชื่อแม่|อาจารย์เผยว่าแม่ค้ำแกนแทนคนที่หายไป|แตะวงแหวนแล้วได้ยินเสียงแม่บอกให้หยุด|ลองถอนมือและเห็นแสงทั้งสำนักริบหรี่|วางไหสำรองไว้ข้างวงแหวน|พยานส่งแสงเข้าวงทีละคนโดยสมัครใจ|แกนเปิดออกเผยต้นอ่อนที่หันหาแสงคน|รับเมล็ดปราณต้นกำเนิดก่อนวงแหวนคลายตัว'],
+ ['สวนที่ทุกคนจำได้','สวนหลังหอคัดตำรา','ดอกคืนชื่อ',
+ 'วางเมล็ดลงในหลุมเดิมที่แม่เคยขุด|ต้นอ่อนงอกเพียงครึ่งใบแล้วหยุด|เด็กเฝ้าหอเล่าเรื่องพี่สาวให้ต้นอ่อนฟัง|ใบที่สองคลี่ออกเป็นภาพของคนเล่า|ศิษย์ทั้งสำนักทยอยเล่าชีวิตคนไร้ชื่อ|นายทะเบียนมาพร้อมโคมของลูกที่ดับสนิท|เขาวางโคมลงแล้วเล่าความจริงเป็นครั้งแรก|ต้นไม้ผลิดอกที่ยังขาดกลีบกลาง|เล่าถึงวันที่แม่สอนให้เขาคัดชื่อตัวเอง|รับดอกคืนชื่อเมื่อกลีบสุดท้ายเปิดออก'],
+ ['เจ้าของชื่อ','หอคัดตำรายามรุ่งสาง','สมุดหน้าใหม่',
+ 'วางดอกไม้บนหน้าที่เคยเขียนชื่อตนผิด|กลีบดอกแยกไปเกาะป้ายร้อยใบ|เด็กเฝ้าหอจำพี่สาวได้ก่อนเห็นใบหน้า|นายทะเบียนคืนป้ายชื่อสุดท้ายด้วยตนเอง|แม่ก้าวออกจากเงาหลังชั้นหนังสือ|ระบบเสนอให้เป็นเจ้าของบัญชีทุกคน|หันหน้าสมุดออกไปให้ทุกคนเห็นยอดที่แท้จริง|เขียนกฎให้เจ้าของชื่อเป็นผู้ยินยอมเท่านั้น|คืนพู่กันให้แม่ลงชื่อรับรองคู่กัน|เปิดสมุดหน้าใหม่ให้เด็กเฝ้าหอเขียนชื่อพี่สาวด้วยมือตนเอง']
+]
+
+export function newProject(){
+  const episodes=arcs.flatMap(([arc,place,token,beats],a)=>beats.split('|').map((event,i)=>({
+    arc,place,event,seconds:60,cadence:8,directions:{},shots:['','',''],fact:'',gain:10,advance:i===9,
+    receive:i===9?token:'',use:i===0&&a?arcs[a-1][2]:''
+  })))
+  return {version:1,title:'บัญชีสวรรค์คืนชื่อ',hero:'หลินอวี้ ชายวัย 23 ปี ผมดำรวบสูง ปานรูปหยดน้ำใต้ตาซ้าย เสื้อคลุมคราม ขอบเงิน',
+    style:'แฟนตาซีจีน ภาพยนตร์แสงธรรมชาติ ละอองปราณสีฟ้า สัญลักษณ์ระบบเป็นวงแสงรอบข้อมือซ้าย',
+    rules:'ตามหาชื่อที่หายไปของแม่ ระบบให้แต้มจากการค้นพบความจริง ห้ามแลกชื่อผู้อื่นเพื่อเพิ่มพลัง',
+    seed:7312,reference:'',approved:0,episodes}
+}
+
+export function assess(project,index){
+  let points=0,level=1
+  const items=new Set()
+  const errors=[]
+  let before
+  function snapshot(){return {points,level,items:[...items]}}
+  for(let i=0;i<=index;i++){
+    const e=project.episodes[i]
+    if(i===index) before=snapshot()
+    const problem=msg=>errors.push('ตอน '+(i+1)+' · '+msg)
+    if(!e.arc.trim()||!e.event.trim()||!e.place.trim())problem('กรอกภาค สถานที่ และเหตุการณ์')
+    if(e.use.trim()&&!items.has(e.use.trim()))problem('ยังไม่มี '+e.use.trim()+' ให้ใช้งาน')
+    if(e.receive.trim()&&items.has(e.receive.trim()))problem('ได้รับของซ้ำ '+e.receive.trim())
+    if(e.receive.trim())items.add(e.receive.trim())
+    if(!Number.isInteger(e.gain)||e.gain<0||e.gain>100)problem('แต้มต้องเป็นจำนวนเต็ม 0 ถึง 100')
+    points+=e.gain
+    if(e.advance){
+      if(points<100)problem('แต้มไม่ครบ 100 สำหรับเลื่อนขั้น')
+      points-=100
+      level++
+    }
+  }
+  return {before,after:snapshot(),errors}
+}
+
+export function beats(p,i) {
+  const e=p.episodes[i]
+  const previous=p.episodes[i-1]
+  const opening=previous ? (previous.shots[2]||previous.fact||previous.event) : 'วงแสงสีฟ้าตื่นขึ้นบนข้อมือเป็นครั้งแรก'
+  const defaults=[opening,e.event,e.fact||(e.receive?'รับ'+e.receive+' ไว้ในมือ มองสำรวจร่องรอยบนผิวของมัน':'นิ่งฟังเสียงระบบหลังเหตุการณ์ '+e.event)]
+  return defaults.map((value,j)=>e.shots[j]||value)
+}
+
+export function context(p,i){
+  const {before,after}=assess(p,i)
+  const e=p.episodes[i]
+  return {title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
+    recent:p.episodes.slice(Math.max(0,i-3),i).map(ep=>ep.fact||ep.event),
+    priorEnding:i?beats(p,i-1)[2]:'',before,after,uses:e.use,reward:e.receive,
+    event:e.event,consequence:e.fact,
+    milestones:p.episodes.slice(0,i).filter(ep=>ep.advance).slice(-12).map(ep=>ep.fact||ep.event)}
+}
+
+export function boardFor(p,i) {
+  const {before,after}=assess(p,i)
+  const e=p.episodes[i]
+  const camera=['ภาพกว้าง กล้องเคลื่อนช้า','ภาพกลางตามการเคลื่อนไหว','ภาพใกล้ เน้นปฏิกิริยาทางสายตา']
+  const sections=beats(p,i)
+  const angles=['เปิดพื้นที่รอบตัว','ตามสายตาไปยังจุดสนใจ','กล้องเลื่อนเข้าหามือ','กล้องอ้อมไหล่ช้า ๆ','เน้นสีหน้าเมื่อเห็นผล','ถอยกล้องออกช้า ๆ']
+  const {shots}=episodePlan(e.seconds,e.cadence)
+  const prompts=shots.map(({part:j},k)=>{
+    const state=j===2?after:before
+    const prop=j===2?e.receive:e.use
+    const move=e.directions[k] || angles[k%angles.length]
+    return [p.style,p.hero,e.place,'พลังขั้น '+state.level,prop&&'ของในฉาก '+prop,camera[j],sections[j],move].filter(Boolean).join(' · ')
+  })
+  return {prompts,seed:p.seed+i*10000,seconds:e.seconds,cadence:e.cadence}
+}
+
+export function validateProject(p) {
+  const valid=(s,max)=>typeof s==='string'&&s.length<=max&&!s.includes('|')
+  if(p?.version!==1||!Array.isArray(p.episodes)||p.episodes.length<1||p.episodes.length>500||
+     !Number.isInteger(p.approved)||p.approved<0||p.approved>p.episodes.length||
+     !Number.isInteger(p.seed)||p.seed<0||p.seed>999999999||
+     !['title','hero','style','rules'].every(k=>valid(p[k],300))||
+     typeof p.reference!=='string'||p.reference.length>900000||
+     (p.reference&&!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(p.reference)))throw Error('ข้อมูลซีรีส์ไม่ถูกต้อง')
+  for(const ep of p.episodes){
+    if(!Number.isInteger(ep.seconds)||ep.seconds<5||ep.seconds>10800||![4,8,15].includes(ep.cadence))throw Error('เวลาตอนไม่ถูกต้อง')
+    if(!ep.directions || typeof ep.directions!=='object'||Array.isArray(ep.directions)||
+       Object.entries(ep.directions).some(([key,v])=>!/^\d+$/.test(key)||Number(key)>=3000||!valid(v,180)))throw Error('รายละเอียดช็อตไม่ถูกต้อง')
+    if(!['arc','place','event','use','receive','fact'].every(k=>valid(ep[k],300))||
+       !Array.isArray(ep.shots)||ep.shots.length!==3||!ep.shots.every(s=>valid(s,300))||
+       !Number.isInteger(ep.gain)||typeof ep.advance!=='boolean')throw Error('ข้อมูลตอนไม่ถูกต้อง')
+  }
+  if(p.approved&&assess(p,p.approved-1).errors.length)throw Error('ข้อมูลตอนที่อนุมัติขัดกัน')
+  return p
+}
+
+function srtTime(frame){
+  const t=Math.round(frame*1000/24)
+  const pad=n=>String(Math.floor(n)).padStart(2,'0')
+  return pad(t/3600000)+':'+pad((t/60000)%60)+':'+pad((t/1000)%60)+','+String(t%1000).padStart(3,'0')
+}
+
+// Editorial timing guide. Ends exactly at the trimmed output frame.
+export function cueSheet(project,index){
+  const e=project.episodes[index]
+  const {shots,target}=episodePlan(e.seconds,e.cadence)
+  const parts=beats(project,index)
+  return shots.map(({start,frames,part},k)=>{
+    const description=[parts[part],e.directions[k]].filter(Boolean).join(' · ').replace(/\s+/g,' ')
+    return [k+1,srtTime(start)+' --> '+srtTime(Math.min(target,start+frames)),description].join('\n')
+  }).join('\n\n')+'\n'
+}

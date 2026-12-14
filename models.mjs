@@ -1,0 +1,102 @@
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {join,isAbsolute} from 'node:path'
+import {link,lstat,mkdtemp,open,rm,statfs} from 'node:fs/promises'
+
+export const tela = process.env.TELA_BIN || 'tela'
+export const variants = {
+  int8: {file:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',dit:'int8'},
+  int4: {file:'minimax-h3-fl2va-int4.safetensors',dit:'w4a8',metadata:'tela_w4a4_v1'},
+  nvfp4: {file:'minimax-h3-fl2va-nvfp4.safetensors',dit:'nvfp4',metadata:'nvfp4'}
+}
+
+export function targetFor(cc) {
+  if ([120,121].includes(cc)) return 'nvfp4'
+  if ([86,89].includes(cc)) return 'int4'
+  return null
+}
+
+const unavailable = telaIssue => ({telaIssue,formats:[],target:null,canConvert:false})
+async function exists(path) {
+  try {return await lstat(path)}
+  catch (e) {if (e.code!=='ENOENT') throw e}
+}
+
+// Only use roots discovered by Tela. Never accept paths, executable names or flags over HTTP.
+async function inspect() {
+  const {stdout} = await promisify(execFile)(tela,['doctor','--json'],{timeout:30000,windowsHide:true})
+  const {gpu,media,models} = JSON.parse(stdout)
+  if (!gpu?.ok || !media?.ffmpeg) return {status:unavailable('ตรวจสอบ CUDA และ FFmpeg ด้วย tela doctor')}
+  const target = targetFor(gpu.cc)
+  const detected = new Set(models.checkpoints.map(c=>c.name))
+  const formats = ['int8','int4','nvfp4'].filter(f =>
+    (f!=='nvfp4' || target==='nvfp4') && detected.has(variants[f].file))
+  const assets = models.text_encoders.includes('qwen3vl_32b_minimax_h3_int8_convrot.safetensors') &&
+    models.vaes.includes('minimax_h3_video_vae_int8_convrot.safetensors')
+  const telaIssue = assets && formats.length ? '' : 'ตรวจสอบชุดโมเดล MiniMax-H3 FL2VA, text encoder และ VAE ตาม README'
+  const status = {formats,target,gpu:gpu.name,telaIssue,canConvert:false}
+  if (!target) return {status:{...status,reason:'GPU นี้อยู่นอกรุ่นที่รองรับการแปลงอัตโนมัติ'}}
+  if (formats.includes(target)) return {status:{...status,reason:'พบไฟล์ '+target.toUpperCase()+' แล้ว'}}
+  if (!formats.includes('int8')) return {status:{...status,reason:'ต้องมีต้นฉบับ FL2VA INT8 ConvRot'}}
+  const roots = models.roots?.map(r=>r.path) || []
+  for (const root of new Set([...roots,models.dir])) {
+    if (!root || !isAbsolute(root)) continue
+    const dir = join(root,'diffusion_models')
+    const source = join(dir,variants.int8.file)
+    const output = join(dir,variants[target].file)
+    if (!(await exists(source))?.isFile()) continue
+    if (await exists(output)) return {status:{...status,reason:'ไฟล์ปลายทางมีอยู่แล้ว ระบบจะไม่เขียนทับ'}}
+    const {bavail,bsize} = await statfs(dir)
+    if (bavail*bsize < 15*1024**3) return {status:{...status,reason:'เตรียมพื้นที่ว่างอย่างน้อย 15 GiB ในไดรฟ์โมเดล'}}
+    return {status:{...status,canConvert:true},dir,source,output}
+  }
+  return {status:{...status,reason:'ไม่พบไฟล์ต้นฉบับใน diffusion_models'}}
+}
+
+export async function modelStatus() {
+  try {return (await inspect()).status}
+  catch (err) {
+    return unavailable(err.code==='ENOENT'?'ต้องติดตั้ง Tela และใช้ GPU NVIDIA':'ตรวจสอบการติดตั้งด้วย tela doctor')
+  }
+}
+
+// Read just the SafeTensors header. A truncated interrupted conversion must never be published.
+export async function checkWeights(path,target) {
+  const file = await open(path,'r')
+  try {
+    const {size} = await file.stat()
+    const prefix = Buffer.alloc(8)
+    await file.read(prefix,0,8,0)
+    const n = Number(prefix.readBigUInt64LE())
+    if (n < 2 || n > 32*1024**2 || n+8>=size) throw Error('Invalid header')
+    const bytes = Buffer.alloc(n)
+    if ((await file.read(bytes,0,n,8)).bytesRead!==n) throw Error('Short header')
+    const {__metadata__:meta,...weights} = JSON.parse(bytes.toString())
+    if (meta?.format!==variants[target].metadata || meta.self_contained!=='true') throw Error('Incorrect format')
+    const ranges = Object.values(weights).map(t=>t.data_offsets).sort((a,b)=>a[0]-b[0])
+    let end = 0
+    for (const [lo,hi] of ranges) {
+      if (lo!==end || !Number.isSafeInteger(hi) || hi<lo) throw Error('Invalid offsets')
+      end = hi
+    }
+    if (end+n+8!==size) throw Error('Incomplete checkpoint')
+  } finally {await file.close()}
+}
+
+export async function convertModel(execute,signal,report) {
+  const {status,source,dir,output} = await inspect()
+  if (!status.canConvert) throw Error('Conversion unavailable')
+  const {target} = status
+  const staging = await mkdtemp(join(dir,'.aigen-'))
+  const tmp = join(staging,variants[target].file)
+  try {
+    report({label:'กำลังแปลง INT8 เป็น '+target.toUpperCase()})
+    await execute(tela,['quantize','--in',source,'--format',target,'-o',tmp],signal,()=>{})
+    report({label:'กำลังตรวจไฟล์โมเดล'})
+    await checkWeights(tmp,target)
+    signal.throwIfAborted()
+    // Same-volume hard link is atomic and fails if the destination appeared in the meantime.
+    await link(tmp,output)
+  } finally {await rm(staging,{recursive:true,force:true,maxRetries:3})}
+  return target
+}
