@@ -71,7 +71,9 @@ async function readOptions(req) {
     if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||image))throw Error()
     if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
     if(pipeline!==undefined){
-      if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport||!(await pipelineStatus()).configured)throw Error()
+      if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport)throw Error()
+      const setup=await pipelineStatus(!!image||!!previousId)
+      if(!setup.configured||setup.imageIssue)throw Error()
       span=73
       batch=1
     }

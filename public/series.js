@@ -435,7 +435,7 @@ function configure(data){
   status=data
   $('pipeline').disabled=!data.pipeline?.configured||!data.audioExport||!!data.telaIssue
   if($('pipeline').disabled)$('pipeline').checked=false
-  $('pipelineHint').textContent=data.pipeline?.issue||data.telaIssue||(!data.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'พบพาธที่ตั้งค่าไว้ ยังต้องตรวจรุ่นโมเดลและ Python บนเครื่องจริง')
+  $('pipelineHint').textContent=data.pipeline?.issue||data.telaIssue||(data.pipeline?.imageIssue?'พาธ SDXL ไม่ครบ ให้ใช้ภาพเปิดหรือลบการตั้งค่า imagePython, sdxl และ lora':!data.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'พบพาธที่ตั้งค่าไว้ ยังต้องตรวจรุ่นโมเดลและ Python บนเครื่องจริง')
   $('audio').disabled=!(data.audioVae&&data.audioExport)
   if($('audio').disabled)$('audio').checked=false
   $('audioHint').textContent=$('audio').disabled?'ต้องมี Audio VAE และ FFmpeg ที่รองรับ AAC':'สร้างเสียงจากคำกำกับแต่ละช็อต ตรวจเสียงที่จุดตัดก่อนเผยแพร่'

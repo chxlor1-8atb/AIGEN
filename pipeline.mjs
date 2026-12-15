@@ -10,17 +10,24 @@ import {modelStatus} from './models.mjs'
 const configFile=new URL('./pipeline.local.json',import.meta.url)
 const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
 const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
-async function config(){
+async function config(hasOpening=false){
   const c=JSON.parse(await readFile(configFile,'utf8'))
   if(!writer)throw Error('กำหนด AIGEN_OLLAMA_MODEL ก่อน')
-  for(const key of ['imagePython','voicePython','syncPython','scalePython','sdxl','lora','cosyRepo','cosyModel','voiceWav','syncRepo','syncConfig','syncCheckpoint','upscaler']){
+  const imageKeys=['imagePython','sdxl','lora']
+  const generateImage=!hasOpening&&imageKeys.some(key=>c[key])
+  for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel','voiceWav','syncRepo','syncConfig','syncCheckpoint','upscaler']){
     if(!isAbsolute(c[key]||'')||!await stat(c[key]).catch(()=>null))throw Error('ตรวจพาธ '+key+' ใน pipeline.local.json')
   }
   if(!c.voiceText?.trim())throw Error('ต้องมีข้อความถอดเสียง voiceText')
-  return c
+  return {...c,generateImage}
 }
-export async function pipelineStatus(){
-  try{await config();return {configured:true}}
+export async function pipelineStatus(hasOpening=false){
+  try{
+    await config(true)
+    if(hasOpening)return {configured:true}
+    try{return {configured:true,generateImage:(await config()).generateImage}}
+    catch{return {configured:true,imageIssue:true}}
+  }
   catch(err){return {configured:false,issue:/[ก-๙]/.test(err.message)&&!err.code?err.message:'ตั้งค่า pipeline.local.json และโมเดลก่อน'}}
 }
 async function free(signal){
@@ -71,7 +78,7 @@ async function script(board,signal){
 
 // Each Python invocation owns one model. execute resolves only after process close.
 export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
-  const c=await config(),{board,plan}=input
+  const c=await config(!!input.image||!!job['scene.png']),{board,plan}=input
   const path=name=>join(dir,name)
   const run=async(stage,label,...args)=>{
     progress(label)
@@ -94,7 +101,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
     await free(signal)
     await writeFile(file,JSON.stringify(await script(board,signal)))
   })
-  if(!input.image){
+  if(!input.image&&(job['scene.png']||c.generateImage)){
     await save('scene.png',()=>run('image','2/5 · SDXL + Donghua LoRA'))
     input.image=await readFile(path('scene.png'))
   }

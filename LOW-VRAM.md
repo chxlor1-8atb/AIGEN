@@ -6,12 +6,26 @@
 
 | ขั้น | ดาวน์โหลดและเตรียม | การคืนหน่วยความจำ |
 | --- | --- | --- |
-| 1 | [Ollama](https://ollama.com/library/qwen2.5) กับ Qwen 2.5 7B หรือ Qwen 3 8B แบบ Q4_K_M ที่รองรับ JSON | ขอครั้งละ 4 ช็อต สั่ง keep_alive เป็น 0 แล้วรอชื่อโมเดลหายจาก /api/ps |
-| 2 | [SDXL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) แบบโฟลเดอร์ Diffusers FP16 และ LoRA Donghua สำหรับ SDXL แบบ safetensors ลง torch, diffusers, transformers, accelerate, peft และ safetensors | ย้ายส่วนที่ไม่ได้ใช้ไป CPU แบ่งไทล์ VAE จบโปรเซสหลังสร้างภาพเปิดหนึ่งภาพ หากรับภาพจากตอนก่อนหรือมีภาพตั้งต้น จะข้ามการเจนภาพ |
+| 1 | [Ollama](https://ollama.com/library/qwen2.5) กับ Qwen 2.5 7B แบบ Q4_K_M ที่รองรับ JSON | ขอครั้งละ 4 ช็อต สั่ง keep_alive เป็น 0 แล้วรอชื่อโมเดลหายจาก /api/ps |
+| 2 | ทางเลือกเพิ่มเติม [SDXL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) แบบโฟลเดอร์ Diffusers FP16 และ LoRA Donghua สำหรับ SDXL แบบ safetensors ลง torch, diffusers, transformers, accelerate, peft และ safetensors | ย้ายส่วนที่ไม่ได้ใช้ไป CPU แบ่งไทล์ VAE จบโปรเซสหลังสร้างภาพเปิดหนึ่งภาพ หากรับภาพจากตอนก่อนหรือมีภาพตั้งต้น จะข้ามการเจนภาพ |
 | 3 | [Tela](https://github.com/sfumato-ai/tela) กับ MiniMax H3 FL2VA เลือก INT4 เมื่อรองรับ เตรียม text encoder และ video VAE ใน START-HERE.md | เปิด CLI ทีละช็อต ใช้ช่วง 73 เฟรม ลดงบแล้วลองอีกครั้งเมื่อพบ CUDA OOM |
 | 4a | [CosyVoice](https://github.com/FunAudioLLM/CosyVoice) พร้อม submodules, dependencies, Fun-CosyVoice3-0.5B, soundfile และ torchaudio ใช้ WAV เสียงที่ได้รับอนุญาตพร้อมคำถอดเสียง | ทำเสียงจีนทีละช็อต บันทึกลง WAV แล้วออกจากโปรเซส ก่อนโหลดโมเดลขยับปาก |
 | 4b | [LatentSync](https://github.com/bytedance/LatentSync) พร้อม dependencies, UNet, Whisper และไฟล์ประกอบตามรุ่นที่มี scripts.inference | รันครั้งละช็อตที่ 25 fps แล้วคืนเวลาเป็น 24 fps บันทึกช็อตเสร็จแยกไว้ |
-| 5 | [SPAN](https://github.com/hongyuanyu/SPAN) หรือ [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) ที่ส่งออก ONNX แบบ RGB NCHW float32 0–1 ขนาดไดนามิก x2 หรือ x4 ลง av, numpy, opencv-python-headless และ onnxruntime รุ่น CPU | อ่านทีละเฟรม ประมวลผลไทล์ 128 พร้อมขอบ 16 พิกเซลต่อด้าน ก่อนส่งออก 60 fps ด้วย FFmpeg |
+| 5 | [SPAN](https://github.com/hongyuanyu/SPAN) ที่ส่งออก ONNX แบบ RGB NCHW float32 0–1 ขนาดไดนามิก x2 หรือ x4 ลง av, numpy, opencv-python-headless และ onnxruntime รุ่น CPU | อ่านทีละเฟรม ประมวลผลไทล์ 128 พร้อมขอบ 16 พิกเซลต่อด้าน ก่อนส่งออก 60 fps ด้วย FFmpeg |
+
+## ชุดติดตั้งขนาดเล็ก
+
+ใช้ Qwen 2.5 7B หนึ่งตัวสำหรับบทจีนและไทย และ SPAN x2 หนึ่งตัวสำหรับอัปสเกล ตัวอย่างตั้งค่าให้ Tela H3 รับภาพเปิดหรือพรอมต์โดยตรง จึงข้ามการโหลดโมเดลสร้างภาพแยกได้ หากต้องการสไตล์จาก LoRA ให้เพิ่มสามคีย์นี้ลงใน pipeline.local.json ก่อนคีย์ voicePython
+
+```json
+{
+  "imagePython": "D:/AI/sdxl/Scripts/python.exe",
+  "sdxl": "D:/AI/models/sdxl-diffusers",
+  "lora": "D:/AI/models/donghua.safetensors"
+}
+```
+
+เมื่อมีภาพเปิดหรือรับภาพจากตอนก่อน ระบบข้าม SDXL เสมอ หากต้องการกลับไปใช้ H3 โดยตรง ให้เอาทั้งสามคีย์ออก การตั้งค่าเดิมที่ใช้โมเดล Ollama หรือ ONNX อื่นยังคงทำงานตามไฟล์ของผู้ใช้
 
 ## วิธีเปิด
 
