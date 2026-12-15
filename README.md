@@ -4,11 +4,11 @@
 
 **เขียนบท วางสตอรีบอร์ด และสร้างวิดีโอซีรีส์ AI บนเครื่องของคุณ**
 
-[![ดาวน์โหลด AIGEN สำหรับ Windows x64](https://img.shields.io/badge/Download_for_Windows_x64-32_MB-7045D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/windows-0.1.0-preview.1/AIGEN-Windows-x64.zip)
+[![ดาวน์โหลด AIGEN สำหรับ Windows x64](https://img.shields.io/badge/Download_for_Windows_x64-22_MB-7045D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/setup-0.1.0-preview.1/AIGEN-Setup.exe)
 
-**[ดาวน์โหลด ZIP สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/windows-0.1.0-preview.1/AIGEN-Windows-x64.zip)**
+**[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/setup-0.1.0-preview.1/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.1) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/START-HERE.md) · [ตรวจ SHA-256](https://github.com/chxlor1-8atb/AIGEN/blob/windows-0.1.0-preview.1/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.1) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/setup-0.1.0-preview.1/Setup-SHA256.txt)
 
 </div>
 
@@ -16,11 +16,11 @@
 
 ## เริ่มเรื่องแรกใน 3 ขั้นตอน
 
-1. **แตกไฟล์ ZIP ทั้งหมด** ลงในโฟลเดอร์ที่เขียนได้ เช่น Documents อย่าเปิดโปรแกรมจากใน ZIP
-2. **ดับเบิลคลิก AIGEN.cmd** ในโฟลเดอร์ AIGEN เปิดหน้าต่างคำสั่งทิ้งไว้ หากเบราว์เซอร์ไม่เปิด ให้เข้า [หน้าสตูดิโอบนเครื่อง](http://127.0.0.1:3000/)
+1. **เปิด AIGEN-Setup.exe** แล้วทำตามหน้าติดตั้งภาษาไทย ระบบลงโปรแกรมพร้อม Node.js ให้บัญชี Windows ปัจจุบัน
+2. **เปิด AIGEN Studio** จากหน้าสุดท้าย เดสก์ท็อป หรือเมนู Start เปิดหน้าต่างคำสั่งไว้ขณะใช้งาน หากเบราว์เซอร์ไม่เปิด ให้เข้า [หน้าสตูดิโอบนเครื่อง](http://127.0.0.1:3000/)
 3. **เลือก + สร้างซีรีส์** ตั้งชื่อตัวเอก จำนวนตอนและเวลา หรือเริ่มจาก *บัญชีสวรรค์คืนชื่อ* ซีรีส์ฝึกตนตัวอย่าง 120 ตอน
 
-ใช้ปุ่มดาวน์โหลดด้านบนสำหรับชุด Windows เมนู Code → Download ZIP ของสาขา main จะให้ซอร์สสำหรับนักพัฒนา
+ถอนการติดตั้งได้จาก Settings → Apps หลังปิด AIGEN คิวงานและโมเดลของคุณจะยังอยู่ ถ้าต้องการใช้แบบพกพาให้เลือก [ZIP พร้อม Node.js](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/windows-0.1.0-preview.1/AIGEN-Windows-x64.zip) เมนู Code → Download ZIP ของสาขา main จะให้ซอร์สสำหรับนักพัฒนา
 
 ## เลือกสิ่งที่อยากทำ
 
