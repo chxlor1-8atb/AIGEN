@@ -1,7 +1,8 @@
 import {openSeries} from './storage.js'
+import {shotId,shotDirection,setShotDirection,previewTiming} from './shot-timing.js'
 import {episodePlan,episodeSize,planVideo,timecode,windowCount} from './plan.js'
-import {newProject,validateProject,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
-import {fillFormats,readEvents} from './models.js'
+import {newProject,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
+import {engineSummary,fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
 import {initQueue,enqueue} from './jobs.js'
 
@@ -10,7 +11,7 @@ const key='aigen.series.v1'
 const globalFields=['title','hero','style','rules','seed']
 const episodeFields=['arc','place','event','fact','gain','advance','use','receive']
 let project=newProject(), index=0, schedule, current, movie
-let original,sourceTimer,renderedEpisode
+let original,sourceTimer,renderedEpisode,timingUndo
 let status={telaIssue:'กำลังตรวจสอบ Tela',formats:[]}
 const ep=()=>project.episodes[index]
 const locked=()=>index<project.approved
@@ -87,7 +88,8 @@ function navigation(){
 }
 function showShot(){
   const k=$('shotList').selectedIndex
-  $('direction').value=ep().directions[k]||''
+  $('direction').value=shotDirection(ep(),k)||''
+  showUnmatched()
   $('prompts').textContent=shotText(project,index).prompt(schedule.shots[k],k)
 }
 function timeline(){
@@ -101,7 +103,7 @@ function timeline(){
   $('shotList').replaceChildren(...shots.map(({start,part},i)=>
     new Option((i+1)+' · '+timecode(Math.floor(start/24))+' · '+names[part],i)))
   $('shotList').selectedIndex=Math.min(selected,shots.length-1)
-  $('direction').value=ep().directions[$('shotList').selectedIndex]||''
+  showShot()
 }
 function timingOK(){
   const m=$('minutes').valueAsNumber,s=$('remainder').valueAsNumber
@@ -144,10 +146,11 @@ function update(){
   $('approve').textContent=locked()?'ปลดล็อกเพื่อแก้ไข':'อนุมัติตอนนี้'
   $('review').textContent=locked()?'อนุมัติแล้ว · หากแก้ไข ต้องตรวจตอนนี้และตอนหลังอีกครั้ง':
     index>project.approved?'แบบร่าง · ตรวจตอน '+(project.approved+1)+' ก่อนอนุมัติตอนนี้':'อนุมัติแล้วจะล็อกข้อมูลเรื่องและเปิดตอนถัดไป'
-  $('applyAll').disabled=!timingOK()
+  timingButtons()
   $('srt').disabled=$('exportShots').disabled=!!errors.length
   let remaining=0
-  for(let i=0;i<schedule.shots.length;i++)if(!ep().directions[i]?.trim())remaining++
+  for(let i=0;i<schedule.shots.length;i++)if(!shotDirection(ep(),i)?.trim())remaining++
+  $('attachDirection').disabled=locked()||!ep().shotTiming?.unmatched.length||!!shotDirection(ep(),k)?.trim()
   $('detailsCount').textContent='กำกับแล้ว '+(schedule.shots.length-remaining)+' / '+schedule.shots.length+' ช็อต · AI เติมเฉพาะช่องว่าง ครั้งละไม่เกิน 6 ช็อต'
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
@@ -184,11 +187,9 @@ async function openEpisode(i){
     else $(k).value=e[k]
   }
   for(let j=0;j<3;j++)$('s'+j).value=e.shots[j]
-  $('minutes').value=Math.floor(e.seconds/60)
-  $('remainder').value=e.seconds%60
-  $('seconds').value=e.cadence
+  resetTimingFields()
   $('number').textContent='ตอนที่ '+(i+1)+(locked()?' · อนุมัติแล้ว':' · ร่าง')
-  $('prior').textContent=i?project.episodes[i-1].fact||beats(project,i-1)[2]:'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
+  $('prior').textContent=i?endingFor(project.episodes[i-1]):'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
   $('canon').disabled=project.approved>0
   for(const k of ['timing','script','shots','direction'])$(k).disabled=locked()
   $('avatar').hidden=$('remove').hidden=!project.reference
@@ -199,9 +200,10 @@ async function openEpisode(i){
   update()
 }
 
-function record(all=false){
+function record(){
+  timingUndo=null
   if(original)clearSource()
-  if(!update().length)persist(all?undefined:index)
+  if(!update().length)persist(index)
   else {library?.dirty(ep());saveSequence++;$('stored').textContent='มีข้อขัดแย้ง · ยังไม่บันทึก'}
 }
 for(const k of globalFields)$(k).oninput=()=>{
@@ -218,7 +220,7 @@ for(let j=0;j<3;j++)$('s'+j).oninput=()=>{
   record()
 }
 $('direction').oninput=()=>{
-  ep().directions[$('shotList').selectedIndex]=$('direction').value
+  setShotDirection(ep(),$('shotList').selectedIndex,$('direction').value)
   record()
 }
 $('shotList').onchange=showShot
@@ -234,21 +236,140 @@ $('append').onclick=()=>{
   $('event').select()
 }
 
-for(const id of ['minutes','remainder','seconds'])$(id).oninput=()=>{
-  if(timingOK()){
-    ep().seconds=$('minutes').valueAsNumber*60+$('remainder').valueAsNumber
-    ep().cadence=Number($('seconds').value)
-    timeline()
-  }
+function resetTimingFields(){
+  const {seconds,cadence}=ep()
+  $('minutes').value=Math.floor(seconds/60)
+  $('remainder').value=seconds%60
+  $('seconds').value=cadence
+}
+function proposedTiming(){
+  return {seconds:$('minutes').valueAsNumber*60+$('remainder').valueAsNumber,cadence:Number($('seconds').value)}
+}
+function timingButtons(){
+  const {seconds,cadence}=proposedTiming()
+  $('previewTiming').disabled=!timingOK()||(seconds===ep().seconds&&cadence===ep().cadence)
+  $('applyAll').disabled=!timingOK()||project.approved===project.episodes.length
+  $('undoTiming').hidden=!timingUndo
+}
+function describeDetached(entry){
+  return 'ช็อต '+entry.number+(entry.part===null?'':' · '+names[entry.part]+' · '+timecode(Math.floor(entry.start/24)))
+}
+function showUnmatched(){
+  const entries=ep().shotTiming?.unmatched??[]
+  const select=$('detached')
+  const prior=select.value
+  select.replaceChildren(...entries.map(entry=>new Option(describeDetached(entry),entry.id)))
+  if(entries.some(entry=>String(entry.id)===prior))select.value=prior
+  $('unmatched').hidden=!entries.length
+  $('detachedText').textContent=entries[select.selectedIndex]?.direction??''
+  $('attachDirection').disabled=locked()||!entries.length||!!shotDirection(ep(),$('shotList').selectedIndex)?.trim()
+}
+$('detached').onchange=showUnmatched
+$('attachDirection').onclick=()=>{
+  const k=$('shotList').selectedIndex
+  const unmatched=ep().shotTiming.unmatched
+  const selected=$('detached').selectedIndex
+  if(locked()||selected<0||shotDirection(ep(),k)?.trim())return
+  setShotDirection(ep(),k,unmatched[selected].direction)
+  unmatched.splice(selected,1)
+  showShot()
   record()
 }
-$('applyAll').onclick=()=>{
-  const {seconds,cadence}=ep()
-  const drafts=project.episodes.slice(project.approved)
-  if(!confirm('ตั้งเวลา '+timecode(seconds)+' และจังหวะช็อตนี้ให้ '+drafts.length+' ตอนที่รอตรวจ? รายละเอียดเดิมจะอยู่ที่หมายเลขช็อตเดิม'))return
-  for(const e of drafts)Object.assign(e,{seconds,cadence})
+
+for(const id of ['minutes','remainder','seconds'])$(id).oninput=()=>{
+  timingButtons()
+}
+
+function describeTiming(changes,skipped,seconds,cadence){
+  const count=key=>changes.reduce((sum,{preview})=>sum+preview[key],0)
+  const countEntries=key=>changes.reduce((sum,{preview})=>sum+preview[key].length,0)
+  $('timingSummary').textContent=timecode(seconds)+' · จังหวะ ~'+cadence+' วิ · '+changes.length+' ตอน · ช็อต '+
+    count('beforeCount')+' → '+count('afterCount')+' · คำกำกับย้าย '+countEntries('moves')+
+    ' · รอจับคู่ '+countEntries('detached')+(skipped?' · ข้ามตอนที่ล็อก 1–'+skipped:'')
+  $('timingChanges').replaceChildren(...changes.map(({i,preview})=>{
+    const details=document.createElement('details')
+    const summary=document.createElement('summary')
+    summary.textContent='ตอน '+(i+1)+' · ช็อต '+preview.beforeCount+' → '+preview.afterCount+
+      ' · ย้าย '+preview.moves.length+' · รอจับคู่ '+preview.detached.length
+    details.append(summary)
+    details.addEventListener('toggle',()=>{
+      if(!details.open||details.childElementCount>1)return
+      const list=document.createElement('ul')
+      for(const entry of preview.moves){
+        const item=document.createElement('li')
+        item.textContent='ช็อต '+(entry.from+1)+' → '+(entry.to+1)+' · '+entry.direction
+        list.append(item)
+      }
+      for(const entry of preview.detached){
+        const item=document.createElement('li')
+        item.textContent='รอจับคู่ · '+describeDetached(entry)+' · '+entry.direction
+        list.append(item)
+      }
+      details.append(list)
+    })
+    return details
+  }))
+}
+
+function replaceTiming(episode,{seconds,cadence,directions,shotTiming}){
+  Object.assign(episode,{seconds,cadence,directions})
+  if(shotTiming)episode.shotTiming=shotTiming
+  else delete episode.shotTiming
+  library?.dirty(episode)
+}
+function commitTiming(all){
+  if(original)clearSource()
+  resetTimingFields()
   timeline()
-  record(true)
+  update()
+  persist(all?undefined:index)
+}
+
+async function reviewTiming(all){
+  if(!timingOK()||locked())return
+  const {seconds,cadence}=proposedTiming()
+  const first=all?project.approved:index
+  const end=all?project.episodes.length:index+1
+  const changes=[]
+  const main=document.querySelector('main'),header=document.querySelector('header')
+  main.inert=header.inert=true
+  try{
+    for(let i=first;i<end;i++){
+      const episode=project.episodes[i]
+      if(episode.seconds===seconds&&episode.cadence===cadence)continue
+      const unloaded=library&&!library.hasDetails(episode)
+      try{
+        if(unloaded)await library.load(episode,i)
+        validateProject({...project,reference:'',approved:0,episodes:[episode]})
+        const before={seconds:episode.seconds,cadence:episode.cadence,directions:episode.directions,shotTiming:episode.shotTiming}
+        changes.push({i,episode,before,preview:previewTiming(episode,seconds,cadence)})
+      }finally{
+        if(unloaded&&i!==index)library.release(episode)
+      }
+    }
+    if(!changes.length){feedback('เวลาของตอนร่างตรงกับค่าที่เลือกแล้ว');return}
+    describeTiming(changes,all?project.approved:0,seconds,cadence)
+    const dialog=$('timingDialog')
+    dialog.returnValue=''
+    dialog.showModal()
+    await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}))
+    if(dialog.returnValue!=='apply'){resetTimingFields();timingButtons();return}
+    for(const {episode,preview} of changes)replaceTiming(episode,preview.changes)
+    timingUndo=changes.map(({episode,before})=>({episode,before}))
+    commitTiming(all)
+  }catch(err){feedback(err.message)}
+  finally{
+    $('timingChanges').replaceChildren()
+    main.inert=header.inert=false
+  }
+}
+$('previewTiming').onclick=()=>reviewTiming(false)
+$('applyAll').onclick=()=>reviewTiming(true)
+$('undoTiming').onclick=()=>{
+  if(!timingUndo)return
+  for(const {episode,before} of timingUndo)replaceTiming(episode,before)
+  timingUndo=null
+  commitTiming(true)
 }
 $('approve').onclick=()=>{
   if(locked()){
@@ -258,6 +379,7 @@ $('approve').onclick=()=>{
     if(issues().length||index!==project.approved)return
     project.approved++
   }
+  timingUndo=null
   persist(index)
   openEpisode(Math.min(project.approved,project.episodes.length-1))
 }
@@ -277,6 +399,7 @@ $('json').onchange=async()=>{
     const loaded=validateProject(JSON.parse(await file.text()))
     if(!confirm('นำเข้า '+loaded.title+' แทนงานในเบราว์เซอร์นี้? โปรดบันทึก JSON เดิมก่อน'))return
     clearSource()
+    timingUndo=null
     project=loaded
     firstLoadError=false
     openEpisode(Math.min(project.approved,project.episodes.length-1))
@@ -286,8 +409,8 @@ $('json').onchange=async()=>{
 }
 $('srt').onclick=()=>download('EP-'+(index+1)+'.srt',cueSheet(project,index))
 $('exportShots').onclick=()=>{
-  const {prompts,seed}=boardFor(project,index)
-  const shots=prompts.map((prompt,i)=>({prompt,frames:schedule.shots[i].frames,chain:i>0,seed:seed+i}))
+  const {prompts,seed,shotSeeds}=boardFor(project,index)
+  const shots=prompts.map((prompt,i)=>({id:shotId(ep(),i),prompt,frames:schedule.shots[i].frames,chain:i>0,seed:shotSeeds?.[i]??seed+i}))
   download('EP-'+(index+1)+'-shots.json',{shots})
 }
 
@@ -402,7 +525,7 @@ function configure(data){
   $('smoothing').disabled=!modes.length
   $('smoothing').value=modes.includes(saved)?saved:modes[0]||'light'
   smoothHint()
-  $('gpu').textContent=data.gpu||data.telaIssue
+  $('gpu').textContent=[engineSummary(data.telaEngine),data.gpu||data.telaIssue].filter(Boolean).join(' · ')
   fillFormats($('format'),data)
   const chooseFormat=$('format').onchange
   $('format').onchange=()=>{clearSource();chooseFormat()}
@@ -458,21 +581,21 @@ $('breakdown').onclick=()=>job('กำลังเตรียมไทม์ไ
   const parts=beats(project,index)
   const base=context(project,index)
   const shots=schedule.shots
-  let remaining=shots.reduce((n,_,i)=>n+Number(!ep().directions[i]?.trim()),0)
+  let remaining=shots.reduce((n,_,i)=>n+Number(!shotDirection(ep(),i)?.trim()),0)
   try{
     for(let i=0;i<shots.length;){
       if(ep().directions[i]?.trim()){i++;continue}
       const targets=[]
       while(targets.length<6 && i+targets.length<shots.length){
         const k=i+targets.length
-        if(ep().directions[k]?.trim())break
+        if(shotDirection(ep(),k)?.trim())break
         const {part,start,frames}=shots[k]
         targets.push({shot:k+1,beat:part+1,startSeconds:start/24,duration:Math.min(frames,schedule.target-start)/24})
       }
       feedback('ร่างช็อต '+(i+1)+'–'+(i+targets.length)+' จาก '+shots.length)
-      const details=await requestDraft(signal,{parts,targets,previous:[ep().directions[i-2],ep().directions[i-1]],next:ep().directions[i+targets.length]},targets.length,remaining>targets.length,base)
+      const details=await requestDraft(signal,{parts,targets,previous:[shotDirection(ep(),i-2),shotDirection(ep(),i-1)],next:shotDirection(ep(),i+targets.length)},targets.length,remaining>targets.length,base)
       remaining-=targets.length
-      for(const detail of details)ep().directions[i++]=detail
+      for(const detail of details)setShotDirection(ep(),i++,detail)
       $('progress').value=i/shots.length*100
       showShot()
       record()

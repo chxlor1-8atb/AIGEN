@@ -12,10 +12,10 @@ const remove=dir=>rm(dir,{recursive:true,force:true,maxRetries:3})
 // Only a user-requested re-export may bypass Tela. No paths, keys or content
 // from another tab are discoverable via the status API.
 function fingerprint({image,plan,format,board}){
-  const {seed,schedule,prompts,picture}=board
+  const {seed,shotSeeds,schedule,prompts,picture}=board
   const hash=createHash('sha256').update(JSON.stringify([
     plan.width,plan.height,plan.span,plan.overlap,format,seed,schedule.seconds,
-    schedule.cadence,schedule.shots.map(s=>s.frames),prompts,picture.audio
+    schedule.cadence,schedule.shots.map(s=>s.frames),prompts,picture.audio,...(shotSeeds?[shotSeeds]:[])
   ]))
   if(image)hash.update(image)
   return hash.digest('hex')

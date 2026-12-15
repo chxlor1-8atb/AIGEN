@@ -4,7 +4,8 @@ import {writeFile, unlink, rename} from 'node:fs/promises'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 
-import {tela,variants,modelStatus} from './models.mjs'
+import {variants,modelStatus} from './models.mjs'
+import {telaCommand} from './tela-engine.mjs'
 import {episodeSize} from './public/plan.js'
 
 const run = promisify(execFile)
@@ -73,7 +74,7 @@ export function telaArguments(dir,plan,image,budget,format='int8',board=false,au
 export async function renderTela({dir,plan,signal,report,image,text,budget,format,board,lastFrame=false}) {
   if (board) {
     const shots = board.prompts.map((prompt,i)=>({
-      prompt,frames:board.schedule.shots[i].frames,seed:board.seed+i,chain:i>0
+      prompt,frames:board.schedule.shots[i].frames,seed:board.shotSeeds?.[i]??board.seed+i,chain:i>0
     }))
     await writeFile(join(dir,'shots.json'),JSON.stringify({shots}))
   } else await writeFile(join(dir,'prompt.txt'),text)
@@ -85,7 +86,7 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   const renderProgress = fraction=>({fraction:share*fraction,renderFraction:fraction})
   const args=telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio)
   if(lastFrame)args.push('--last-frame',join(dir,'end.png'))
-  await execute(tela,args,signal,line => {
+  await execute(telaCommand(),args,signal,line => {
     const finished = /^shot i=(\d+)\//.exec(line)
     if (board && finished) {
       shot=Number(finished[1])

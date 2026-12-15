@@ -18,7 +18,7 @@ git switch -c feat/local-engine
 
 ## สิ่งที่อยู่ในสาขานี้
 
-สาขานี้รวมคิวถาวรจาก `73884e0` และซอร์ส Tela กับ Tela Studio จาก `03b75a8` ตรวจรุ่นต้นทางและใบอนุญาตใน [THIRD_PARTY.md](THIRD_PARTY.md) ตัวแอปยังใช้ TELA_BIN หรือ tela ใน PATH ขั้นต่อไปคือคอมไพล์จากซอร์สและตรวจว่า AIGEN ใช้ไฟล์ที่สร้างจริง
+สาขานี้รวมคิวถาวรจาก `73884e0` และซอร์ส Tela กับ Tela Studio จาก `03b75a8` ตรวจรุ่นต้นทางและใบอนุญาตใน [THIRD_PARTY.md](THIRD_PARTY.md) AIGEN เลือกเอนจินครั้งเดียวตอนเปิดเซิร์ฟเวอร์ โดยให้ TELA_BIN มาก่อน ตามด้วยเอนจินที่สร้างจากซอร์สในโปรเจกต์ แล้วจึงค้น tela ใน PATH
 
 - โค้ด AIGEN เดิมอยู่ที่ราก repo รวมหน้าเว็บ คิวถาวร การซ่อมช็อตและระบบจัดการทรัพยากร
 - `vendor/tela/native` มีโค้ดเอนจิน C++/CUDA, CMake และการทดสอบ
@@ -31,16 +31,16 @@ git switch -c feat/local-engine
 
 ## แนวทางประกอบเอนจิน
 
-รุ่นต้นทางนี้แนะนำ CUDA Toolkit 12.8 ขึ้นไป, CMake 3.28 ขึ้นไป และ Ninja ใช้ MSVC 2022 บน Windows ผ่าน x64 Native Tools Command Prompt หรือใช้คอมไพเลอร์ที่ CUDA รองรับบน Linux คำสั่งต่อไปนี้มาจากคำแนะนำ upstream โดยเปลี่ยนพาธให้ตรงกับโครงการ ต้องทดสอบบนเครื่องปลายทาง
+รุ่นต้นทางนี้แนะนำ CUDA Toolkit 12.8 ขึ้นไป, CMake 3.28 ขึ้นไป และ Ninja ใช้ MSVC 2022 บน Windows ผ่าน x64 Native Tools Command Prompt หรือใช้คอมไพเลอร์ที่ CUDA รองรับบน Linux สคริปต์ของ AIGEN ใช้ได้ทั้ง Windows และ Linux และเรียก CMake, Ninja และ CTest โดยส่งพาธเป็นอาร์กิวเมนต์แยก
 
 ```sh
-cmake -S vendor/tela/native -B .build/tela -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES=native -DTELA_TESTS=ON
-cmake --build .build/tela --parallel 2
-ctest --test-dir .build/tela -L cpu --output-on-failure
-cmake --install .build/tela --prefix .runtime/tela
+node tools/build-tela.mjs --check
+node tools/build-tela.mjs --jobs 2
 ```
 
-เมื่อติดตั้งสำเร็จ ทดสอบการเลือกไฟล์ที่สร้างผ่านตัวแปร TELA_BIN ซึ่งมีอยู่ใน AIGEN แล้ว
+สคริปต์สร้างไฟล์ใน `.build/tela` และติดตั้งใน `.runtime/tela` หลัง CTest กลุ่ม CPU ผ่าน ค่าเริ่มต้นคือ 2 งานขนาน บน Windows ให้เปิด x64 Native Tools Command Prompt ก่อน และให้ CUDA DLL อยู่ใน PATH ของเซิร์ฟเวอร์ บน Linux ให้ใช้คอมไพเลอร์ที่ Toolkit รองรับ
+
+เมื่อสร้างสำเร็จ ใช้คำสั่งต่อไปนี้เพื่อตรวจไฟล์ที่เพิ่งสร้างและเปิดแอป หากไม่ได้ตั้ง TELA_BIN แอปจะเลือก local build ให้อัตโนมัติ ถ้าตั้ง TELA_BIN เป็นพาธผิด หน้าแอปจะแจ้งให้แก้พาธ
 
 **Windows PowerShell**
 
@@ -58,7 +58,7 @@ export TELA_BIN="$PWD/.runtime/tela/bin/tela"
 node server.mjs
 ```
 
-เปิด `http://127.0.0.1:3000/series.html` ตรวจผลของ `/api/status` หากยังไม่มีโมเดล ใช้ส่วนสตอรีบอร์ดและการทดสอบฝั่ง CPU ได้ก่อน การรันชุดทดสอบ CTest ที่ติดป้าย cpu ยังต้องผ่านการคอมไพล์โปรเจกต์ CUDA ก่อน
+เปิด `http://127.0.0.1:3000/series.html` ตรวจแหล่งเอนจิน รุ่น และผล doctor ในหน้าเว็บหรือที่ `/api/status` ดู [ผลตรวจเครื่องและแผนเทียบประสิทธิภาพ](ENGINE-BASELINE-TH.md) หากยังไม่มีโมเดล ใช้ส่วนสตอรีบอร์ดและการทดสอบฝั่ง CPU ได้ก่อน การรันชุดทดสอบ CTest ที่ติดป้าย cpu ยังต้องผ่านการคอมไพล์โปรเจกต์ CUDA ก่อน
 
 ## สิทธิ์ของซอร์สแต่ละส่วน
 

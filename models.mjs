@@ -3,7 +3,9 @@ import {promisify} from 'node:util'
 import {join,isAbsolute} from 'node:path'
 import {link,lstat,mkdtemp,open,rm,statfs} from 'node:fs/promises'
 
-export const tela = process.env.TELA_BIN || 'tela'
+import {selectedTela,telaCommand} from './tela-engine.mjs'
+
+const exec=promisify(execFile)
 export const variants = {
   int8: {file:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',dit:'int8'},
   int4: {file:'minimax-h3-fl2va-int4.safetensors',dit:'w4a8',metadata:'tela_w4a4_v1'},
@@ -25,9 +27,15 @@ async function exists(path) {
 }
 
 // Only use roots discovered by Tela. Never accept paths, executable names or flags over HTTP.
-async function doctor() {
-  const {stdout} = await promisify(execFile)(tela,['doctor','--json'],{timeout:30000,windowsHide:true})
-  return JSON.parse(stdout)
+async function doctor(command,run=exec) {
+  const {stdout}=await run(command,['doctor','--json'],{timeout:30000,windowsHide:true}).catch(err=>{
+    // Tela writes a full report even when its health check exits with status 1.
+    if(err.code!==1||!err.stdout)throw err
+    return err
+  })
+  const info=JSON.parse(stdout)
+  if(typeof info?.gpu?.ok!=='boolean'||!info.media||!info.models)throw Error('Invalid doctor report')
+  return info
 }
 
 async function inspect({gpu,media,models,host},files=variants) {
@@ -63,14 +71,20 @@ async function inspect({gpu,media,models,host},files=variants) {
   return {status:{...status,reason:'ไม่พบไฟล์ต้นฉบับใน diffusion_models'}}
 }
 
-export async function modelStatus() {
+export async function modelStatus(engine=selectedTela,run=exec) {
+  const source=engine.source
+  if(!engine.command)return {...unavailable(engine.issue),telaEngine:{source,doctor:'unavailable'}}
+  let telaEngine={source,doctor:'failed'}
   try {
-    const info=await doctor()
+    const info=await doctor(engine.command,run)
+    // Expose only public metadata. Doctor also reports user paths and environment overrides.
+    const version=/^[a-z0-9][a-z0-9.+_-]{0,63}$/i.test(info.version??'')?info.version:undefined
+    telaEngine={source,version,doctor:!info.gpu.ok?'no-gpu':!info.media.ffmpeg?'missing-ffmpeg':info.ok===false?'warning':'ok'}
     const [fl,ref]=await Promise.all([inspect(info),inspect(info,refVariants)])
-    return {...fl.status,ref:ref.status}
-  }
-  catch (err) {
-    return unavailable(err.code==='ENOENT'?'ต้องติดตั้ง Tela และใช้ GPU NVIDIA':'ตรวจสอบการติดตั้งด้วย tela doctor')
+    return {...fl.status,ref:ref.status,telaEngine}
+  }catch{
+    const issue=source==='override'?'เรียก tela doctor จากไฟล์ใน TELA_BIN ไม่สำเร็จ':'ตรวจสอบการติดตั้งด้วย tela doctor'
+    return {...unavailable(issue),telaEngine}
   }
 }
 
@@ -99,14 +113,15 @@ export async function checkWeights(path,target) {
 
 export async function convertModel(execute,signal,report,ref=false) {
   const files=ref?refVariants:variants
-  const {status,source,dir,output} = await inspect(await doctor(),files)
+  const command=telaCommand()
+  const {status,source,dir,output} = await inspect(await doctor(command),files)
   if (!status.canConvert) throw Error('Conversion unavailable')
   const {target} = status
   const staging = await mkdtemp(join(dir,'.aigen-'))
   const tmp = join(staging,files[target].file)
   try {
     report({label:'กำลังแปลง INT8 เป็น '+target.toUpperCase()})
-    await execute(tela,['quantize','--in',source,'--format',target,'-o',tmp],signal,()=>{})
+    await execute(command,['quantize','--in',source,'--format',target,'-o',tmp],signal,()=>{})
     report({label:'กำลังตรวจไฟล์โมเดล'})
     await checkWeights(tmp,target)
     signal.throwIfAborted()

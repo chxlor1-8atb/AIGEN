@@ -3,3 +3,11 @@
 # Local builds and installed runtimes
 /.build/
 /.runtime/
+
+# Local model files and credentials
+/models/
+/.tela/
+/.env
+/.env.*
+!/.env.example
+*.safetensors

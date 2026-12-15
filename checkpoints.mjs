@@ -95,12 +95,13 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       await releaseWriter()
       const info=await inspect()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
-        throw Error('ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
+        throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
       let budget=chooseBudget(input.budget,info)
       if(adaptiveCap&&parseInt(budget)>parseInt(adaptiveCap))budget=adaptiveCap
-      // The normal seed range reserves 10,000 values for each of 500 episodes.
-      const startSeed=board.seed+start+(repair?job.version*5000000:0)
-      const part={...board,seed:startSeed,prompts:board.prompts.slice(start,end),schedule:{shots:group}}
+      const seedOffset=repair?job.version*5000000:0
+      const shotSeeds=board.shotSeeds?.slice(start,end).map(seed=>(seed+seedOffset)%2000000001)
+      const part={...board,seed:board.seed+start+seedOffset,shotSeeds,
+        prompts:board.prompts.slice(start,end),schedule:{shots:group}}
       const label='ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
       const run=async()=>{
         const report=e=>progress(label+' · '+e.label,budget)

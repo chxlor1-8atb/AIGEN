@@ -37,17 +37,50 @@ def check_migration(page):
     assert backup() == project
     assert page.input_value("#direction") == project["episodes"][15]["directions"]["0"]
     page.fill("#direction", "เปลี่ยนเฉพาะตอนเดียว")
+    project["episodes"][15]["directions"]["0"] = "เปลี่ยนเฉพาะตอนเดียว"
+    page.wait_for_function("document.querySelector('#stored').textContent.includes('แล้ว')")
+    assert backup() == project
+
+    # Check cancellation and undo on the bulk flow with both loaded and unloaded episodes.
     page.fill("#minutes", "7")
     page.click("#applyAll")
-    page.wait_for_function("document.querySelector('#stored').textContent.includes('แล้ว')")
-    project["episodes"][15]["directions"]["0"] = "เปลี่ยนเฉพาะตอนเดียว"
-    for episode in project["episodes"][15:]:
-        episode["seconds"] = 420
+    page.wait_for_selector("#timingDialog[open]")
+    assert "1–15" in page.inner_text("#timingSummary")
+    page.click('#timingDialog button[value="cancel"]')
+    page.wait_for_function("document.querySelector('#minutes').value === '1'")
     assert backup() == project
+
+    page.fill("#minutes", "7")
+    page.click("#applyAll")
+    page.click('#timingDialog button[value="apply"]')
+    page.wait_for_function("document.querySelector('#stored').textContent.includes('แล้ว')")
+    changed = backup()
+    assert changed["episodes"][:15] == project["episodes"][:15]
+    assert all(episode["seconds"] == 420 for episode in changed["episodes"][15:])
+    assert changed["episodes"][15]["directions"]["0"] == "เปลี่ยนเฉพาะตอนเดียว"
+    assert changed["episodes"][16]["directions"]["0"] == project["episodes"][16]["directions"]["0"]
+    page.click("#undoTiming")
+    page.wait_for_function("document.querySelector('#stored').textContent.includes('แล้ว')")
+    assert backup() == project
+
+    # Reduce one episode to three shots, then reattach the saved extra direction.
+    page.fill("#minutes", "0")
+    page.fill("#remainder", "5")
+    page.click("#previewTiming")
+    page.click('#timingDialog button[value="apply"]')
+    page.wait_for_function("document.querySelector('#stored').textContent.includes('แล้ว')")
+    one = backup()
+    assert one["episodes"][16:] == project["episodes"][16:]
+    assert one["episodes"][15]["shotTiming"]["unmatched"][0]["direction"] == "รายละเอียด 15"
     page.reload()
     page.wait_for_selector("#episodes button")
-    assert backup() == project
-    print("Passed browser storage migration and full backup of 120 episodes")
+    assert backup() == one
+    page.select_option("#shotList", index=1)
+    page.click("#attachDirection")
+    assert page.input_value("#direction") == "รายละเอียด 15"
+    page.wait_for_function("document.querySelector('#stored').textContent.includes('แล้ว')")
+    assert not backup()["episodes"][15]["shotTiming"]["unmatched"]
+    print("Passed browser migration, timing preview/cancel/undo, reload and direction recovery")
 
 
 def benchmark(page, count, seconds):

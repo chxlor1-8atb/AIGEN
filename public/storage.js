@@ -1,6 +1,7 @@
 // Version 2 keeps only the small story records in memory. This sentinel is
 // deliberately distinct from an episode whose directions have been cleared.
 const unloaded=Object.freeze({})
+const unpack=data=>Object.hasOwn(data,'directions')?data:{directions:data}
 const range=()=>IDBKeyRange.bound(0,499)
 const stale=()=>Error('ข้อมูลเปลี่ยนในอีกแท็บ กรุณาสำรองงานแล้วโหลดหน้าใหม่')
 
@@ -75,10 +76,10 @@ export async function openSeries(){
     const full=replace||!revision||retryReplace
     const all=full||index===undefined||retryAll
     const changed=all?episodes.slice():[episodes[index]]
-    const rows=changed.map(({directions,...ep},offset)=>{
+    const rows=changed.map(({directions,shotTiming,...ep},offset)=>{
       const i=all?offset:index
       if(directions===unloaded && (full||!all))throw Error('Missing shot data')
-      return {i,ep:structuredClone(ep),directions:directions===unloaded?null:structuredClone(directions)}
+      return {i,ep:structuredClone(ep),directions:directions===unloaded?null:structuredClone(shotTiming?{directions,shotTiming}:directions)}
     })
     for(const ep of changed){saved.delete(ep);edits.set(ep,versionId)}
     const write=async()=>{
@@ -111,7 +112,10 @@ export async function openSeries(){
     hasDetails:ep=>ep.directions!==unloaded,
     dirty(ep){saved.delete(ep);edits.delete(ep)},
     release(ep){
-      if(saved.has(ep))ep.directions=unloaded
+      if(saved.has(ep)){
+        ep.directions=unloaded
+        delete ep.shotTiming
+      }
     },
     async load(ep,i){
       if(ep.directions!==unloaded)return
@@ -121,7 +125,7 @@ export async function openSeries(){
       const data=tx.objectStore('directions').get(i)
       await complete(tx)
       if(!data.result)throw Error('อ่านรายละเอียดของตอนไม่ได้')
-      ep.directions=data.result
+      Object.assign(ep,unpack(data.result))
       saved.add(ep)
     },
     // Read unloaded rows only for the backup. Avoid a second, project-sized
@@ -131,9 +135,9 @@ export async function openSeries(){
       const parts=[JSON.stringify(fields).slice(0,-1),',"episodes":[']
       const add=(i,directions)=>{
         const ep=episodes[i]
-        const detail=ep.directions===unloaded?directions:ep.directions
-        if(!detail)throw Error('Missing episode')
-        parts.push(new Blob([i?',':'',JSON.stringify({...ep,directions:detail})]))
+        if(ep.directions===unloaded&&!directions)throw Error('Missing episode')
+        const record=ep.directions===unloaded?{...ep,...unpack(directions)}:ep
+        parts.push(new Blob([i?',':'',JSON.stringify(record)]))
       }
       if(episodes.every(e=>e.directions!==unloaded)){
         episodes.forEach((_,i)=>add(i))

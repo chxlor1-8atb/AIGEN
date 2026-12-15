@@ -2,7 +2,7 @@
 
 **เริ่มใช้งานสาขา engine-local** · [วิธีติดตั้งและทดสอบ](START-HERE.md) · [คำสั่งสำหรับ Codex Local](PROMPT-TH.txt)
 
-> ชุดซอร์สสำหรับพัฒนาในเครื่อง มี [Tela ภายใต้ BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ [Tela Studio ภายใต้ MIT](LICENSES/Tela-Studio-MIT.txt) อ่าน [แหล่งที่มาและข้อกำหนด](THIRD_PARTY.md) ก่อนนำไปใช้หรือแจกจ่าย โปรแกรมยังใช้คำสั่ง Tela ตามการตั้งค่าเดิม
+> ชุดซอร์สสำหรับพัฒนาในเครื่อง มี [Tela ภายใต้ BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ [Tela Studio ภายใต้ MIT](LICENSES/Tela-Studio-MIT.txt) อ่าน [แหล่งที่มาและข้อกำหนด](THIRD_PARTY.md) ก่อนนำไปใช้หรือแจกจ่าย แอปแสดงเครดิตในหน้า **เครดิตและใบอนุญาต** และใช้ Tela ตามลำดับที่ระบุในคู่มือ
 
 ใช้ Node.js 22.7 ขึ้นไป รัน `node server.mjs` ในโฟลเดอร์โปรเจกต์ แล้วเปิด `http://127.0.0.1:3000` ใน Chrome ไม่ต้องติดตั้งแพ็กเกจ npm
 
@@ -112,7 +112,7 @@ MP4 แบบซูมใช้ CPU ทำทีละช่วงยาวไ�
 
 อ้างอิง [Tela CLI](https://github.com/sfumato-ai/tela/blob/d36f9f8ae8be28302997e9f24fdbd78503377054/docs/cli.md) และ [คู่มือวิดีโอยาว](https://github.com/sfumato-ai/tela/blob/d36f9f8ae8be28302997e9f24fdbd78503377054/skills/tela/tasks/minimax-h3/long-video.md) ตรวจสอบสิทธิ์การใช้โมเดลและติดตั้งตามคู่มือของผู้พัฒนา AIGEN ไม่ดาวน์โหลดโมเดลให้อัตโนมัติ
 
-1. ติดตั้ง Tela และ FFmpeg พร้อม ffprobe ตั้ง PATH ให้เรียก `tela` ได้ หรือกำหนด `TELA_BIN` เป็นพาธไฟล์ปฏิบัติการของ Tela ก่อนเปิดเซิร์ฟเวอร์
+1. ติดตั้ง FFmpeg พร้อม ffprobe ตรวจเครื่องด้วย `node tools/build-tela.mjs --check` และสร้าง Tela จากซอร์สด้วย `node tools/build-tela.mjs --jobs 2` ตาม [คู่มือติดตั้ง](START-HERE.md) เซิร์ฟเวอร์เลือก `TELA_BIN` ที่ระบุไว้ก่อน ตามด้วยไฟล์ใน `.runtime/tela/bin` แล้วจึงค้นใน PATH
 2. ให้ Tela มองเห็นไฟล์ต่อไปนี้ในโฟลเดอร์โมเดล เช่น `~/.tela/models` หรือใช้ `TELA_MODELS` ชี้ไปยังโฟลเดอร์โมเดลที่ใช้งานร่วมกับ ComfyUI
 
    - `diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors`

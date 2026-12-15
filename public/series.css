@@ -66,3 +66,9 @@ p{color:#c1bfcc;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 #jobs [data-action=remove]{color:#f3b5ac;margin-left:auto}
 #jobs a{margin-right:auto}
 #budgetHint[hidden]{display:none}
+
+#timing .row,#timingDialog .row{flex-wrap:wrap}
+#timingDialog{width:min(620px,calc(100% - 32px));max-height:85vh;overflow:auto;color:#eee;background:#211b2d;border:1px solid #56476b;border-radius:14px;padding:22px}
+#timingDialog::backdrop{background:#100d19b8}
+#timingChanges{max-height:45vh;overflow:auto;margin-bottom:16px}
+#timingChanges li,#detachedText{overflow-wrap:anywhere}

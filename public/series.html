@@ -5,7 +5,7 @@
 <title>สตอรีบอร์ดซีรีส์ · AIGEN Studio</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/series.css">
-<header><strong><i>✦</i> AIGEN</strong><a href="/">กลับสตูดิโอ</a><small id="stored">บันทึกในเบราว์เซอร์</small></header>
+<header><strong><i>✦</i> AIGEN</strong><a href="/">กลับสตูดิโอ</a><a href="/credits.html">เครดิตและใบอนุญาต</a><small id="stored">บันทึกในเบราว์เซอร์</small></header>
 <main>
 <div class="heading">
  <div><small>สตอรีบอร์ดซีรีส์</small><h1 id="name"></h1></div>
@@ -60,7 +60,12 @@
     <div><label for="remainder">วินาที</label><input id="remainder" type="number" min="0" max="59"></div>
     <div><label for="seconds">จังหวะช็อต</label><select id="seconds"><option value="4">เร็ว · ~4 วิ</option><option value="8">กลาง · ~8 วิ</option><option value="15">ช้า · ~15 วิ</option></select></div>
    </div>
-   <small>กำหนดได้ 0:05 ถึง 180:00 นาที · รายละเอียดมุมกล้องจะยึดตามหมายเลขช็อต</small><div class="bar bottom"><small id="timingInfo"></small><button id="applyAll">ใช้กับทุกตอนที่รอตรวจ</button></div>
+   <small id="timingInfo"></small>
+   <div class="row">
+    <button id="previewTiming">ตรวจการเปลี่ยนเวลาตอนนี้</button>
+    <button id="applyAll">ตรวจการเปลี่ยนเวลาทุกตอนร่าง</button>
+    <button id="undoTiming" hidden>ย้อนการเปลี่ยนเวลาล่าสุด</button>
+   </div>
   </fieldset>
   <fieldset id="script">
    <div class="pair"><div><label for="arc">ภาค</label><input id="arc" maxlength="80"></div>
@@ -88,6 +93,12 @@
   <div class="bar bottom"><b>ไทม์ไลน์ช็อต</b><button id="breakdown" disabled>AI เขียนรายช็อต</button></div>
   <small id="detailsCount"></small><select aria-label="ไทม์ไลน์ช็อต" id="shotList"></select>
   <textarea id="direction" maxlength="180" placeholder="เพิ่มรายละเอียดการเคลื่อนไหวหรือมุมกล้องเฉพาะช็อต"></textarea>
+  <div id="unmatched" hidden>
+   <label for="detached">คำกำกับที่รอจับคู่</label>
+   <select id="detached"></select>
+   <p id="detachedText"></p>
+   <button id="attachDirection">ใช้กับช็อตว่างที่เลือก</button>
+  </div>
   <details><summary>ดูคำสั่งของช็อตนี้</summary><p id="prompts"></p></details>
   <div class="bar bottom"><button id="exportShots">ช็อต JSON</button><button id="srt">ไทม์ไลน์ SRT</button><button id="approve" class="primary">อนุมัติตอนนี้</button></div>
   <small id="review"></small>
@@ -167,6 +178,17 @@
 </div>
 </div>
 </main>
+<dialog id="timingDialog" aria-labelledby="timingDialogTitle">
+ <form method="dialog">
+  <h2 id="timingDialogTitle">ตรวจผลการเปลี่ยนเวลา</h2>
+  <p id="timingSummary"></p>
+  <div id="timingChanges"></div>
+  <div class="row">
+   <button value="cancel" autofocus>ยกเลิก</button>
+   <button value="apply" class="primary">ยืนยันการเปลี่ยนเวลา</button>
+  </div>
+ </form>
+</dialog>
 <div id="notice" hidden><span id="phase" role="status"></span><button id="stop">ยกเลิก</button><progress id="progress" max="100" aria-label="ความคืบหน้า"></progress></div>
 <script type="module" src="/series.js"></script>
 </html>
