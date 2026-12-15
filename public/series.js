@@ -1,8 +1,9 @@
 import {openSeries} from './storage.js'
-import {episodePlan,episodeSize,planVideo,timecode,windowCount} from './plan.js'
-import {newProject,validateProject,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
+import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
+import {newProject,originalSeries,validateProject,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
+import {initQueue,enqueue,refresh,queueItems} from './jobs.js'
 
 const $=id=>document.getElementById(id)
 const key='aigen.series.v1'
@@ -16,8 +17,10 @@ const locked=()=>index<project.approved
 const names=['เปิดฉาก','จุดเปลี่ยน','ส่งต่อ']
 const duration=()=>episodePlan(ep().seconds,ep().cadence)
 let firstLoadError=false,library,saveSequence=0
+let savedJobs=[]
 try {
   library=await openSeries()
+  $('previousBackup').hidden=!library.hasPrevious
   if(library.project){project=validateProject(library.project);library.project=null}
   else {
     const raw=localStorage.getItem(key)
@@ -151,7 +154,8 @@ function update(){
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
   const ready=status.smoothModes?.includes($('smoothing').value)
-  $('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  $('enqueue').disabled=$('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  showRange()
   $('reexport').disabled=!!errors.length||!ready
   $('videoHint').textContent=status.telaIssue||(!ready?'ต้องใช้ ffprobe และ FFmpeg พร้อม libx264, tpad และฟิลเตอร์เพิ่มเฟรม':'ระบบส่งเฟรมท้ายต่อไปยังช็อตถัดไป เปิดหน้านี้ไว้จนเสร็จ')
   return errors
@@ -172,6 +176,11 @@ async function openEpisode(i){
   }
   if(i!==index && ep())library?.release(ep())
   index=i
+  $('fromEpisode').max=$('toEpisode').max=project.episodes.length
+  $('fromEpisode').value=index+1
+  $('toEpisode').value=Math.min(index+3,project.episodes.length)
+  $('previousJob').value=''
+  showPrevious()
   $('result').hidden=renderedEpisode!==ep()
   if($('result').hidden)document.querySelector('video').pause()
   showSource()
@@ -187,7 +196,7 @@ async function openEpisode(i){
   $('remainder').value=e.seconds%60
   $('seconds').value=e.cadence
   $('number').textContent='ตอนที่ '+(i+1)+(locked()?' · อนุมัติแล้ว':' · ร่าง')
-  $('prior').textContent=i?project.episodes[i-1].fact||beats(project,i-1)[2]:'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
+  $('prior').textContent=i?beats(project,i-1)[2]:'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
   $('canon').disabled=project.approved>0
   for(const k of ['timing','script','shots','direction'])$(k).disabled=locked()
   $('avatar').hidden=$('remove').hidden=!project.reference
@@ -205,6 +214,7 @@ function record(all=false){
 }
 for(const k of globalFields)$(k).oninput=()=>{
   project[k]=k==='seed'?$(k).valueAsNumber:$(k).value
+  if(k==='title'||k==='seed')showPrevious()
   record()
 }
 for(const k of episodeFields)$(k).oninput=()=>{
@@ -267,6 +277,40 @@ $('backup').onclick=async()=>{
   catch{feedback('ข้อมูลไม่ตรงกับที่เก็บ จึงสำรองเฉพาะตอนที่เปิดอยู่');download('AIGEN-episode-draft.json',ep())}
   finally{document.querySelector('main').inert=false}
 }
+$('newSeries').onclick=()=>{
+  $('newError').textContent=''
+  $('seriesDialog').showModal()
+}
+$('previousBackup').onclick=async()=>{
+  try{download('AIGEN-previous.json',await library.previous())}
+  catch(err){feedback(err.message)}
+}
+$('cancelNew').onclick=()=>$('seriesDialog').close()
+$('seriesDialog').oncancel=e=>{if($('saveNew').disabled)e.preventDefault()}
+$('seriesForm').onsubmit=async e=>{
+  e.preventDefault()
+  if($('saveNew').disabled)return
+  $('saveNew').disabled=$('cancelNew').disabled=true
+  try{
+    const next=originalSeries({title:$('newName').value.trim(),hero:$('newHero').value.trim(),
+      place:$('newPlace').value.trim(),event:$('newEvent').value.trim(),
+      count:$('newCount').valueAsNumber,seconds:$('newLength').valueAsNumber})
+    if(!library||firstLoadError)throw Error('เปิดที่เก็บข้อมูลไม่ได้ กรุณาสำรอง JSON ก่อน')
+    const backup=await library.backup(project)
+    download('AIGEN-backup-'+Date.now()+'.json',backup)
+    await library.save(next,undefined,true,backup)
+    $('previousBackup').hidden=false
+    clearSource()
+    project=next
+    await openEpisode(0)
+    $('seriesForm').reset()
+    $('seriesDialog').close()
+    $('bible').open=true
+    $('stored').textContent='บันทึกเรื่องใหม่แล้ว'
+    $('name').scrollIntoView({block:'center'})
+  }catch(err){$('newError').textContent=err.message}
+  finally{$('saveNew').disabled=$('cancelNew').disabled=false}
+}
 $('restore').onclick=()=>$('json').click()
 $('json').onchange=async()=>{
   try{
@@ -280,6 +324,7 @@ $('json').onchange=async()=>{
     firstLoadError=false
     openEpisode(Math.min(project.approved,project.episodes.length-1))
     await persist(undefined,true)
+    $('previousBackup').hidden=true
   }catch{feedback('อ่านไฟล์ซีรีส์ไม่ได้ โปรดตรวจรูปแบบ JSON')}
   finally{$('json').value=''}
 }
@@ -339,9 +384,17 @@ function showSource(){
     new Date(original.expires).toLocaleTimeString('th-TH'):''
 }
 $('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
-$('span').onchange=()=>{clearSource();showWindows()}
+$('span').onchange=()=>{localStorage.setItem('aigen.span',$('span').value);clearSource();showWindows()}
 
 function showPicture(){
+  const batch=$('batch')
+  const single=$('audio').checked||$('pipeline').checked
+  if(single&&!batch.disabled){
+    batch.dataset.last=batch.value
+    batch.value='1'
+  }else if(!single&&batch.disabled)batch.value=batch.dataset.last||'3'
+  batch.disabled=single
+  $('batchHint').textContent=$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
   const ratio=$('ratio').selectedIndex
   const resolution=$('resolution').value
   const names={native:'ต้นฉบับ',hd:'HD',fullhd:'Full HD'}
@@ -359,7 +412,8 @@ function showPicture(){
     'ให้ภาพใหญ่ขึ้น แต่ใช้ CPU หน่วยความจำ และพื้นที่ดิสก์มากกว่า HD'
   $('clarityHint').textContent=status.clarity?'เพิ่มความคมตามคอนทราสต์ของภาพ ปิดหากขอบภาพเด่นเกินไปหรือเห็นเม็ดรบกวน':'ต้องมีฟิลเตอร์ cas ใน FFmpeg'
 }
-$('ratio').onchange=$('audio').onchange=()=>{clearSource();showPicture()}
+$('pipeline').onchange=showPicture
+$('ratio').onchange=$('audio').onchange=()=>{clearSource();showPicture();showPrevious()}
 $('resolution').onchange=()=>{
   localStorage.setItem('aigen.resolution',$('resolution').value)
   showPicture()
@@ -379,6 +433,13 @@ $('smoothing').onchange=()=>{
 }
 function configure(data){
   status=data
+  const span=localStorage.getItem('aigen.span')
+  const smallGPU=data.vramTotalMiB>0&&data.vramTotalMiB<=8192
+  $('span').value=['73','90','107'].includes(span)?span:smallGPU?'73':'90'
+  showWindows()
+  $('pipeline').disabled=!data.pipeline?.configured||!data.audioExport||!!data.telaIssue
+  if($('pipeline').disabled)$('pipeline').checked=false
+  $('pipelineHint').textContent=data.pipeline?.issue||data.telaIssue||(data.pipeline?.imageIssue?'พาธ SDXL ไม่ครบ ให้ใช้ภาพเปิดหรือลบการตั้งค่า imagePython, sdxl และ lora':!data.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'พบพาธที่ตั้งค่าไว้ ยังต้องตรวจรุ่นโมเดลและ Python บนเครื่องจริง')
   $('audio').disabled=!(data.audioVae&&data.audioExport)
   if($('audio').disabled)$('audio').checked=false
   $('audioHint').textContent=$('audio').disabled?'ต้องมี Audio VAE และ FFmpeg ที่รองรับ AAC':'สร้างเสียงจากคำกำกับแต่ละช็อต ตรวจเสียงที่จุดตัดก่อนเผยแพร่'
@@ -394,14 +455,21 @@ function configure(data){
   $('smoothing').disabled=!modes.length
   $('smoothing').value=modes.includes(saved)?saved:modes[0]||'light'
   smoothHint()
-  $('gpu').textContent=data.gpu||data.telaIssue
+  const sources={configured:'จาก TELA_BIN',bundled:'จากซอร์สใน AIGEN',installed:'จาก TELA_INSTALL_DIR',portable:'จาก app/bin',path:'จาก PATH'}
+  $('engineInfo').textContent=data.engineSource?['Tela',data.engineVersion,sources[data.engineSource],
+    data.doctorOK?'· doctor ผ่าน':'· ยังไม่พร้อม'].filter(Boolean).join(' '):'ยังไม่ได้รับข้อมูลเอนจิน'
+  $('engineInfo').dataset.ready=String(!!data.doctorOK)
+  $('gpu').textContent=[data.gpu,data.telaIssue].filter(Boolean).join(' · ')
+  $('engineHelp').textContent=!data.telaIssue&&modes.length?'พร้อมเรนเดอร์ซีรีส์ · MP4 60 fps':
+    [!modes.length&&'ต้องใช้ FFmpeg และ ffprobe ที่รองรับการเพิ่มเฟรม',
+      data.telaIssue&&'ระหว่างจัดเตรียมเครื่อง คุณเขียนบทและบันทึกสตอรีบอร์ดได้'].filter(Boolean).join(' · ')
   fillFormats($('format'),data)
   const chooseFormat=$('format').onchange
   $('format').onchange=()=>{clearSource();chooseFormat()}
   $('format').disabled=!data.formats?.length
   $('convert').disabled=!data.canConvert
   $('convert').textContent=data.target?'แปลง INT8 เป็น '+data.target.toUpperCase():'แปลงตาม GPU'
-  $('reason').textContent=data.reason||(data.canConvert?'เก็บต้นฉบับไว้ เลือกโมเดลหลังแปลงได้':'ต้องติดตั้ง Tela และชุดโมเดลในเครื่อง')
+  $('reason').textContent=data.reason||(data.canConvert?'เก็บต้นฉบับไว้ เลือกโมเดลหลังแปลงได้':'ใช้โฟลเดอร์ models ของ AIGEN หรือกำหนด TELA_MODELS แล้วเปิดใหม่')
   $('aiHint').textContent=data.writer?'Ollama ในเครื่องจะร่าง 3 ช่วงจากข้อมูลเรื่องและตอนก่อน ให้ตรวจแก้ก่อนอนุมัติ':'แก้ไขเองได้ หรือกำหนด AIGEN_OLLAMA_MODEL เพื่อร่างด้วย AI ในเครื่อง'
   update()
 }
@@ -483,23 +551,37 @@ $('draft').onclick=()=>{
     return 'ร่างแล้ว ตรวจเนื้อหาและปรับช็อตก่อนอนุมัติ'
   })
 }
+$('budget').onchange=()=>{$('budgetHint').hidden=$('budget').value!=='adaptive'}
+$('enqueue').onclick=()=>exportEpisode(false,true)
 $('create').onclick=()=>exportEpisode(false)
 $('reexport').onclick=()=>exportEpisode(true)
-function exportEpisode(reuse){
+function renderBoard(i,queued,sourceId=null){
+  const pipeline=queued&&$('pipeline').checked
+  const audio=!pipeline&&$('audio').checked
+  return {...boardFor(project,i),smoothing:$('smoothing').value,
+    span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
+    resolution:$('resolution').value,clarity:$('clarity').checked,audio,
+    ...(pipeline?{pipeline:true}:{}),
+    ...(queued?{series:project.title,episode:i+1,batch:audio?1:Number($('batch').value)}:{})}
+}
+async function openingPicture(ratio){
+  if(!project.reference)return
+  const {width,height}=episodeSize(ratio,'native')
+  const image=new Image()
+  image.src=project.reference
+  await image.decode()
+  return cover(image,width,height)
+}
+function exportEpisode(reuse,queued=false){
   return job(reuse?'กำลังเปิดต้นฉบับ':'กำลังเตรียมตอน',async signal=>{
     if(reuse && (!original||original.episode!==ep()))throw Error('ไม่พบต้นฉบับของตอนนี้')
     const ratio=$('ratio').selectedIndex
-    const {width,height}=planVideo('tela',ep().cadence,ratio)
-    const board={...boardFor(project,index),smoothing:$('smoothing').value,
-      span:Number($('span').value),ram:$('ram').value,retain:$('retain').checked,sourceId:reuse?original.id:null,
-      resolution:$('resolution').value,clarity:$('clarity').checked,audio:$('audio').checked}
+    const board=renderBoard(index,queued,reuse?original.id:null)
     const size=episodeSize(ratio,board.resolution)
-    let canvas
-    if(project.reference){
-      const image=new Image()
-      image.src=project.reference
-      await image.decode()
-      canvas=cover(image,width,height)
+    const canvas=await openingPicture(ratio)
+    if(queued){
+      const item=await enqueue({board,canvas,ratio,seconds:ep().cadence,signal})
+      return 'ตอน '+item.episode+' อยู่ในคิวแล้ว ดูสถานะด้านล่าง'
     }
     for(const part of $('timeline').children)part.className=''
     const started=performance.now()
@@ -517,6 +599,7 @@ function exportEpisode(reuse){
     const seconds=ms=>(ms/1000).toFixed(1)+' วิ'
     const stats=[metrics.reused?'ใช้วิดีโอเดิม · ไม่เรียก Tela':'สร้างต้นฉบับ '+seconds(metrics.renderMs),
       'ส่งออก '+seconds(metrics.finishMs)]
+    if(memory?.budget&&memory.budget!=='auto')stats.push('งบ VRAM '+memory.budget)
     if(Number.isFinite(memory?.vram))stats.push('VRAM ว่างก่อนสร้าง '+memory.vram+' MiB')
     if(Number.isFinite(memory?.ram))stats.push('RAM ว่างก่อนสร้าง '+memory.ram+' MiB')
     $('metrics').textContent=stats.join(' · ')
@@ -530,5 +613,102 @@ function exportEpisode(reuse){
   })
 }
 
+function showPrevious(){
+  const select=$('previousJob')
+  const previous=$('fromEpisode').valueAsNumber-1
+  const jobs=savedJobs.filter(j=>j.episode===previous&&j.ratio===$('ratio').selectedIndex&&
+    j.series===project.title&&j.seriesSeed===project.seed)
+  const key=JSON.stringify(jobs.map(j=>j.id))
+  if(select.dataset.jobs===key)return
+  const selected=select.value
+  select.dataset.jobs=key
+  select.replaceChildren(new Option('ใช้ภาพเปิดหรือบทของเรื่อง',''),...jobs.map(j=>
+    new Option('ต่อจากตอน '+j.episode+' · '+new Date(j.created).toLocaleString('th-TH')+' · '+j.id.slice(0,6),j.id)))
+  select.disabled=!jobs.length
+  if(jobs.some(j=>j.id===selected))select.value=selected
+}
+function showRange(){
+  const start=$('fromEpisode').valueAsNumber,end=$('toEpisode').valueAsNumber
+  const count=end-start+1
+  const invalid=!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>project.episodes.length||count<1
+  const info=$('rangeInfo')
+  info.dataset.invalid=String(invalid||count>12)
+  $('enqueueRange').disabled=invalid||count>12||!!status.telaIssue||!status.smoothModes?.includes($('smoothing').value)
+  if(invalid||count>12){
+    info.textContent=invalid?'เลือกช่วงตอนตามลำดับในเรื่องนี้':'เลือกได้สูงสุด 12 ตอนต่อครั้ง'
+    return
+  }
+  const duration=project.episodes.slice(start-1,end).reduce((total,e)=>total+e.seconds,0)
+  const drafts=Math.max(0,end-Math.max(start-1,project.approved))
+  info.textContent=count+' ตอน · รวม '+timecode(duration)+' นาที · ร่าง '+drafts+' ตอน · ใช้คิวแล้ว '+savedJobs.length+' / 12'+
+    ($('enqueueRange').disabled?' · ดูสิ่งที่ยังขาดในส่วนโมเดลและการเรนเดอร์':'')
+}
+$('fromEpisode').oninput=()=>{showPrevious();showRange()}
+$('toEpisode').oninput=showRange
+
+// Preflight the entire range before admitting a job. Load one episode at a
+// time on each pass, preserving any unsaved directions still in the editor.
+async function rangeEpisode(i,prepare){
+  const e=project.episodes[i]
+  const unloaded=library&&!library.hasDetails(e)
+  try{
+    if(unloaded)await library.load(e,i)
+    validateProject({...project,reference:'',approved:0,episodes:[e]})
+    if(prepare)return renderBoard(i,true)
+    if(i===index&&!timingOK())throw Error('ตรวจเวลาของตอนที่เปิดอยู่')
+    const state=assess(project,i)
+    if(state.errors.length)throw Error(state.errors[0])
+    const {shots}=episodePlan(e.seconds,e.cadence)
+    if(shotText(project,i,state).invalid(shots))throw Error('คำสั่งภาพยาวเกิน 1,500 ตัวอักษร หรือขึ้นต้นด้วย @')
+  }finally{
+    if(unloaded&&i!==index)library.release(e)
+  }
+}
+$('enqueueRange').onclick=()=>{
+  showRange()
+  if($('enqueueRange').disabled)return
+  const start=$('fromEpisode').valueAsNumber,end=$('toEpisode').valueAsNumber
+  const chain=$('chainEpisodes').checked,ratio=$('ratio').selectedIndex
+  const firstParent=$('previousJob').value
+  const count=end-start+1
+  const summary='เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
+    (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
+    (count>1?(chain?'\nต่อภาพระหว่างตอน':'\nเริ่มภาพใหม่แต่ละตอน'):'')+
+    (end>project.approved?'\nมีตอนที่ยังไม่ได้อนุมัติ การเข้าคิวจะไม่ล็อกบท':'')
+  if(!confirm(summary))return
+  job('กำลังเตรียมคิวซีรีส์',async signal=>{
+    if(globalFields.some(k=>!String(project[k]).trim()))throw Error('กรอกข้อมูลตัวละครและกฎของเรื่องก่อน')
+    const free=12-(await queueItems(signal)).length
+    if(count>free)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือดาวน์โหลดแล้วลบงานเก่าก่อน')
+    let number=start,sent=0,previousId=firstParent
+    try{
+      for(number=start;number<=end;number++){
+        signal.throwIfAborted()
+        feedback('ตรวจบทและช็อตตอน '+number+' / '+end)
+        await rangeEpisode(number-1,false)
+      }
+      number=start
+      const opening=!firstParent||!chain?await openingPicture(ratio):undefined
+      for(;number<=end;number++){
+        signal.throwIfAborted()
+        feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
+        const board=await rangeEpisode(number-1,true)
+        if(previousId)board.previousId=previousId
+        const item=await enqueue({board,canvas:previousId?undefined:opening,ratio,seconds:board.cadence,signal},false)
+        sent++
+        $('progress').value=100*sent/count
+        previousId=chain?item.id:undefined
+      }
+      return 'ตอน '+start+'–'+end+' อยู่ในคิวแล้ว · ดาวน์โหลด MP4 แยกตามตอน'
+    }catch(err){
+      return 'ยืนยันแล้ว '+sent+' / '+count+' งาน · ตอน '+number+' · '+
+        (signal.aborted?'หยุดส่งแล้ว':err.message)+' · ดูงานที่คิวรับไว้ก่อนส่งซ้ำ'
+    }finally{
+      await refresh()
+    }
+  })
+}
+
 await openEpisode(index)
 configure(await fetch('/api/status').then(r=>r.json()).catch(()=>({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})))
+initQueue(items=>{savedJobs=items;showPrevious();showRange()})

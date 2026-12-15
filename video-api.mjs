@@ -1,3 +1,4 @@
+import {pipelineStatus} from './pipeline.mjs'
 import {mkdtemp,rm,stat,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -10,6 +11,8 @@ import {h3Options,renderH3,makePrompt} from './h3.mjs'
 import {convertModel,modelStatus} from './models.mjs'
 import {writer,draftShots,releaseWriter} from './writer.mjs'
 
+import {createQueue} from './queue.mjs'
+import {chooseBudget} from './memory.mjs'
 import {sourceCache,episodeFiles} from './episode-files.mjs'
 const originals=sourceCache({maxMiB:Number(process.env.AIGEN_SOURCE_MIB??1024)})
 const episodes=episodeFiles()
@@ -17,6 +20,14 @@ const limits = 18 * 1024 * 1024
 export let engines = capabilities()
 let busy = false
 const pending = new Map()
+const queue=createQueue({
+  acquire(){
+    if(busy)return false
+    busy=true
+    return true
+  },
+  release(){busy=false}
+})
 
 async function readOptions(req) {
   const headers = {'Content-Type':req.headers['content-type']}
@@ -29,19 +40,23 @@ async function readOptions(req) {
     parts.push(part)
   }
   const form = await new Response(Buffer.concat(parts),{headers}).formData()
-  if (form.has('mode'))return h3Options(form,await engines)
+  if (form.has('mode')){
+    if(req.url==='/api/jobs')throw Error()
+    return h3Options(form,await engines)
+  }
   const ratio = Number(form.get('ratio'))
   const plan = planVideo(form.get('engine'), Number(form.get('seconds')), ratio)
   const text = form.get('text')
   const budget = form.get('budget')
   const image = form.get('image')
   const status = await engines
-  if (!['auto','8gb','12gb','14gb'].includes(budget) || !form.has('ratio')) throw Error()
+  const adaptive=budget==='adaptive'&&form.has('board')
+  if ((!adaptive&&!['auto','8gb','12gb','14gb'].includes(budget))||!form.has('ratio')) throw Error()
   const format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
     const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
-      span=90,ram='auto',retain=false,sourceId=null} = JSON.parse(form.get('board'))
+      span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
@@ -52,10 +67,19 @@ async function readOptions(req) {
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
     if(typeof retain!=='boolean'||!['auto','16gb','24gb','32gb','48gb'].includes(ram)||
        (sourceId!==null&&(typeof sourceId!=='string'||!/^[a-f0-9-]{36}$/.test(sourceId))))throw Error()
+    if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6].includes(batch)))throw Error()
+    if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||image))throw Error()
+    if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
+    if(pipeline!==undefined){
+      if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport)throw Error()
+      const setup=await pipelineStatus(!!image||!!previousId)
+      if(!setup.configured||setup.imageIssue)throw Error()
+      batch=1
+    }
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={prompts,seed,schedule,smoothing,retain,sourceId,picture:{ratio,resolution,clarity,audio}}
+    board={prompts,seed,schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
@@ -86,6 +110,7 @@ function handOff(dir,size,output) {
 }
 
 export function closeVideoFiles(){
+  queue.close()
   episodes.clear()
   void originals.clear()
   for(const {timer,dir} of pending.values()){
@@ -101,6 +126,7 @@ export async function videoRequest(req,res) {
     res.end(message)
   }
   if (req.headers['sec-fetch-site'] !== 'same-origin') return fail(403,'Forbidden')
+  if(req.url==='/api/jobs'||req.url.startsWith('/api/jobs/'))return queue.request(req,res,readOptions)
   if(req.method==='DELETE' && req.url.startsWith('/api/source/')){
     await originals.drop(req.url.slice('/api/source/'.length))
     res.writeHead(204).end()
@@ -184,7 +210,9 @@ export async function videoRequest(req,res) {
         const info=await modelStatus()
         if(info.telaIssue||!info.formats.includes(options.format)||(board.picture.audio&&!info.audioVae))
           return report({error:info.telaIssue||'ตรวจโมเดลและ Audio VAE แล้วเปิดเซิร์ฟเวอร์ใหม่'})
-        report({memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB}})
+        try{options.budget=chooseBudget(options.budget,info)}
+        catch(err){return report({error:err.message})}
+        report({memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB,budget:options.budget}})
       }
       if (options.image) await writeFile(join(dir,'source.png'),options.image)
       const render = options.mode ? renderH3 : options.plan.engine === 'tela' ? renderTela : renderZoom
@@ -223,6 +251,7 @@ export async function videoRequest(req,res) {
     if (dir && source)await originals.drop(source.id)
     if (dir) await discard(dir)
     busy = false
+    queue.kick()
     res.end()
   }
 }

@@ -1,0 +1,3 @@
+# personal settings (prompts, picture paths, encrypted API keys)
+tela-ui-settings.json
+*.backup*.bat

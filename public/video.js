@@ -11,7 +11,7 @@ export function configureVideo(status,useDefault) {
   if (mp4 && useDefault) select.value = 'mp4'
   $('availability').textContent = [
     mp4 ? '' : 'MP4 ต้องใช้ FFmpeg พร้อม libx264',
-    telaIssue ? 'Tela AI · '+telaIssue : 'พบชุดโมเดล Tela INT8'
+    telaIssue ? 'Tela AI · '+telaIssue : 'Tela · '+status.formats.map(f=>f.toUpperCase()).join(' / ')
   ].filter(Boolean).join(' · ')
 }
 
@@ -50,7 +50,7 @@ export function updatePlan(ratio) {
   $('explain').textContent = details+' · '+fps+' fps · ไม่มีเสียง ประมวลผลบนเครื่องที่รัน AIGEN'
 }
 
-export async function renderVideo({canvas,text,ratio,seconds,signal,board}) {
+export async function videoForm({canvas,text,ratio,seconds,board}) {
   const engine = board ? 'tela' : $('renderer').value
   const body = new FormData()
   body.set('engine',engine)
@@ -66,6 +66,12 @@ export async function renderVideo({canvas,text,ratio,seconds,signal,board}) {
     const image = await new Promise(resolve => canvas.toBlob(resolve))
     body.set('image',image,'source.png')
   }
+  return body
+}
+
+export async function renderVideo(options) {
+  const {signal,board}=options
+  const body=await videoForm(options)
   const response = await fetch('/api/video',{method:'POST',body,signal})
   let file,source,metrics,memory
   await readEvents(response,event=>{

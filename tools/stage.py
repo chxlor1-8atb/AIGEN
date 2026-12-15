@@ -1,0 +1,113 @@
+"""One local model per process. All model paths come from the operator."""
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import traceback
+
+stage, folder, *args = sys.argv[1:]
+root = Path(folder).resolve()
+cfg = json.loads((Path(__file__).resolve().parents[1] / "pipeline.local.json").read_text(encoding="utf-8-sig"))
+data = json.loads((root / "input.json").read_text(encoding="utf-8"))
+board, plan = data["board"], data["plan"]
+
+
+def image():
+    import torch
+    from diffusers import StableDiffusionXLPipeline
+    model = StableDiffusionXLPipeline.from_pretrained(cfg["sdxl"], torch_dtype=torch.float16, local_files_only=True)
+    model.load_lora_weights(cfg["lora"], local_files_only=True)
+    model.enable_sequential_cpu_offload()
+    model.enable_vae_tiling()
+    result = model(prompt="3D Donghua, " + board["prompts"][0], width=plan["width"], height=plan["height"],
+                   generator=torch.Generator().manual_seed(board["seed"]), num_inference_steps=25)
+    result.images[0].save(root / "scene.png")
+
+
+def voice():
+    os.chdir(cfg["cosyRepo"])
+    sys.path[:0] = [os.getcwd(), str(Path.cwd() / "third_party/Matcha-TTS")]
+    import torch
+    import soundfile as sf
+    from cosyvoice.cli.cosyvoice import AutoModel
+    model = AutoModel(model_dir=cfg["cosyModel"], fp16=True)
+    lines = json.loads((root / "dialogue.json").read_text(encoding="utf-8"))
+    rate = model.sample_rate
+    with sf.SoundFile(root / "voice.wav", "w", samplerate=rate, channels=1, subtype="PCM_16") as wav:
+        for line, shot in zip(lines, board["schedule"]["shots"], strict=True):
+            count = round((shot["start"] + shot["frames"]) * rate / 24) - wav.tell()
+            samples = model.inference_zero_shot(line["zh"], "You are a helpful assistant.<|endofprompt|>" +
+                                                cfg["voiceText"], cfg["voiceWav"], stream=False)
+            speech = torch.cat([s["tts_speech"].detach().cpu().flatten() for s in samples])
+            available = min(count, board["schedule"]["seconds"] * rate - wav.tell())
+            if len(speech) > available:
+                if len(speech) > available * 1.3:
+                    raise ValueError("Speech exceeds shot duration by more than 30%")
+                import torchaudio
+                speech = torchaudio.functional.phase_vocoder(torch.stft(speech, 512, return_complex=True),
+                         len(speech) / available, torch.linspace(0, torch.pi * 128, 257)[:, None])
+                speech = torch.istft(speech, 512, length=available)
+            wav.write(torch.nn.functional.pad(speech, (0, count-len(speech))).numpy())
+
+
+def sync():
+    os.chdir(cfg["syncRepo"])
+    sys.path.insert(0, os.getcwd())
+    sys.argv = ["scripts.inference", "--unet_config_path", cfg["syncConfig"],
+                "--inference_ckpt_path", cfg["syncCheckpoint"], "--video_path", str(root / "sync-in.mp4"),
+                "--audio_path", str(root / "line.wav"), "--video_out_path", str(root / "sync-out.mp4"),
+                "--seed", str(board["seed"])]
+    runpy.run_module("scripts.inference", run_name="__main__")
+
+
+def scale():
+    import av
+    import cv2
+    import numpy as np
+    import onnxruntime as ort
+    cv2.setNumThreads(1)
+    opts = ort.SessionOptions()
+    opts.inter_op_num_threads = 1
+    opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
+    opts.intra_op_num_threads = 2
+    model = ort.InferenceSession(cfg["upscaler"], opts, providers=["CPUExecutionProvider"])
+    key = model.get_inputs()[0].name
+    width, height = map(int, args)
+    # Decode the verified shots in sequence without writing an episode-sized copy.
+    with av.open(str(root / "sync.ffconcat"), format="concat", options={"safe": "1"}) as src, \
+            av.open(str(root / "scaled-next.mp4"), "w") as dst:
+        src.streams.video[0].thread_count = 2
+        stream = dst.add_stream("libx264", rate=24)
+        stream.width, stream.height, stream.pix_fmt = width, height, "yuv420p"
+        stream.options = {"preset": "veryfast", "crf": "15", "tune": "zerolatency"}
+        stream.thread_count = 2
+        result = np.empty((height,width,3), dtype=np.uint8)
+        for frame in src.decode(video=0):
+            rgb = frame.to_ndarray(format="rgb24")
+            h, w = rgb.shape[:2]
+            padded = np.pad(rgb, ((16,16),(16,16),(0,0)), mode="reflect")
+            for y in range(0,h,128):
+                for x in range(0,w,128):
+                    tile = padded[y:y+160,x:x+160]
+                    out = model.run(None, {key:tile.transpose(2,0,1)[None].astype(np.float32)/255})[0][0]
+                    factor = out.shape[1] // tile.shape[0]
+                    if factor not in (2,4) or out.shape != (3,tile.shape[0]*factor,tile.shape[1]*factor):
+                        raise ValueError("Expected RGB x2/x4 ONNX model")
+                    margin = 16 * factor
+                    crop = out[:,margin:-margin,margin:-margin].transpose(1,2,0)
+                    a,b = round(x*width/w),round(min(w,x+128)*width/w)
+                    c,d = round(y*height/h),round(min(h,y+128)*height/h)
+                    result[c:d,a:b] = np.clip(cv2.resize(crop,(b-a,d-c),interpolation=cv2.INTER_AREA)*255,0,255)
+            for packet in stream.encode(av.VideoFrame.from_ndarray(result, format="rgb24")):
+                dst.mux(packet)
+        for packet in stream.encode():
+            dst.mux(packet)
+
+
+try:
+    {"image":image, "voice":voice, "sync":sync, "scale":scale}[stage]()
+except Exception:
+    with (root / "stage-error.log").open("w",encoding="utf8") as log:
+        traceback.print_exc(file=log)
+    raise

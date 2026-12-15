@@ -47,6 +47,7 @@ export async function openSeries(){
   const tx=db.transaction(stores)
   const store=tx.objectStore('records')
   const head=store.get('header'),picture=store.get('picture'),rows=store.getAll(range())
+  const previous=store.getKey('previousSeries')
   const keys=tx.objectStore('directions').getAllKeys(),rowKeys=store.getAllKeys(range())
   await complete(tx)
   let project=null,revision=null
@@ -69,7 +70,7 @@ export async function openSeries(){
   }
   const saved=new WeakSet()
   const edits=new WeakMap()
-  function save(value,index,replace=false){
+  function save(value,index,replace=false,backup){
     const {episodes,reference,...fields}=value
     const versionId=crypto.randomUUID(),count=episodes.length
     const full=replace||!revision||retryReplace
@@ -89,6 +90,9 @@ export async function openSeries(){
       guard(tx)
       const main=tx.objectStore('records'),shots=tx.objectStore('directions')
       if(full){main.clear();shots.clear()}
+      // Commit the previous JSON and the new series together. The original
+      // remains accessible even if a browser blocks the automatic download.
+      if(backup)main.put(backup,'previousSeries')
       if(all)main.put(reference,'picture')
       main.put({...fields,count,versionId},'header')
       for(const row of rows){
@@ -100,7 +104,7 @@ export async function openSeries(){
       retryAll=retryReplace=false
     }
     const result=pending.then(write)
-    pending=result.catch(()=>{retryAll=true;retryReplace||=full})
+    pending=result.catch(()=>{if(!backup){retryAll=true;retryReplace||=full}})
     return result.then(()=>{
       for(const ep of changed)if(edits.get(ep)===versionId)saved.add(ep)
     })
@@ -108,6 +112,15 @@ export async function openSeries(){
 
   return {
     project,save,
+    hasPrevious:previous.result!==undefined,
+    async previous(){
+      await pending
+      const tx=db.transaction('records')
+      const value=tx.objectStore('records').get('previousSeries')
+      await complete(tx)
+      if(!value.result)throw Error('ไม่มีข้อมูลสำรองของเรื่องก่อนหน้า')
+      return value.result
+    },
     hasDetails:ep=>ep.directions!==unloaded,
     dirty(ep){saved.delete(ep);edits.delete(ep)},
     release(ep){

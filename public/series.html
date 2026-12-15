@@ -2,14 +2,14 @@
 <html lang="th">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>สตอรีบอร์ดซีรีส์ · AIGEN Studio</title>
+<title>AIGEN · สตูดิโอสร้างวิดีโอซีรีส์</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/series.css">
-<header><strong><i>✦</i> AIGEN</strong><a href="/">กลับสตูดิโอ</a><small id="stored">บันทึกในเบราว์เซอร์</small></header>
+<header><strong><i>✦</i> AIGEN</strong><a href="#queue">คิวซีรีส์</a><a href="/index.html">สตูดิโอภาพ</a><a href="/h3.html">MiniMax H3</a><small id="stored">บันทึกในเบราว์เซอร์</small></header>
 <main>
 <div class="heading">
- <div><small>สตอรีบอร์ดซีรีส์</small><h1 id="name"></h1></div>
- <div class="row"><button id="backup">บันทึก JSON</button><button id="restore">นำเข้า</button><input hidden type="file" id="json" accept=".json"></div>
+ <div><small>สตูดิโอสร้างวิดีโอซีรีส์ · สตอรีบอร์ด</small><h1 id="name"></h1></div>
+ <div class="row"><button id="newSeries" class="primary">+ สร้างซีรีส์</button><button id="backup">บันทึก JSON</button><button id="restore">นำเข้า</button><input hidden type="file" id="json" accept=".json"></div>
 </div>
 <div class="columns">
 <aside>
@@ -20,6 +20,7 @@
   <div id="episodes"></div>
   <div class="bar"><small>✓ อนุมัติแล้ว</small><button id="append">+ เพิ่มตอน</button></div>
   <button id="resume" class="full">ไปตอนที่รอตรวจ</button>
+  <button id="previousBackup" class="full" hidden>ดาวน์โหลด JSON เรื่องก่อนหน้า</button>
  </section>
  <section>
   <details id="bible"><summary>ตัวละครและกฎของเรื่อง</summary>
@@ -33,18 +34,32 @@
     <label for="reference">ภาพเปิดประจำเรื่อง</label>
     <input id="reference" type="file" accept="image/jpeg,image/png,image/webp">
     <img id="avatar" alt="ภาพเปิดของซีรีส์" hidden><button id="remove" hidden>เอาภาพออก</button>
-    <small>ใช้เป็นเฟรมแรกทุกตอน ภาพจะถูกครอปกลางและรวมใน JSON</small>
+    <small>ใช้เปิดตอนที่ไม่ได้ต่อจากเฟรมก่อนหน้า ภาพจะถูกครอปกลางและรวมใน JSON</small>
    </fieldset>
   </details>
  </section>
  <section id="models">
   <b>โมเดลในเครื่อง</b>
+  <small id="engineInfo">กำลังค้นหาเอนจิน</small>
   <p id="gpu">กำลังตรวจสอบ Tela…</p>
+  <small id="engineHelp"></small>
   <label for="format">MiniMax-H3 · FL2VA</label>
   <select id="format" disabled></select>
   <button id="convert" class="full" disabled>แปลงตาม GPU</button>
   <small id="reason"></small>
   <details><summary>ก่อนแปลงโมเดล</summary><small>RTX 50 ใช้ NVFP4 ส่วน RTX 30 และ 40 ใช้ INT4 ระบบเก็บ INT8 ไว้และต้องมีพื้นที่ว่าง 15 GiB สำหรับไฟล์ใหม่ ทดสอบด้วยฉากและ seed เดียวกันก่อนเปลี่ยนทั้งซีรีส์</small></details>
+ </section>
+ <section id="credits">
+  <b>เอนจินและสิทธิ์ใช้งาน</b>
+  <a href="/LICENSES/Tela-BUSL-1.1.txt" target="_blank" rel="noopener">Tela · Business Source License 1.1</a>
+  <small>© 2026 ScrapeGraphAI Inc. (Sfumato AI)</small>
+  <a href="/LICENSES/Tela-Studio-MIT.txt" target="_blank" rel="noopener">Tela Studio · MIT</a>
+  <small>© 2026 AofAcoustic</small>
+  <details><summary>ส่วนประกอบอื่น</summary>
+   <a href="/LICENSES/THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener">ประกาศสิทธิ์ของผู้พัฒนา</a>
+   <a href="/LICENSES/Apache-2.0.txt" target="_blank" rel="noopener">Apache 2.0</a>
+   <a href="/LICENSES/LGPL-2.1.txt" target="_blank" rel="noopener">LGPL 2.1</a>
+  </details>
  </section>
 </aside>
 <div class="editor">
@@ -96,8 +111,9 @@
   <div class="bar"><b>เรนเดอร์ตอนนี้</b><a href="/h3.html">MiniMax H3</a></div>
   <div class="pair">
    <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
-   <div><label for="budget">VRAM</label><select id="budget"><option value="auto">อัตโนมัติ</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
+   <div><label for="budget">VRAM</label><select id="budget"><option value="auto">ตามค่า Tela</option><option value="adaptive" selected>ปรับตาม VRAM ว่าง</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
   </div>
+  <small id="budgetHint">กัน VRAM ไว้อย่างน้อย 1 GiB ตามค่าที่ Tela ตรวจพบ ถ้าอ่านค่าไม่ได้จะใช้ค่าเครื่อง</small>
   <details id="tuning">
     <summary>ปรับการใช้หน่วยความจำ</summary>
     <div class="pair">
@@ -146,9 +162,65 @@
     <small>ดาวน์โหลดเก็บไว้ก่อนเปลี่ยนงาน ไฟล์บนเครื่องเซิร์ฟเวอร์หมดอายุหลังไม่มีการอ่าน 30 นาที หรือเมื่อมีไฟล์ใหม่ครบ 2 ตอน</small>
   </div>
  </section>
+ <section id="queue">
+  <div class="bar"><b>คิวเรนเดอร์</b><button id="refreshJobs">รีเฟรช</button></div>
+  <small>คิวทำทีละตอน ปิดแท็บได้เมื่อเพิ่มงานแล้ว หากเซิร์ฟเวอร์เริ่มใหม่ ให้กดทำต่อจากชุดล่าสุดที่ตรวจผ่าน</small>
+  <div class="plan">
+   <label class="check"><input id="pipeline" type="checkbox" disabled> โหมด 5 ขั้น · ประหยัด VRAM (ทดลอง)</label>
+   <small>ชุดแนะนำ · Qwen 2.5 7B → Tela H3 → CosyVoice 3 และ LatentSync → SPAN บน CPU</small>
+   <small id="pipelineHint"></small>
+   <small>เฉพาะคิว · ครั้งละ 1 ช็อต · ใช้ช่วงเฟรมและงบ VRAM ที่เลือกด้านบน · ใช้เสียงพากย์จีนแทนเสียง H3 ใช้ภาพเปิดหรือสร้างจากบทโดยตรงได้ เปิดใช้ SDXL ได้ในไฟล์ตั้งค่า</small>
+  </div>
+  <label for="batch">บันทึกความคืบหน้าทุก</label>
+  <div class="pair">
+    <select id="batch">
+      <option value="1">1 ช็อต · พักได้บ่อย</option>
+      <option value="3" selected>3 ช็อต · แนะนำ</option>
+      <option value="6">6 ช็อต · ลดรอบโหลด</option>
+    </select>
+    <button id="enqueue" class="primary" disabled>เพิ่มตอนนี้เข้าคิว</button>
+  </div>
+  <small id="batchHint"></small>
+  <div class="plan" id="rangePanel">
+   <b>สร้างซีรีส์เป็นช่วงตอน</b>
+   <div class="pair">
+    <div><label for="fromEpisode">เริ่มตอนที่</label><input id="fromEpisode" type="number" min="1" required></div>
+    <div><label for="toEpisode">ถึงตอนที่</label><input id="toEpisode" type="number" min="1" required></div>
+   </div>
+   <label for="previousJob">ภาพเริ่มต้นของช่วงนี้</label>
+   <select id="previousJob"><option value="">ใช้ภาพเปิดหรือบทของเรื่อง</option></select>
+   <label class="check"><input type="checkbox" id="chainEpisodes" checked> ต่อภาพท้ายตอนเข้าตอนถัดไปในช่วงนี้</label>
+   <small>เหมาะกับฉากต่อเนื่อง ปิดเมื่อเปลี่ยนสถานที่หรือเวลา ถ้าจะต่อจากชุดก่อน ให้เก็บงานตอนสุดท้ายไว้แล้วเลือกด้านบน</small>
+   <small id="rangeInfo" role="status"></small>
+   <button id="enqueueRange" class="full primary" disabled>เพิ่มช่วงตอนเข้าคิว</button>
+  </div>
+  <small>คิวเก็บพรอมต์ ภาพเปิด คลิปย่อย และ MP4 ไว้บนเครื่องเซิร์ฟเวอร์จนกว่าจะลบงาน การแก้สตอรีบอร์ดภายหลังจะไม่เปลี่ยนงานในคิว</small>
+  <small id="queueStatus" role="status"></small>
+  <div id="jobs"></div>
+ </section>
 </div>
 </div>
 </main>
+<dialog id="seriesDialog" aria-labelledby="newTitle">
+ <form id="seriesForm">
+  <h2 id="newTitle">สร้างซีรีส์ใหม่</h2>
+  <label for="newName">ชื่อเรื่อง</label>
+  <input id="newName" autofocus required maxlength="100" placeholder="ตั้งชื่อซีรีส์ของคุณ">
+  <label for="newHero">ตัวเอกและรูปลักษณ์ประจำตัว</label>
+  <textarea id="newHero" required maxlength="260" placeholder="ชื่อ อายุ ทรงผม ชุด และลักษณะที่ต้องคงไว้"></textarea>
+  <div class="pair">
+   <div><label for="newCount">จำนวนตอน</label><input id="newCount" required type="number" min="1" max="500" value="12"></div>
+   <div><label for="newLength">วินาทีต่อตอน</label><input id="newLength" required type="number" min="5" max="10800" value="60"></div>
+  </div>
+  <label for="newPlace">สถานที่เปิดเรื่อง</label>
+  <input id="newPlace" required maxlength="100">
+  <label for="newEvent">เหตุการณ์ตอนแรก</label>
+  <textarea id="newEvent" required maxlength="300" placeholder="ตัวเอกพบอะไรและต้องตัดสินใจอย่างไร"></textarea>
+  <p>เบราว์เซอร์เก็บเรื่องที่กำลังเขียนได้หนึ่งเรื่อง เมื่อสร้างเรื่องใหม่ ระบบจะดาวน์โหลด JSON ของเรื่องเดิมไว้ก่อนแทนที่ งานในคิวเดิมยังอยู่</p>
+  <small id="newError" role="alert"></small>
+  <div class="bar"><button type="button" id="cancelNew">ยกเลิก</button><button class="primary" id="saveNew" type="submit">สำรองแล้วเริ่มเรื่องใหม่</button></div>
+ </form>
+</dialog>
 <div id="notice" hidden><span id="phase" role="status"></span><button id="stop">ยกเลิก</button><progress id="progress" max="100" aria-label="ความคืบหน้า"></progress></div>
 <script type="module" src="/series.js"></script>
 </html>

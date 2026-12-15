@@ -1,0 +1,9 @@
+/.aigen-queue/
+
+# Local builds and installed runtimes
+/.build/
+/.runtime/
+/models/
+/app/
+/tela-ui-settings.json
+/pipeline.local.json

@@ -1,9 +1,13 @@
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {join,isAbsolute} from 'node:path'
+import {locateEngine} from './engine.mjs'
 import {link,lstat,mkdtemp,open,rm,statfs} from 'node:fs/promises'
 
-export const tela = process.env.TELA_BIN || 'tela'
+// Resolve once for doctor, quantization, H3 and both video render paths.
+const {source:engineSource,command,models:localModels}=locateEngine()
+export const tela=command
+if(localModels)process.env.TELA_MODELS=localModels
 export const variants = {
   int8: {file:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',dit:'int8'},
   int4: {file:'minimax-h3-fl2va-int4.safetensors',dit:'w4a8',metadata:'tela_w4a4_v1'},
@@ -27,11 +31,17 @@ async function exists(path) {
 // Only use roots discovered by Tela. Never accept paths, executable names or flags over HTTP.
 async function doctor() {
   const {stdout} = await promisify(execFile)(tela,['doctor','--json'],{timeout:30000,windowsHide:true})
+    .catch(err=>{
+      // Tela also emits its complete report when a required component is absent.
+      if(err.code===1&&err.stdout)return err
+      throw err
+    })
   return JSON.parse(stdout)
 }
 
 async function inspect({gpu,media,models,host},files=variants) {
-  if (!gpu?.ok || !media?.ffmpeg) return {status:unavailable('ตรวจสอบ CUDA และ FFmpeg ด้วย tela doctor')}
+  if (!gpu?.ok) return {status:unavailable('ไม่พบ GPU NVIDIA ที่ใช้ CUDA ได้ ตรวจไดรเวอร์ก่อนสร้างวิดีโอ')}
+  if (!media?.ffmpeg||media.ffprobe===false) return {status:unavailable('ต้องมี FFmpeg และ ffprobe ใน PATH')}
   const target = targetFor(gpu.cc)
   const detected = new Set(models.checkpoints.map(c=>c.name))
   const formats = ['int8','int4','nvfp4'].filter(f =>
@@ -42,7 +52,8 @@ async function inspect({gpu,media,models,host},files=variants) {
   const imageVae=['ostris_h3_image_vae_fp16.safetensors','minimax_h3_image_vae_fp16.safetensors'].some(name=>models.vaes.includes(name))
   const assets = textEncoder && videoVae
   const family=files===variants?'FL2VA':'Ref2VA'
-  const telaIssue = assets && formats.length ? '' : 'ตรวจสอบชุดโมเดล MiniMax-H3 '+family+', text encoder และ VAE ตาม README'
+  const missing=[!formats.length&&'MiniMax-H3 '+family,!textEncoder&&'Qwen3-VL text encoder',!videoVae&&'Video VAE'].filter(Boolean)
+  const telaIssue = assets && formats.length ? '' : 'ยังขาด '+missing.join(', ')
   const status = {formats,target,textEncoder,videoVae,audioVae,imageVae,gpu:gpu.name,telaIssue,canConvert:false,
     vramFreeMiB:gpu.vram_free_mb,vramTotalMiB:gpu.vram_total_mb,ramAvailableMiB:host?.ram_avail_mb}
   if (!target) return {status:{...status,reason:'GPU นี้อยู่นอกรุ่นที่รองรับการแปลงอัตโนมัติ'}}
@@ -67,10 +78,13 @@ export async function modelStatus() {
   try {
     const info=await doctor()
     const [fl,ref]=await Promise.all([inspect(info),inspect(info,refVariants)])
-    return {...fl.status,ref:ref.status}
+    return {...fl.status,ref:ref.status,engineSource,engineVersion:info.version,doctorOK:info.ok===true}
   }
   catch (err) {
-    return unavailable(err.code==='ENOENT'?'ต้องติดตั้ง Tela และใช้ GPU NVIDIA':'ตรวจสอบการติดตั้งด้วย tela doctor')
+    const issue=engineSource==='configured'?'เปิด Tela จาก TELA_BIN ไม่ได้ ตรวจพาธและสิทธิ์เรียกใช้':
+      engineSource==='bundled'?'เปิด Tela ในโปรแกรมไม่ได้ ตรวจ CUDA และไลบรารีของเอนจิน':
+      err.code==='ENOENT'?'ยังไม่พบ Tela สร้างเอนจินด้วย Build-Engine.cmd หรือ npm run build:engine แล้วเปิด AIGEN ใหม่':'อ่านข้อมูลจาก tela doctor ไม่ได้'
+    return {...unavailable(issue),engineSource,doctorOK:false}
   }
 }
 

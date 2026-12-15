@@ -1,0 +1,147 @@
+import {readFile,writeFile,rename,mkdir,rm,stat} from 'node:fs/promises'
+import {join,isAbsolute} from 'node:path'
+import {fileURLToPath} from 'node:url'
+import {createHash} from 'node:crypto'
+import {execute,checkSource} from './render.mjs'
+import {writer,releaseWriter} from './writer.mjs'
+import {episodeSize} from './public/plan.js'
+import {modelStatus} from './models.mjs'
+
+const configFile=new URL('./pipeline.local.json',import.meta.url)
+const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
+const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
+async function config(hasOpening=false){
+  const c=JSON.parse(await readFile(configFile,'utf8'))
+  if(!writer)throw Error('กำหนด AIGEN_OLLAMA_MODEL ก่อน')
+  const imageKeys=['imagePython','sdxl','lora']
+  const generateImage=!hasOpening&&imageKeys.some(key=>c[key])
+  for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel','voiceWav','syncRepo','syncConfig','syncCheckpoint','upscaler']){
+    if(!isAbsolute(c[key]||'')||!await stat(c[key]).catch(()=>null))throw Error('ตรวจพาธ '+key+' ใน pipeline.local.json')
+  }
+  if(!c.voiceText?.trim())throw Error('ต้องมีข้อความถอดเสียง voiceText')
+  return {...c,generateImage}
+}
+export async function pipelineStatus(hasOpening=false){
+  try{
+    await config(true)
+    if(hasOpening)return {configured:true}
+    try{return {configured:true,generateImage:(await config()).generateImage}}
+    catch{return {configured:true,imageIssue:true}}
+  }
+  catch(err){return {configured:false,issue:/[ก-๙]/.test(err.message)&&!err.code?err.message:'ตั้งค่า pipeline.local.json และโมเดลก่อน'}}
+}
+export async function waitForGpu(signal,inspect=modelStatus){
+  for(let i=0;i<20;i++){
+    signal.throwIfAborted()
+    const info=await inspect()
+    if(info.telaIssue)throw Error(info.telaIssue)
+    if(Number.isFinite(info.vramFreeMiB)&&info.vramFreeMiB>=4096)return info
+    await new Promise(r=>setTimeout(r,1000))
+  }
+  throw Error('VRAM ว่างไม่ถึง 4 GiB หรืออ่านค่าไม่ได้ พักโมเดลอื่นแล้วกดทำต่อ')
+}
+
+async function script(board,signal){
+  const lines=[]
+  try{
+    for(let i=0;i<board.prompts.length;i+=4){
+      const scenes=board.prompts.slice(i,i+4).map((prompt,k)=>{
+        const s=board.schedule.shots[i+k]
+        return {prompt,maxChars:Math.floor(Math.min(s.frames,board.schedule.target-s.start)/8)}
+      })
+      const res=await fetch('http://127.0.0.1:11434/api/chat',{
+        method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(240000)]),
+        body:JSON.stringify({model:writer,stream:false,keep_alive:'15s',options:{num_ctx:4096,num_predict:900},
+          format:{type:'object',properties:{lines:{type:'array',items:{type:'object',properties:{zh:{type:'string'},th:{type:'string'}},required:['zh','th']},minItems:scenes.length,maxItems:scenes.length}},required:['lines']},
+          messages:[{role:'system',content:'เขียนบทพูดภาษาจีน zh และคำแปลไทย th ตามลำดับช็อต ช็อตละหนึ่งประโยค จีนไม่เกิน maxChars ห้ามเพิ่มเหตุการณ์ใหม่ ตอบ JSON lines'},
+            {role:'user',content:JSON.stringify({previous:lines.at(-1),scenes})}]})
+      })
+      if(!res.ok)throw Error('Ollama สร้างบทไม่ได้')
+      const batch=JSON.parse((await res.json()).message.content).lines
+      if(!Array.isArray(batch)||batch.length!==scenes.length||batch.some(l=>!l.zh?.trim()||!l.th?.trim()||l.zh.length>120||l.th.length>300))throw Error('บทพูดไม่ครบตามจำนวนช็อต')
+      lines.push(...batch)
+    }
+    return lines
+  }finally{
+    await releaseWriter(true)
+    const tag=writer.includes(':')?writer:writer+':latest'
+    for(let i=0;i<20;i++){
+      const response=await fetch('http://127.0.0.1:11434/api/ps',{signal:AbortSignal.timeout(3000)})
+      if(!response.ok)throw Error('อ่านสถานะ Ollama ไม่ได้')
+      const {models}=await response.json()
+      if(!models.some(m=>[writer,tag].includes(m.name)||[writer,tag].includes(m.model)))break
+      if(i===19)throw Error('Ollama ยังไม่คืนโมเดลเขียนบท')
+      await new Promise(r=>setTimeout(r,500))
+    }
+  }
+}
+
+// Each Python invocation owns one model. execute resolves only after process close.
+export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
+  const c=await config(!!input.image||!!job['scene.png']),{board,plan}=input
+  const path=name=>join(dir,name)
+  const run=async(stage,label,...args)=>{
+    progress(label)
+    if(stage!=='scale')await waitForGpu(signal)
+    try{await execute(c[stage+'Python'],[driver,stage,dir,...args],signal,()=>{})}
+    catch(err){if(signal.aborted)throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
+  }
+  const save=async(name,produce)=>{
+    const file=path(name)
+    if(job[name]){
+      if(await hashFile(file,signal)!==job[name])throw Error('ไฟล์ขั้นตอนเสียหาย '+name)
+      return
+    }
+    await produce(file)
+    await commit({[name]:await hashFile(file,signal)})
+  }
+  await releaseWriter()
+  await save('dialogue.json',async file=>{
+    progress('1/5 · เขียนบทจีนและไทย')
+    await waitForGpu(signal)
+    await writeFile(file,JSON.stringify(await script(board,signal)))
+  })
+  if(!input.image&&(job['scene.png']||c.generateImage)){
+    await save('scene.png',()=>run('image','2/5 · SDXL + Donghua LoRA'))
+    input.image=await readFile(path('scene.png'))
+  }
+  return async()=>{
+    const {schedule,picture}=board
+    const ff=args=>execute('ffmpeg',['-nostdin','-y','-v','error','-threads','2',...args],signal,()=>{})
+    await save('voice.wav',()=>run('voice','4/5 · CosyVoice 3'))
+    const parts=path('synced')
+    await mkdir(parts,{recursive:true})
+    const names=[]
+    for(const [i,s] of schedule.shots.entries()){
+      const n=Math.min(s.frames,schedule.target-s.start)
+      const name=i+'-'+job.hashes[i]+'.mp4'
+      names.push('file synced/'+name+'\nduration '+(n/24).toFixed(9)+'\n')
+      const dest=join(parts,name)
+      if(job.sync?.[i]===name&&await stat(dest).catch(()=>null))continue
+      const old=job.sync?.[i]
+      const raw=path('sync-out.mp4')
+      await rm(raw,{force:true})
+      await ff(['-i',join(dir,'clips',name),'-vf','fps=25','-an','-c:v','libx264','-crf','14','-threads','2',path('sync-in.mp4')])
+      await ff(['-ss',String(s.start/24),'-i',path('voice.wav'),'-t',String(s.frames/24),'-ar','16000',path('line.wav')])
+      await run('sync','4/5 · LatentSync ช็อต '+(i+1)+' / '+schedule.shots.length)
+      const temp=path('sync-temp.mp4')
+      await ff(['-i',raw,'-an','-vf','fps=24,tpad=stop_mode=clone:stop=2,scale='+plan.width+':'+plan.height,'-frames:v',String(n),'-c:v','libx264','-crf','14','-threads','2',temp])
+      await checkSource(temp,n,n/24,false,signal)
+      await rename(temp,dest)
+      await commit({sync:{...job.sync,[i]:name}})
+      if(old&&old!==name&&/^\d+-[a-f0-9]{64}\.mp4$/.test(old))await rm(join(parts,old),{force:true})
+    }
+    await writeFile(path('sync.ffconcat'),'ffconcat version 1.0\n'+names.join(''))
+    const size=episodeSize(picture.ratio,picture.resolution)
+    const key=signature(JSON.stringify(names))
+    await Promise.all(['sync-in.mp4','sync-out.mp4','line.wav','silent.mp4'].map(name=>rm(path(name),{force:true})))
+    const scaled=path('scaled.mp4')
+    if(job.scaledKey!==key||!await stat(scaled).catch(()=>null)){
+      await run('scale','5/5 · ขยายภาพแบบแบ่งไทล์',String(size.width),String(size.height))
+      await checkSource(path('scaled-next.mp4'),schedule.target,schedule.seconds,false,signal)
+      await rename(path('scaled-next.mp4'),scaled)
+      await commit({scaledKey:key})
+    }
+    // The final encoder consumes scaled.mp4 and the original PCM track directly.
+  }
+}
