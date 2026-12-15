@@ -143,6 +143,14 @@ export async function refresh(){
     if(current!==sequence)return
     onChange?.(items)
     compare(items)
+    const runs=items.filter(j=>j.end).sort((a,b)=>a.end.time-b.end.time)
+    $('trend').hidden=!runs.length
+    $('trendRows').textContent=runs.map(j=>{
+      const e=j.end
+      return 'ตอน '+j.episode+' · '+new Date(e.time).toLocaleTimeString('th-TH')+
+        ' · RAM '+e.ramMiB+' · Node '+e.rssMiB+' · VRAM '+(e.vramMiB??'—')+
+        ' · ดิสก์ว่าง '+(e.diskFreeMiB??'—')+' MiB · ไฟล์เปิด '+(e.openFiles??'—')
+    }).join('\n')
     const list=$('jobs')
     $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
     for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job))node.remove()

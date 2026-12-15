@@ -1,7 +1,7 @@
 import {preparePipeline,waitForGpu} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
-import {appendFile,mkdir,readdir,readFile,rename,rm,statfs,writeFile} from 'node:fs/promises'
+import {appendFile,mkdir,readdir,readFile,rename,rm,stat,statfs,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {checkSource,execute,finishEpisode,renderTela} from './render.mjs'
 import {modelStatus} from './models.mjs'
@@ -192,7 +192,9 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     await finishEpisode(dir,schedule,board.smoothing,signal,
       n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),finishPipeline?{...picture,audio:true,voiceTrack:true}:picture,undefined,!finishPipeline)
     signal.throwIfAborted()
+    const {size:outputBytes}=await stat(join(dir,'video.mp4'))
     await rename(join(dir,'video.mp4'),join(dir,'episode.mp4'))
+    return {outputBytes}
   }finally{
     await clean(work)
     await clean(join(dir,'video.mp4'))

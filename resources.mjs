@@ -54,3 +54,18 @@ export function monitor(previous={},dir,onLowSpace){
     return this.snapshot()
   }}
 }
+
+// Snapshot after the native worker exits. Only count actual descriptors on Linux.
+export async function endSnapshot(dir){
+  const row={time:Date.now(),rssMiB:Math.round(process.memoryUsage().rss/1048576),
+    ramMiB:Math.round((totalmem()-freemem())/1048576),vramMiB:null,openFiles:null}
+  const disk=await statfs(dir).catch(()=>null)
+  if(disk)row.diskFreeMiB=Math.floor(disk.bavail*disk.bsize/1048576)
+  if(process.platform==='linux'){
+    const {readdir}=await import('node:fs/promises')
+    row.openFiles=await readdir('/proc/self/fd').then(files=>files.length,()=>null)
+  }
+  row.vramMiB=await new Promise(resolve=>execFile('nvidia-smi',['--query-gpu=memory.used','--format=csv,noheader,nounits'],
+    {timeout:2000,windowsHide:true},(err,out)=>resolve(!err&&/^\d+$/.test(out.trim())?Number(out.trim()):null)))
+  return row
+}

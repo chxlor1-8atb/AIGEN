@@ -1,4 +1,4 @@
-import {monitor} from './resources.mjs'
+import {monitor,endSnapshot} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdir,open,stat,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
@@ -39,7 +39,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -134,10 +134,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         // From this commit onward retries and repairs use their own snapshot.
         await commit({openingHash:digest(input.image),previousVersion:parent.version})
       }
-      await worker({job,dir,input,signal,commit,progress})
-      const outputBytes=(await stat(join(dir,'episode.mp4')).catch(err=>{
-        if(worker===processEpisode||err.code!=='ENOENT')throw err
-      }))?.size
+      const result=await worker({job,dir,input,signal,commit,progress})
+      const outputBytes=result?.outputBytes
       patch={status:'done',outputBytes,message:'พร้อมดาวน์โหลด',version:job.version+1,repair:null,repaired:false}
     }catch(err){
       if(!signal.aborted)console.error('Queue render failed',err.message)
@@ -145,6 +143,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       patch=signal.aborted?{status:'paused',message:diskLow?'พื้นที่คิวเหลือน้อยกว่า 1 GiB เพิ่มพื้นที่ก่อนทำต่อ':'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
     }
     patch.resources=meter.stop()
+    if(!closed)patch.end=await endSnapshot(dir).catch(()=>null)
     try{await commit(patch)}
     catch(err){
       Object.assign(job,{status:'failed',failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now(),message:'บันทึกสถานะไม่สำเร็จ ตรวจพื้นที่ดิสก์'})
@@ -212,7 +211,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       else if(action==='resume'&&['paused','failed'].includes(job.status))
         patch={status:'queued',message:'รอทำต่อ',order:Date.now()}
       else if(action==='repair'&&job.status==='done'&&Number.isInteger(index)&&index>=0&&index<job.total)
-        patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false,resources:{}}
+        patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false,resources:{},
+          previousMs:(job.previousMs||0)+Object.values(job.resources||{}).reduce((n,r)=>n+r.ms,0)}}
       else throw failure('สถานะงานหรือหมายเลขช็อตไม่ถูกต้อง')
       await save(folder(id),{...job,...patch})
       Object.assign(job,patch)

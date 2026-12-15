@@ -166,7 +166,7 @@ test('real FFmpeg segments, verifies, repairs one shot and rebuilds only a corru
 
 test('interrupted state write and truncated MP4 do not produce duplicate queue entries',async t=>{
   const root=await workspace(t)
-  const original=createQueue({root,worker:async({dir})=>writeFile(join(dir,'episode.mp4'),'complete')})
+  const original=createQueue({root,worker:async({dir})=>{await writeFile(join(dir,'episode.mp4'),'complete');return {outputBytes:8}}})
   const item=await original.add('owner',sample())
   await until(original,jobs=>jobs[0]?.status==='done')
   original.close()
