@@ -1,7 +1,7 @@
 import {monitor} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
-import {mkdir,open,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
+import {mkdir,open,stat,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {rangeFor} from './episode-files.mjs'
@@ -55,6 +55,17 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         if(['running','queued'].includes(job.status)){
           job.status='paused'
           job.message='เซิร์ฟเวอร์เริ่มใหม่ กดทำต่อเมื่อพร้อม'
+        }
+        if(job.version&&job.outputBytes){
+          const media=await stat(join(dir,'episode.mp4')).catch(()=>null)
+          if(media?.size!==job.outputBytes){
+            job.status='failed'
+            job.version=0
+            job.repair=null
+            job.failureCode='MEDIA'
+            job.failedAt=Date.now()
+            job.message='ไฟล์ส่งออกหายหรือขนาดเปลี่ยน กดทำต่อเพื่อสร้างจากช็อตที่ตรวจแล้ว'
+          }
         }
         jobs.set(job.id,job)
       }catch(err){console.error('Cannot load queue job',entry.name,err.code)}
@@ -124,7 +135,10 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         await commit({openingHash:digest(input.image),previousVersion:parent.version})
       }
       await worker({job,dir,input,signal,commit,progress})
-      patch={status:'done',message:'พร้อมดาวน์โหลด',version:job.version+1,repair:null,repaired:false}
+      const outputBytes=(await stat(join(dir,'episode.mp4')).catch(err=>{
+        if(worker===processEpisode||err.code!=='ENOENT')throw err
+      }))?.size
+      patch={status:'done',outputBytes,message:'พร้อมดาวน์โหลด',version:job.version+1,repair:null,repaired:false}
     }catch(err){
       if(!signal.aborted)console.error('Queue render failed',err.message)
       const message=/[ก-๙]/.test(err.message)?err.message:'ตรวจ Tela, FFmpeg และพื้นที่ดิสก์ แล้วกดทำต่อ'
