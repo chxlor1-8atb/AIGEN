@@ -20,7 +20,7 @@ export function fillFormats(select,status) {
 
 // Both operations stream small NDJSON messages, including blank heartbeat objects.
 export async function readEvents(response,handle) {
-  if (!response.ok) throw Error(await response.text())
+  if (!response.ok) throw Object.assign(Error(await response.text()),{code:'HTTP_'+response.status})
   let pending=''
   const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
   while (true) {
@@ -30,7 +30,7 @@ export async function readEvents(response,handle) {
     pending=lines.pop()
     for (const line of lines) {
       const event=JSON.parse(line)
-      if (event.error) throw Error(event.error)
+      if (event.error) throw Object.assign(Error(event.error),{code:event.code,site:event.site})
       handle(event)
     }
   }

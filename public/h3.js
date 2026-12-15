@@ -82,7 +82,7 @@ async function job(label,fn){
   $('stop').hidden=false
   $('phase').textContent=label
   try{$('phase').textContent=await fn(controller.signal)}
-  catch(e){$('phase').textContent=controller.signal.aborted?'ยกเลิกแล้ว':e.message}
+  catch(e){if(!controller.signal.aborted)window.aigenError('MiniMax H3',e);$('phase').textContent=controller.signal.aborted?'ยกเลิกแล้ว':e.message}
   finally{
     $('settings').inert=$('words').inert=false
     $('stop').hidden=true
@@ -151,5 +151,5 @@ $('create').onclick=()=>job('เตรียมไฟล์',async signal=>{
   $('download').download='AIGEN-'+mode()+(mp4()?'.mp4':'.png')
   return 'สร้างไฟล์แล้ว ตรวจผลงานก่อนดาวน์โหลด'
 })
-status=await fetch('/api/status').then(r=>r.json()).catch(()=>({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'}))
+status=await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'})})
 configure()

@@ -1,3 +1,4 @@
+import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdir,open,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
@@ -37,7 +38,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -118,11 +119,11 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     }catch(err){
       if(!signal.aborted)console.error('Queue render failed',err.message)
       const message=/[ก-๙]/.test(err.message)?err.message:'ตรวจ Tela, FFmpeg และพื้นที่ดิสก์ แล้วกดทำต่อ'
-      patch=signal.aborted?{status:'paused',message:'พักงานแล้ว'}:{status:'failed',message}
+      patch=signal.aborted?{status:'paused',message:'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
     }
     try{await commit(patch)}
     catch(err){
-      Object.assign(job,{status:'failed',message:'บันทึกสถานะไม่สำเร็จ ตรวจพื้นที่ดิสก์'})
+      Object.assign(job,{status:'failed',failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now(),message:'บันทึกสถานะไม่สำเร็จ ตรวจพื้นที่ดิสก์'})
       console.error('Cannot save queue state',err.code)
     }finally{
       active=null

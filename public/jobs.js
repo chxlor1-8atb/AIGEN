@@ -3,6 +3,7 @@ import {timecode} from './plan.js'
 
 const $=id=>document.getElementById(id)
 const labels={queued:'รอคิว',running:'กำลังทำงาน',paused:'พักไว้',failed:'ต้องตรวจสอบ',done:'เสร็จแล้ว'}
+const seenFailures=new Map()
 let timer,sequence=0,onChange
 function token(){
   const key='aigen.queue.key'
@@ -14,7 +15,7 @@ async function request(path='',method='GET',body,signal,shot){
   if(shot!==undefined)headers['X-Aigen-Shot']=String(shot)
   const response=await fetch('/api/jobs'+path,{method,headers,body,signal})
   const data=await response.json()
-  if(!response.ok)throw Error(data.error)
+  if(!response.ok)throw Object.assign(Error(data.error),{code:'HTTP_'+response.status})
   return data
 }
 
@@ -80,7 +81,7 @@ function card(item){
       try{
         await request('/'+id+(action==='remove'?'':'/'+action),action==='remove'?'DELETE':'POST',undefined,undefined,field?.value)
         await refresh()
-      }catch(err){$('queueStatus').textContent=err.message}
+      }catch(err){window.aigenError('คิว',err);$('queueStatus').textContent=err.message}
       finally{button.disabled=false}
     }
   }
@@ -109,6 +110,18 @@ export async function refresh(){
     $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
     for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job))node.remove()
     for(const item of items){
+      if(item.status==='failed'){
+        const key='aigen.failure.'+item.id
+        const stamp=String(item.failedAt||item.created)
+        let seen=seenFailures.get(key)
+        try{seen??=sessionStorage.getItem(key)}catch{}
+        if(seen!==stamp){
+          window.aigenError('คิวเรนเดอร์',{code:item.failureCode||'ERROR',site:item.failureSite},
+            'ตอน '+item.episode+' · จบแล้ว '+item.done+'/'+item.total+' ช็อต · '+item.format)
+          seenFailures.set(key,stamp)
+          try{sessionStorage.setItem(key,stamp)}catch{}
+        }
+      }
       const prev=list.querySelector('[data-job="'+item.id+'"]')
       const state=JSON.stringify(item)
       if(prev?.dataset.state===state)continue
@@ -118,8 +131,9 @@ export async function refresh(){
       else list.append(next)
     }
     if(items.some(j=>['queued','running'].includes(j.status)))timer=setTimeout(refresh,2000)
-  }catch{
+  }catch(err){
     if(current!==sequence)return
+    window.aigenError('เชื่อมต่อคิว',err)
     $('queueStatus').textContent='เชื่อมต่อคิวไม่ได้ กดรีเฟรชเมื่อเซิร์ฟเวอร์พร้อม'
   }
 }

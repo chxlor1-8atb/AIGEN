@@ -1,3 +1,4 @@
+import {errorCode,errorSite} from './diagnostics.mjs'
 import {pipelineStatus} from './pipeline.mjs'
 import {mkdtemp,rm,stat,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
@@ -213,7 +214,7 @@ export async function videoRequest(req,res) {
         if(info.telaIssue||!info.formats.includes(options.format)||(board.picture.audio&&!info.audioVae))
           return report({error:info.telaIssue||'ตรวจโมเดลและ Audio VAE แล้วเปิดเซิร์ฟเวอร์ใหม่'})
         try{options.budget=chooseBudget(options.budget,info)}
-        catch(err){return report({error:err.message})}
+        catch(err){return report({site:errorSite(err),code:errorCode(err),error:err.message})}
         report({memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB,budget:options.budget}})
       }
       if (options.image) await writeFile(join(dir,'source.png'),options.image)
@@ -246,7 +247,7 @@ export async function videoRequest(req,res) {
   } catch (err) {
     if (!controller.signal.aborted) {
       console.error('Video render failed',err.message)
-      report({error:convert?'แปลงไม่สำเร็จ ตรวจพื้นที่ว่าง สิทธิ์เขียนไฟล์และผล tela doctor ก่อนลองใหม่':'สร้างวิดีโอไม่สำเร็จ ตรวจสอบ FFmpeg หรือรัน tela doctor สำหรับโหมด AI'})
+      report({site:errorSite(err),code:errorCode(err),error:convert?'แปลงไม่สำเร็จ ตรวจพื้นที่ว่าง สิทธิ์เขียนไฟล์และผล tela doctor ก่อนลองใหม่':'สร้างวิดีโอไม่สำเร็จ ตรวจสอบ FFmpeg หรือรัน tela doctor สำหรับโหมด AI'})
     }
   } finally {
     clearInterval(heartbeat)

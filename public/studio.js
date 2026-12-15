@@ -50,7 +50,7 @@ $('renderer').onchange=refresh
 $('seconds').onchange=()=>updatePlan(ratio)
 $('cancel').onclick=()=>current?.abort()
 async function init(){
- const data=await fetch('/api/status').then(r=>r.json()).catch(()=>({telaIssue:'ติดต่อเซิร์ฟเวอร์ไม่ได้'}))
+ const data=await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'ติดต่อเซิร์ฟเวอร์ไม่ได้'})})
  configureVideo(data,!current)
  if(!current)refresh()
  if(data.enabled){
@@ -184,6 +184,7 @@ document.querySelector('form').onsubmit=async e=>{
   await generate(current.signal)
   $('stage').scrollIntoView({block:'nearest'})
  }catch(err){
+  if(!current.signal.aborted)window.aigenError('สตูดิโอภาพ',err)
   updatePlan(ratio)
   $('error').textContent=current.signal.aborted?'ยกเลิกการสร้างวิดีโอแล้ว':
    err.name==='Error'?err.message:'ตรวจสอบไฟล์ภาพ การเชื่อมต่อ และรูปแบบวิดีโอ'

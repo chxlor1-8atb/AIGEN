@@ -28,7 +28,8 @@ try {
     if(raw)project=validateProject(JSON.parse(raw))
   }
   index=Math.min(project.approved,project.episodes.length-1)
-}catch{
+}catch(err){
+  window.aigenError('เปิดฐานข้อมูล',err)
   firstLoadError=true
   $('stored').textContent='เปิดที่เก็บข้อมูลไม่ได้ โปรดสำรองก่อนแก้ไข'
 }
@@ -45,7 +46,8 @@ async function persist(changed,replace=false){
     if(changed===undefined)owner.episodes.forEach((e,i)=>{if(owner!==project||i!==index)library.release(e)})
     else if(owner===project && changed!==index)library.release(owner.episodes[changed])
     if(seq===saveSequence)$('stored').textContent='บันทึกในเบราว์เซอร์แล้ว'
-  }catch{
+  }catch(err){
+    window.aigenError('บันทึกบท',err)
     if(seq===saveSequence)$('stored').textContent='บันทึกไม่สำเร็จ ดาวน์โหลด JSON ก่อนโหลดหน้าใหม่'
   }
 }
@@ -366,7 +368,7 @@ async function reviewTiming(all){
     for(const {episode,preview} of changes)replaceTiming(episode,preview.changes)
     timingUndo=changes.map(({episode,before})=>({episode,before}))
     commitTiming(all)
-  }catch(err){feedback(err.message)}
+  }catch(err){window.aigenError('สตอรีบอร์ด',err);feedback(err.message)}
   finally{
     $('timingChanges').replaceChildren()
     main.inert=header.inert=false
@@ -405,7 +407,7 @@ $('newSeries').onclick=()=>{
 }
 $('previousBackup').onclick=async()=>{
   try{download('AIGEN-previous.json',await library.previous())}
-  catch(err){feedback(err.message)}
+  catch(err){window.aigenError('สตอรีบอร์ด',err);feedback(err.message)}
 }
 $('cancelNew').onclick=()=>$('seriesDialog').close()
 $('seriesDialog').oncancel=e=>{if($('saveNew').disabled)e.preventDefault()}
@@ -608,7 +610,9 @@ async function job(label,fn){
   feedback(label)
   let message
   try{message=await fn(current.signal)}
-  catch(err){message=current.signal.aborted?'ยกเลิกแล้ว':err.message}
+  catch(err){
+    if(!current.signal.aborted)window.aigenError('งานซีรีส์',err,'ตอน '+(index+1))
+    message=current.signal.aborted?'ยกเลิกแล้ว':err.message}
   finally{
     document.querySelector('main').inert=false
     document.querySelector('header').inert=false
@@ -823,6 +827,7 @@ $('enqueueRange').onclick=()=>{
       }
       return 'ตอน '+start+'–'+end+' อยู่ในคิวแล้ว · ดาวน์โหลด MP4 แยกตามตอน'
     }catch(err){
+      if(!signal.aborted)window.aigenError('ส่งคิว',err,'ตอน '+number)
       return 'ยืนยันแล้ว '+sent+' / '+count+' งาน · ตอน '+number+' · '+
         (signal.aborted?'หยุดส่งแล้ว':err.message)+' · ดูงานที่คิวรับไว้ก่อนส่งซ้ำ'
     }finally{
@@ -832,5 +837,5 @@ $('enqueueRange').onclick=()=>{
 }
 
 await openEpisode(index)
-configure(await fetch('/api/status').then(r=>r.json()).catch(()=>({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})))
+configure(await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})}))
 initQueue(items=>{savedJobs=items;showPrevious();showRange()})
