@@ -74,7 +74,6 @@ async function readOptions(req) {
       if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport)throw Error()
       const setup=await pipelineStatus(!!image||!!previousId)
       if(!setup.configured||setup.imageIssue)throw Error()
-      span=73
       batch=1
     }
     plan.span=span
@@ -92,7 +91,7 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
-  return {plan,text,budget:board?.pipeline?'adaptive':budget,image:png,format,board}
+  return {plan,text,budget,image:png,format,board}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})

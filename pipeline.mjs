@@ -30,12 +30,12 @@ export async function pipelineStatus(hasOpening=false){
   }
   catch(err){return {configured:false,issue:/[ก-๙]/.test(err.message)&&!err.code?err.message:'ตั้งค่า pipeline.local.json และโมเดลก่อน'}}
 }
-async function free(signal){
+export async function waitForGpu(signal,inspect=modelStatus){
   for(let i=0;i<20;i++){
     signal.throwIfAborted()
-    const info=await modelStatus()
+    const info=await inspect()
     if(info.telaIssue)throw Error(info.telaIssue)
-    if(Number.isFinite(info.vramFreeMiB)&&info.vramFreeMiB>=4096)return
+    if(Number.isFinite(info.vramFreeMiB)&&info.vramFreeMiB>=4096)return info
     await new Promise(r=>setTimeout(r,1000))
   }
   throw Error('VRAM ว่างไม่ถึง 4 GiB หรืออ่านค่าไม่ได้ พักโมเดลอื่นแล้วกดทำต่อ')
@@ -82,7 +82,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   const path=name=>join(dir,name)
   const run=async(stage,label,...args)=>{
     progress(label)
-    if(stage!=='scale')await free(signal)
+    if(stage!=='scale')await waitForGpu(signal)
     try{await execute(c[stage+'Python'],[driver,stage,dir,...args],signal,()=>{})}
     catch(err){if(signal.aborted)throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
   }
@@ -98,14 +98,13 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   await releaseWriter()
   await save('dialogue.json',async file=>{
     progress('1/5 · เขียนบทจีนและไทย')
-    await free(signal)
+    await waitForGpu(signal)
     await writeFile(file,JSON.stringify(await script(board,signal)))
   })
   if(!input.image&&(job['scene.png']||c.generateImage)){
     await save('scene.png',()=>run('image','2/5 · SDXL + Donghua LoRA'))
     input.image=await readFile(path('scene.png'))
   }
-  if(job.hashes.length<board.schedule.shots.length||job.repair!==null)await free(signal)
   return async()=>{
     const {schedule,picture}=board
     const ff=args=>execute('ffmpeg',['-nostdin','-y','-v','error','-threads','2',...args],signal,()=>{})
@@ -122,11 +121,11 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
       const old=job.sync?.[i]
       const raw=path('sync-out.mp4')
       await rm(raw,{force:true})
-      await ff(['-i',join(dir,'clips',name),'-vf','fps=25','-an',path('sync-in.mp4')])
+      await ff(['-i',join(dir,'clips',name),'-vf','fps=25','-an','-c:v','libx264','-crf','14','-threads','2',path('sync-in.mp4')])
       await ff(['-ss',String(s.start/24),'-i',path('voice.wav'),'-t',String(s.frames/24),'-ar','16000',path('line.wav')])
       await run('sync','4/5 · LatentSync ช็อต '+(i+1)+' / '+schedule.shots.length)
       const temp=path('sync-temp.mp4')
-      await ff(['-i',raw,'-an','-vf','fps=24,tpad=stop_mode=clone:stop=2,scale='+plan.width+':'+plan.height,'-frames:v',String(n),'-c:v','libx264','-crf','14',temp])
+      await ff(['-i',raw,'-an','-vf','fps=24,tpad=stop_mode=clone:stop=2,scale='+plan.width+':'+plan.height,'-frames:v',String(n),'-c:v','libx264','-crf','14','-threads','2',temp])
       await checkSource(temp,n,n/24,false,signal)
       await rename(temp,dest)
       await commit({sync:{...job.sync,[i]:name}})
@@ -135,15 +134,14 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
     await writeFile(path('sync.ffconcat'),'ffconcat version 1.0\n'+names.join(''))
     const size=episodeSize(picture.ratio,picture.resolution)
     const key=signature(JSON.stringify(names))
+    await Promise.all(['sync-in.mp4','sync-out.mp4','line.wav','silent.mp4'].map(name=>rm(path(name),{force:true})))
     const scaled=path('scaled.mp4')
     if(job.scaledKey!==key||!await stat(scaled).catch(()=>null)){
-      await ff(['-f','concat','-safe','1','-i',path('sync.ffconcat'),'-c','copy',path('silent.mp4')])
       await run('scale','5/5 · ขยายภาพแบบแบ่งไทล์',String(size.width),String(size.height))
       await checkSource(path('scaled-next.mp4'),schedule.target,schedule.seconds,false,signal)
       await rename(path('scaled-next.mp4'),scaled)
       await commit({scaledKey:key})
-      await rm(path('silent.mp4'),{force:true})
     }
-    await ff(['-i',scaled,'-i',path('voice.wav'),'-c:v','copy','-c:a','aac','-t',String(schedule.seconds),path('video.mp4')])
+    // The final encoder consumes scaled.mp4 and the original PCM track directly.
   }
 }

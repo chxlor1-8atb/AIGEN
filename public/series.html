@@ -111,9 +111,9 @@
   <div class="bar"><b>เรนเดอร์ตอนนี้</b><a href="/h3.html">MiniMax H3</a></div>
   <div class="pair">
    <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
-   <div><label for="budget">VRAM</label><select id="budget"><option value="auto">ตามค่า Tela</option><option value="adaptive">ปรับตาม VRAM ว่าง</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
+   <div><label for="budget">VRAM</label><select id="budget"><option value="auto">ตามค่า Tela</option><option value="adaptive" selected>ปรับตาม VRAM ว่าง</option><option value="8gb">8 GB</option><option value="12gb">12 GB</option><option value="14gb">14 GB</option></select></div>
   </div>
-  <small id="budgetHint" hidden>กัน VRAM ไว้อย่างน้อย 1 GiB ตามค่าที่ Tela ตรวจพบ ถ้าอ่านค่าไม่ได้จะใช้ค่าเครื่อง</small>
+  <small id="budgetHint">กัน VRAM ไว้อย่างน้อย 1 GiB ตามค่าที่ Tela ตรวจพบ ถ้าอ่านค่าไม่ได้จะใช้ค่าเครื่อง</small>
   <details id="tuning">
     <summary>ปรับการใช้หน่วยความจำ</summary>
     <div class="pair">
@@ -169,7 +169,7 @@
    <label class="check"><input id="pipeline" type="checkbox" disabled> โหมด 5 ขั้น · ประหยัด VRAM (ทดลอง)</label>
    <small>ชุดแนะนำ · Qwen 2.5 7B → Tela H3 → CosyVoice 3 และ LatentSync → SPAN บน CPU</small>
    <small id="pipelineHint"></small>
-   <small>เฉพาะคิว · ครั้งละ 1 ช็อต · 73 เฟรมต่อช่วง · ปรับงบ VRAM อัตโนมัติ · ใช้เสียงพากย์จีนแทนเสียง H3 ใช้ภาพเปิดหรือสร้างจากบทโดยตรงได้ เปิดใช้ SDXL ได้ในไฟล์ตั้งค่า</small>
+   <small>เฉพาะคิว · ครั้งละ 1 ช็อต · ใช้ช่วงเฟรมและงบ VRAM ที่เลือกด้านบน · ใช้เสียงพากย์จีนแทนเสียง H3 ใช้ภาพเปิดหรือสร้างจากบทโดยตรงได้ เปิดใช้ SDXL ได้ในไฟล์ตั้งค่า</small>
   </div>
   <label for="batch">บันทึกความคืบหน้าทุก</label>
   <div class="pair">

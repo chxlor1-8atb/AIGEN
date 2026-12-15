@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 1 | [Ollama](https://ollama.com/library/qwen2.5) กับ Qwen 2.5 7B แบบ Q4_K_M ที่รองรับ JSON | ขอครั้งละ 4 ช็อต สั่ง keep_alive เป็น 0 แล้วรอชื่อโมเดลหายจาก /api/ps |
 | 2 | ทางเลือกเพิ่มเติม [SDXL](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) แบบโฟลเดอร์ Diffusers FP16 และ LoRA Donghua สำหรับ SDXL แบบ safetensors ลง torch, diffusers, transformers, accelerate, peft และ safetensors | ย้ายส่วนที่ไม่ได้ใช้ไป CPU แบ่งไทล์ VAE จบโปรเซสหลังสร้างภาพเปิดหนึ่งภาพ หากรับภาพจากตอนก่อนหรือมีภาพตั้งต้น จะข้ามการเจนภาพ |
-| 3 | [Tela](https://github.com/sfumato-ai/tela) กับ MiniMax H3 FL2VA เลือก INT4 เมื่อรองรับ เตรียม text encoder และ video VAE ใน START-HERE.md | เปิด CLI ทีละช็อต ใช้ช่วง 73 เฟรม ลดงบแล้วลองอีกครั้งเมื่อพบ CUDA OOM |
+| 3 | [Tela](https://github.com/sfumato-ai/tela) กับ MiniMax H3 FL2VA เลือก INT4 เมื่อรองรับ เตรียม text encoder และ video VAE ใน START-HERE.md | เปิด CLI ทีละช็อต ใช้ช่วงเฟรมตามที่เลือก ลดงบแล้วลองอีกครั้งเมื่อพบ CUDA OOM |
 | 4a | [CosyVoice](https://github.com/FunAudioLLM/CosyVoice) พร้อม submodules, dependencies, Fun-CosyVoice3-0.5B, soundfile และ torchaudio ใช้ WAV เสียงที่ได้รับอนุญาตพร้อมคำถอดเสียง | ทำเสียงจีนทีละช็อต บันทึกลง WAV แล้วออกจากโปรเซส ก่อนโหลดโมเดลขยับปาก |
 | 4b | [LatentSync](https://github.com/bytedance/LatentSync) พร้อม dependencies, UNet, Whisper และไฟล์ประกอบตามรุ่นที่มี scripts.inference | รันครั้งละช็อตที่ 25 fps แล้วคืนเวลาเป็น 24 fps บันทึกช็อตเสร็จแยกไว้ |
 | 5 | [SPAN](https://github.com/hongyuanyu/SPAN) ที่ส่งออก ONNX แบบ RGB NCHW float32 0–1 ขนาดไดนามิก x2 หรือ x4 ลง av, numpy, opencv-python-headless และ onnxruntime รุ่น CPU | อ่านทีละเฟรม ประมวลผลไทล์ 128 พร้อมขอบ 16 พิกเซลต่อด้าน ก่อนส่งออก 60 fps ด้วย FFmpeg |
@@ -39,6 +39,13 @@ node start.mjs
 
 3. เปิด **คิวซีรีส์** เลือก **โหมด 5 ขั้น** และเพิ่มตอนเข้าคิว โหมดนี้ใช้เฉพาะคิว และแทนเสียง H3 ด้วยเสียงจีน เลือก HD กับโหมดผสมเฟรมเพื่อลดงาน CPU การพบพาธในหน้าเว็บยังไม่ยืนยันว่าไลบรารีหรือโมเดลตรงรุ่น
 4. ดูบทจีนและคำแปลไทยใน `.aigen-queue/<รหัสงาน>/dialogue.json` เสียงอ้างอิงหนึ่งเสียงใช้ทั้งตอน หากโปรเซส Python ล้มเหลว ดู stage-error.log ในโฟลเดอร์งาน ระวังพาธส่วนตัวใน log
+
+## การจูนสำหรับคิวซีรีส์
+
+- เริ่มด้วยงบ VRAM แบบปรับตามพื้นที่ว่าง เมื่อพบ GPU ไม่เกิน 8 GiB จะตั้งช่วงเริ่มต้นเป็น 73 เฟรม เครื่องอื่นเริ่มที่ 90 เฟรม การเลือกเองจะถูกจดจำในเบราว์เซอร์ การเปลี่ยนช่วงอาจเปลี่ยนภาพ จึงควรเลือกช่วงเดียวตลอดเรื่อง
+- เมื่อ CUDA แจ้งหน่วยความจำไม่พอในโหมดปรับอัตโนมัติ คิวจะบันทึกเพดานที่ลดลงก่อนลองอีกหนึ่งครั้ง คงโมเดล ขนาด ช่วงเฟรม จำนวนขั้น และ seed เดิม หากตั้งงบ VRAM ด้วยตนเองจะไม่ลดงบให้
+- ขั้นอัปสเกลอ่านคลิปตามลำดับโดยตรงผ่าน FFconcat ใช้บัฟเฟอร์ภาพปลายทางซ้ำและจำกัดเธรด CPU ขั้นส่งออกอ่านภาพที่ขยายแล้วกับเสียง WAV แยกกัน จึงเข้ารหัสเสียง AAC เพียงครั้งเดียว
+- ยังไม่มีผลวัดความเร็ว คุณภาพ หรือหน่วยความจำของรุ่นนี้
 
 ## ขอบเขตรุ่นทดลอง
 

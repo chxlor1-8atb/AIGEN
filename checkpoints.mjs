@@ -1,4 +1,4 @@
-import {preparePipeline} from './pipeline.mjs'
+import {preparePipeline,waitForGpu} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
 import {mkdir,readdir,readFile,rename,rm,statfs,writeFile} from 'node:fs/promises'
@@ -115,11 +115,11 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       const lastFrame=repair&&end<shots.length
       if(lastFrame)await frame(clip(end),0,join(work,'end.png'),signal)
       await releaseWriter()
-      const info=await inspect()
+      const info=board.pipeline?await waitForGpu(signal,inspect):await inspect()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error('ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
       let budget=chooseBudget(input.budget,info)
-      if(adaptiveCap&&parseInt(budget)>parseInt(adaptiveCap))budget=adaptiveCap
+      if(adaptiveCap&&(budget==='auto'||parseInt(budget)>parseInt(adaptiveCap)))budget=adaptiveCap
       // The normal seed range reserves 10,000 values for each of 500 episodes.
       const startSeed=board.seed+start+(repair?job.version*5000000:0)
       const part={...board,seed:startSeed,prompts:board.prompts.slice(start,end),schedule:{shots:group}}
@@ -134,6 +134,10 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         const lower=fallbackBudget(budget)
         if(input.budget!=='adaptive'||err.code!=='GPU_OOM'||!lower||signal.aborted)throw err
         budget=adaptiveCap=lower
+        // Persist before retry so a pause or second OOM cannot lose the cap.
+        await commit({adaptiveCap,budget})
+        progress(label+' · ลดงบ VRAM แล้วลองอีกครั้ง',budget)
+        signal.throwIfAborted()
         await clean(join(work,'video.mp4'))
         await run()
       }
@@ -162,11 +166,11 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     signal.throwIfAborted()
     await guardSpace(dir)
     const playlist=shots.map(({frames},i)=>'file clips/'+clipName(i)+'\nduration '+(frames/24).toFixed(9)+'\n').join('')
-    await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
+    if(!finishPipeline)await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
     // Decode the playlist as one stream. Interpolate and encode exactly once.
     if(finishPipeline)await finishPipeline()
     await finishEpisode(dir,schedule,board.smoothing,signal,
-      n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),finishPipeline?{...picture,audio:true}:picture,undefined,!finishPipeline)
+      n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),finishPipeline?{...picture,audio:true,voiceTrack:true}:picture,undefined,!finishPipeline)
     signal.throwIfAborted()
     await rename(join(dir,'video.mp4'),join(dir,'episode.mp4'))
   }finally{

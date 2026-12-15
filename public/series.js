@@ -384,7 +384,7 @@ function showSource(){
     new Date(original.expires).toLocaleTimeString('th-TH'):''
 }
 $('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
-$('span').onchange=()=>{clearSource();showWindows()}
+$('span').onchange=()=>{localStorage.setItem('aigen.span',$('span').value);clearSource();showWindows()}
 
 function showPicture(){
   const batch=$('batch')
@@ -433,6 +433,10 @@ $('smoothing').onchange=()=>{
 }
 function configure(data){
   status=data
+  const span=localStorage.getItem('aigen.span')
+  const smallGPU=data.vramTotalMiB>0&&data.vramTotalMiB<=8192
+  $('span').value=['73','90','107'].includes(span)?span:smallGPU?'73':'90'
+  showWindows()
   $('pipeline').disabled=!data.pipeline?.configured||!data.audioExport||!!data.telaIssue
   if($('pipeline').disabled)$('pipeline').checked=false
   $('pipelineHint').textContent=data.pipeline?.issue||data.telaIssue||(data.pipeline?.imageIssue?'พาธ SDXL ไม่ครบ ให้ใช้ภาพเปิดหรือลบการตั้งค่า imagePython, sdxl และ lora':!data.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'พบพาธที่ตั้งค่าไว้ ยังต้องตรวจรุ่นโมเดลและ Python บนเครื่องจริง')

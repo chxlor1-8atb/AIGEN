@@ -134,15 +134,16 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   const {target,outputFrames,outputFps,seconds}=schedule
   if (!Object.hasOwn(interpolation,smoothing)) throw Error('Unsupported interpolation mode')
   const result=join(dir,'video.mp4')
-  const raw=join(dir,playlist?'shots.ffconcat':'source-24.mp4')
+  const voiceTrack=picture?.voiceTrack===true
+  const raw=join(dir,voiceTrack?'scaled.mp4':playlist?'shots.ffconcat':'source-24.mp4')
   const audio=!!picture?.audio
   // Queued clips have each passed checkSource before being committed.
-  const source=playlist?episodeSize(picture.ratio,'native'):await checkSource(result,target,seconds,audio,signal)
-  const resize=picture && picture.resolution!=='native'
+  const source=playlist?episodeSize(picture.ratio,'native'):await checkSource(voiceTrack?raw:result,target,seconds,audio&&!voiceTrack,signal)
+  const resize=picture && !voiceTrack && picture.resolution!=='native'
   const size=picture ? episodeSize(picture.ratio,picture.resolution) : source
   if (source.width*size.height!==source.height*size.width) throw Error('Unexpected source aspect ratio')
   if (!resize && source.width!==size.width) throw Error('Unexpected native episode size')
-  if(!playlist)await rename(result,raw)
+  if(!playlist&&!voiceTrack)await rename(result,raw)
   progress(0)
   // Both interpolators need future frames. Pad only the end of the trimmed input,
   // then stop exactly at the requested frame count. No second encode for trimming.
@@ -154,11 +155,12 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   if (resize) filters.push('scale='+size.width+':'+size.height+':flags=lanczos:param0=2','setsar=1')
   // Avoid -frames:v ending the mux before the last AAC packet.
   if (audio) filters.push('trim=end_frame='+outputFrames)
-  const timing=audio?['-map','0:a:0','-af',(playlist?'aresample=async=1:first_pts=0,':'')+'atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
+  const timing=audio?['-map',voiceTrack?'1:a:0':'0:a:0','-af',(playlist?'aresample=async=1:first_pts=0,':'')+'atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
     '-c:a','aac','-b:a','160k','-t',String(seconds)]:['-an','-frames:v',String(outputFrames)]
   const buffering=resize ? 'rc-lookahead=2:sync-lookahead=0:bframes=2:ref=1' : 'rc-lookahead=5'
   await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2',
     ...(playlist?['-f','concat','-safe','1']:[]),'-i',raw,
+    ...(voiceTrack?['-i',join(dir,'voice.wav')]:[]),
     '-map','0:v:0',...timing,'-vf',filters.join(','),'-fps_mode','passthrough',
     '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','2',
     '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
@@ -171,7 +173,7 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
       !(Math.abs(Number(output.duration)-seconds)<.001)) throw Error('Unexpected episode timing')
   if (audio) checkAudio(outputAudio,seconds,true)
   if(onValidated)await onValidated(raw)
-  await unlink(raw)
+  if(!voiceTrack)await unlink(raw)
   progress(1)
 }
 

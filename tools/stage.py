@@ -66,21 +66,27 @@ def scale():
     import cv2
     import numpy as np
     import onnxruntime as ort
+    cv2.setNumThreads(1)
     opts = ort.SessionOptions()
+    opts.inter_op_num_threads = 1
+    opts.add_session_config_entry("session.intra_op.allow_spinning", "0")
     opts.intra_op_num_threads = 2
     model = ort.InferenceSession(cfg["upscaler"], opts, providers=["CPUExecutionProvider"])
     key = model.get_inputs()[0].name
     width, height = map(int, args)
-    with av.open(str(root / "silent.mp4")) as src, av.open(str(root / "scaled-next.mp4"), "w") as dst:
+    # Decode the verified shots in sequence without writing an episode-sized copy.
+    with av.open(str(root / "sync.ffconcat"), format="concat", options={"safe": "1"}) as src, \
+            av.open(str(root / "scaled-next.mp4"), "w") as dst:
+        src.streams.video[0].thread_count = 2
         stream = dst.add_stream("libx264", rate=24)
         stream.width, stream.height, stream.pix_fmt = width, height, "yuv420p"
         stream.options = {"preset": "veryfast", "crf": "15", "tune": "zerolatency"}
         stream.thread_count = 2
+        result = np.empty((height,width,3), dtype=np.uint8)
         for frame in src.decode(video=0):
             rgb = frame.to_ndarray(format="rgb24")
             h, w = rgb.shape[:2]
             padded = np.pad(rgb, ((16,16),(16,16),(0,0)), mode="reflect")
-            result = np.empty((height,width,3), dtype=np.uint8)
             for y in range(0,h,128):
                 for x in range(0,w,128):
                     tile = padded[y:y+160,x:x+160]
