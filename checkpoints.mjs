@@ -1,7 +1,7 @@
 import {preparePipeline,waitForGpu} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
-import {mkdir,readdir,readFile,rename,rm,statfs,writeFile} from 'node:fs/promises'
+import {appendFile,mkdir,readdir,readFile,rename,rm,statfs,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {checkSource,execute,finishEpisode,renderTela} from './render.mjs'
 import {modelStatus} from './models.mjs'
@@ -131,6 +131,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         await render({dir:work,plan,signal,report,image:start>0||!!input.image,lastFrame,
           budget,format,board:part})
       }
+      const started=performance.now()
       try{await run()}
       catch(err){
         const lower=fallbackBudget(budget)
@@ -150,6 +151,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         await clean(join(work,'video.mp4'))
         await run()
       }
+      const renderMs=Math.round(performance.now()-started)
       progress('ตรวจเฟรม · '+label,budget,'verify')
       let parts
       try{parts=await split(work,group,plan,picture.audio,signal)}
@@ -168,6 +170,14 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         await rename(path,clip(start+offset,hash))
         hashes[start+offset]=hash
       }
+      const records=group.map((shot,k)=>({
+        shot:start+k+1,revision:job.version+1,repair,frames:shot.frames,seed:shotSeeds?.[k]??part.seed+k,
+        clip:hashes[start+k],promptHash:createHash('sha256').update(part.prompts[k]).digest('hex'),
+        inputHash:job.key,format,budget,span:plan.span,ram:plan.ram,tela:info.telaEngine?.version,
+        gpu:info.gpu,driver:info.driver,batchStart:start+1,batchSize:group.length,batchRenderMs:renderMs,
+        time:new Date().toISOString()
+      }))
+      await appendFile(join(dir,'history.jsonl'),'\n'+records.map(r=>JSON.stringify(r)).join('\n'),{flush:true})
       await commit({hashes,budget,adaptiveCap,repaired:repair})
       if(previous&&previous!==clip(start))await clean(previous)
       repair=false

@@ -109,6 +109,22 @@ function card(item){
     controls.append(field)
     button('ซ่อมช็อต','repair',field)
   }
+  if(done&&status!=='running'){
+    const history=document.createElement('button')
+    history.textContent='ประวัติช็อต JSON'
+    history.onclick=async()=>{
+      try{
+        const data=await request('/'+id+'/history')
+        if(!data.shots.length)throw Error('งานเดิมยังไม่มีประวัติช็อต')
+        const a=document.createElement('a')
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+        a.download='EP'+episode+'-v'+version+'-shots.json'
+        a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+      }catch(e){$('queueStatus').textContent=e.message}
+    }
+    controls.append(history)
+  }
   if(status!=='running')button('ลบงาน','remove')
   return box
 }

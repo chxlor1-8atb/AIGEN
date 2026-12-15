@@ -240,6 +240,27 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
+      if(id&&action==='history'&&req.method==='GET'){
+        const report=await change(async()=>{
+          const job=jobs.get(id)
+          if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
+          if(job.status==='running')throw failure('พักงานก่อนดาวน์โหลดประวัติ')
+          const log=await readFile(join(folder(id),'history.jsonl'),'utf8').catch(err=>{
+            if(err.code==='ENOENT')return ''
+            throw err
+          })
+          const shots=[]
+          for(const line of log.split('\n')){
+            if(!line)continue
+            try{
+              const row=JSON.parse(line)
+              shots.push({...row,matchesCurrentClip:job.hashes[row.shot-1]===row.clip})
+            }catch{ /* Ignore a partial record from a hard stop. */ }
+          }
+          return {episode:job.episode,version:job.version,resources:job.resources,shots}
+        })
+        return reply(200,report)
+      }
       if(!id&&req.method==='GET')return reply(200,await list(owner))
       if(!id&&req.method==='POST'){
         const options=await readOptions(req).catch(()=>null)
