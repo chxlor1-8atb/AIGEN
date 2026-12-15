@@ -1,0 +1,16 @@
+{
+  "imagePython":"D:/AI/sdxl/Scripts/python.exe",
+  "sdxl":"D:/AI/models/sdxl-diffusers",
+  "lora":"D:/AI/models/donghua.safetensors",
+  "voicePython":"D:/AI/cosy/Scripts/python.exe",
+  "cosyRepo":"D:/AI/CosyVoice",
+  "cosyModel":"D:/AI/models/Fun-CosyVoice3-0.5B",
+  "voiceWav":"D:/AI/voice/reference.wav",
+  "voiceText":"ข้อความถอดเสียงจากไฟล์อ้างอิง",
+  "syncPython":"D:/AI/sync/Scripts/python.exe",
+  "syncRepo":"D:/AI/LatentSync",
+  "syncConfig":"D:/AI/LatentSync/configs/unet/stage2_512.yaml",
+  "syncCheckpoint":"D:/AI/LatentSync/checkpoints/latentsync_unet.pt",
+  "scalePython":"D:/AI/scale/Scripts/python.exe",
+  "upscaler":"D:/AI/models/span-x2.onnx"
+}

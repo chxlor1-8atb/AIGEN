@@ -165,6 +165,12 @@
  <section id="queue">
   <div class="bar"><b>คิวเรนเดอร์</b><button id="refreshJobs">รีเฟรช</button></div>
   <small>คิวทำทีละตอน ปิดแท็บได้เมื่อเพิ่มงานแล้ว หากเซิร์ฟเวอร์เริ่มใหม่ ให้กดทำต่อจากชุดล่าสุดที่ตรวจผ่าน</small>
+  <div class="plan">
+   <label class="check"><input id="pipeline" type="checkbox" disabled> โหมด 5 ขั้น · ประหยัด VRAM (ทดลอง)</label>
+   <small>Qwen → SDXL → Tela H3 → CosyVoice 3 และ LatentSync → SPAN / Real-ESRGAN บน CPU</small>
+   <small id="pipelineHint"></small>
+   <small>เฉพาะคิว · ครั้งละ 1 ช็อต · 73 เฟรมต่อช่วง · ปรับงบ VRAM อัตโนมัติ · ใช้เสียงพากย์จีนแทนเสียง H3 ถ้ามีภาพเปิดจะใช้ภาพนั้นแทน SDXL</small>
+  </div>
   <label for="batch">บันทึกความคืบหน้าทุก</label>
   <div class="pair">
     <select id="batch">

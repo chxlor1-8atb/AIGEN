@@ -388,12 +388,13 @@ $('span').onchange=()=>{clearSource();showWindows()}
 
 function showPicture(){
   const batch=$('batch')
-  if($('audio').checked&&!batch.disabled){
+  const single=$('audio').checked||$('pipeline').checked
+  if(single&&!batch.disabled){
     batch.dataset.last=batch.value
     batch.value='1'
-  }else if(!$('audio').checked&&batch.disabled)batch.value=batch.dataset.last||'3'
-  batch.disabled=$('audio').checked
-  $('batchHint').textContent=$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
+  }else if(!single&&batch.disabled)batch.value=batch.dataset.last||'3'
+  batch.disabled=single
+  $('batchHint').textContent=$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
   const ratio=$('ratio').selectedIndex
   const resolution=$('resolution').value
   const names={native:'ต้นฉบับ',hd:'HD',fullhd:'Full HD'}
@@ -411,6 +412,7 @@ function showPicture(){
     'ให้ภาพใหญ่ขึ้น แต่ใช้ CPU หน่วยความจำ และพื้นที่ดิสก์มากกว่า HD'
   $('clarityHint').textContent=status.clarity?'เพิ่มความคมตามคอนทราสต์ของภาพ ปิดหากขอบภาพเด่นเกินไปหรือเห็นเม็ดรบกวน':'ต้องมีฟิลเตอร์ cas ใน FFmpeg'
 }
+$('pipeline').onchange=showPicture
 $('ratio').onchange=$('audio').onchange=()=>{clearSource();showPicture();showPrevious()}
 $('resolution').onchange=()=>{
   localStorage.setItem('aigen.resolution',$('resolution').value)
@@ -431,6 +433,9 @@ $('smoothing').onchange=()=>{
 }
 function configure(data){
   status=data
+  $('pipeline').disabled=!data.pipeline?.configured||!data.audioExport||!!data.telaIssue
+  if($('pipeline').disabled)$('pipeline').checked=false
+  $('pipelineHint').textContent=data.pipeline?.issue||data.telaIssue||(!data.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'พบพาธที่ตั้งค่าไว้ ยังต้องตรวจรุ่นโมเดลและ Python บนเครื่องจริง')
   $('audio').disabled=!(data.audioVae&&data.audioExport)
   if($('audio').disabled)$('audio').checked=false
   $('audioHint').textContent=$('audio').disabled?'ต้องมี Audio VAE และ FFmpeg ที่รองรับ AAC':'สร้างเสียงจากคำกำกับแต่ละช็อต ตรวจเสียงที่จุดตัดก่อนเผยแพร่'
@@ -547,10 +552,12 @@ $('enqueue').onclick=()=>exportEpisode(false,true)
 $('create').onclick=()=>exportEpisode(false)
 $('reexport').onclick=()=>exportEpisode(true)
 function renderBoard(i,queued,sourceId=null){
-  const audio=$('audio').checked
+  const pipeline=queued&&$('pipeline').checked
+  const audio=!pipeline&&$('audio').checked
   return {...boardFor(project,i),smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
     resolution:$('resolution').value,clarity:$('clarity').checked,audio,
+    ...(pipeline?{pipeline:true}:{}),
     ...(queued?{series:project.title,episode:i+1,batch:audio?1:Number($('batch').value)}:{})}
 }
 async function openingPicture(ratio){

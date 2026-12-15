@@ -1,3 +1,4 @@
+import {preparePipeline} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
 import {mkdir,readdir,readFile,rename,rm,statfs,writeFile} from 'node:fs/promises'
@@ -100,6 +101,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
   let repair=job.repair!==null&&!job.repaired
   let adaptiveCap=job.adaptiveCap
   try{
+    const finishPipeline=board.pipeline?await preparePipeline({dir,job,input,signal,commit,progress},hashClip):null
     while(repair||job.hashes.length<shots.length){
       signal.throwIfAborted()
       const start=repair?job.repair:job.hashes.length
@@ -121,7 +123,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       // The normal seed range reserves 10,000 values for each of 500 episodes.
       const startSeed=board.seed+start+(repair?job.version*5000000:0)
       const part={...board,seed:startSeed,prompts:board.prompts.slice(start,end),schedule:{shots:group}}
-      const label='ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
+      const label=(board.pipeline?'3/5 · Tela · ':'')+'ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
       const run=async()=>{
         const report=e=>progress(label+' · '+e.label,budget)
         await render({dir:work,plan,signal,report,image:start>0||!!input.image,lastFrame,
@@ -162,8 +164,9 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     const playlist=shots.map(({frames},i)=>'file clips/'+clipName(i)+'\nduration '+(frames/24).toFixed(9)+'\n').join('')
     await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
     // Decode the playlist as one stream. Interpolate and encode exactly once.
+    if(finishPipeline)await finishPipeline()
     await finishEpisode(dir,schedule,board.smoothing,signal,
-      n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),picture,undefined,true)
+      n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),finishPipeline?{...picture,audio:true}:picture,undefined,!finishPipeline)
     signal.throwIfAborted()
     await rename(join(dir,'video.mp4'),join(dir,'episode.mp4'))
   }finally{

@@ -3,8 +3,8 @@ export const writer = process.env.AIGEN_OLLAMA_MODEL
 // Only keep the writer loaded between consecutive batches. Ollama also
 // expires the lease if the browser goes away before sending the last batch.
 let warmUntil=0
-export async function releaseWriter(){
-  if(!writer || Date.now()>=warmUntil)return
+export async function releaseWriter(force=false){
+  if(!writer || (!force && Date.now()>=warmUntil))return
   const result=await fetch('http://127.0.0.1:11434/api/generate',{
     method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),
     body:JSON.stringify({model:writer,keep_alive:0,stream:false})

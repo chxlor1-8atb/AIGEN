@@ -1,5 +1,7 @@
 # AIGEN Studio • โปรแกรมสร้างวิดีโอซีรีส์
 
+[เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
+
 **[ดาวน์โหลด ZIP](https://github.com/chxlor1-8atb/AIGEN/archive/refs/heads/engine-local.zip)** · [เปิดโปรแกรมและตั้งค่าโมเดล](START-HERE.md) · [รายการที่ยังไม่ได้ทดสอบ](TEST_PENDING.md) · [ส่งต่องานให้ Codex Local](PROMPT-TH.txt)
 
 > สาขา engine-local รวม [Tela ภายใต้ BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ [Tela Studio ภายใต้ MIT](LICENSES/Tela-Studio-MIT.txt) อ่าน [แหล่งที่มาและข้อกำหนด](THIRD_PARTY.md) ก่อนนำไปใช้หรือแจกจ่าย

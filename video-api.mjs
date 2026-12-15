@@ -1,3 +1,4 @@
+import {pipelineStatus} from './pipeline.mjs'
 import {mkdtemp,rm,stat,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -55,7 +56,7 @@ async function readOptions(req) {
   let board
   if (form.has('board')) {
     const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
-      span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series} = JSON.parse(form.get('board'))
+      span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
@@ -69,10 +70,15 @@ async function readOptions(req) {
     if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6].includes(batch)))throw Error()
     if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||image))throw Error()
     if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
+    if(pipeline!==undefined){
+      if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport||!(await pipelineStatus()).configured)throw Error()
+      span=73
+      batch=1
+    }
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={prompts,seed,schedule,smoothing,retain,sourceId,episode,batch,previousId,series,picture:{ratio,resolution,clarity,audio}}
+    board={prompts,seed,schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
@@ -84,7 +90,7 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
-  return {plan,text,budget,image:png,format,board}
+  return {plan,text,budget:board?.pipeline?'adaptive':budget,image:png,format,board}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})
