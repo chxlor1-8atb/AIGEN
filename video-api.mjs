@@ -55,7 +55,7 @@ async function readOptions(req) {
   let board
   if (form.has('board')) {
     const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
-      span=90,ram='auto',retain=false,sourceId=null,episode,batch=3} = JSON.parse(form.get('board'))
+      span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
@@ -67,10 +67,12 @@ async function readOptions(req) {
     if(typeof retain!=='boolean'||!['auto','16gb','24gb','32gb','48gb'].includes(ram)||
        (sourceId!==null&&(typeof sourceId!=='string'||!/^[a-f0-9-]{36}$/.test(sourceId))))throw Error()
     if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6].includes(batch)))throw Error()
+    if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||image))throw Error()
+    if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={prompts,seed,schedule,smoothing,retain,sourceId,episode,batch,picture:{ratio,resolution,clarity,audio}}
+    board={prompts,seed,schedule,smoothing,retain,sourceId,episode,batch,previousId,series,picture:{ratio,resolution,clarity,audio}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()

@@ -3,7 +3,7 @@ import {mkdir,open,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {rangeFor} from './episode-files.mjs'
-import {processEpisode} from './checkpoints.mjs'
+import {processEpisode,copyEnding} from './checkpoints.mjs'
 
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const digest=(text,image)=>createHash('sha256').update(text).update(image||'').digest('hex')
@@ -15,10 +15,7 @@ async function save(dir,job){
   await rename(temp,join(dir,'state.json'))
 }
 
-function details(job){
-  const {id,episode,created,status,total,seconds,batch,budget,message,version,repair,format}=job
-  return {id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,done:job.hashes.length}
-}
+const needsOpening=job=>job.previousId&&!job.openingHash
 
 // One active worker shares the existing renderer lock with direct requests.
 // Only current settings and hashes live in RAM. Images and prompts stay on disk
@@ -27,6 +24,23 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     worker=processEpisode,acquire=()=>true,release=()=>{}}={}){
   const jobs=new Map(),readers=new Map()
   const folder=id=>join(root,id)
+  function parentOf(job){
+    const parent=jobs.get(job.previousId)
+    if(parent&&parent.owner===job.owner&&parent.episode===job.episode-1&&parent.ratio===job.ratio&&
+      parent.series===job.series&&parent.seriesSeed===job.seriesSeed)return parent
+  }
+  function details(job){
+    const {id,episode,created,status,total,seconds,batch,budget,version,repair,format,ratio,previousId}=job
+    const parent=needsOpening(job)&&parentOf(job)
+    let message=job.message
+    if(status==='queued'&&needsOpening(job)&&parent?.status!=='done'){
+      message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
+        (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
+    }
+    return {id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+      series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
+      hasOpening:!!job.openingHash,done:job.hashes.length}
+  }
   let active,closed=false,ready,pending=Promise.resolve()
   async function load(){
     await mkdir(root,{recursive:true,mode:0o700})
@@ -60,7 +74,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
   }
   function start(){
     if(active||closed)return
-    const job=[...jobs.values()].filter(j=>j.status==='queued').sort((a,b)=>a.order-b.order)[0]
+    const job=[...jobs.values()].filter(j=>j.status==='queued'&&
+      (!needsOpening(j)||parentOf(j)?.status==='done')).sort((a,b)=>a.order-b.order)[0]
     if(!job||!acquire())return
     const controller=new AbortController()
     active={job,controller}
@@ -86,6 +101,18 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const image=job.hasImage?await readFile(join(dir,'opening.png')):undefined
       if(digest(text,image)!==job.key)throw Error('ข้อมูลตั้งต้นเสียหาย กรุณาสร้างงานใหม่')
       const input={...JSON.parse(text),image}
+      if(input.board.previousId!==job.previousId)throw Error('ข้อมูลตอนก่อนหน้าไม่ตรงกัน')
+      if(job.openingHash){
+        input.image=await readFile(join(dir,'continuation.png'))
+        if(digest(input.image)!==job.openingHash)throw Error('ภาพต่อเนื่องเสียหาย กรุณาสร้างงานใหม่')
+      }else if(job.previousId){
+        const parent=parentOf(job)
+        if(parent?.status!=='done')throw Error('รอตอนก่อนหน้าให้เสร็จก่อน')
+        progress('กำลังรับภาพท้ายตอน '+parent.episode)
+        input.image=await copyEnding(folder(parent.id),parent,dir,signal)
+        // From this commit onward retries and repairs use their own snapshot.
+        await commit({openingHash:digest(input.image),previousVersion:parent.version})
+      }
       await worker({job,dir,input,signal,commit,progress})
       patch={status:'done',message:'พร้อมดาวน์โหลด',version:job.version+1,repair:null,repaired:false}
     }catch(err){
@@ -106,15 +133,22 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
   async function add(owner,options){
     const {image,...input}=options
     const {board,format,budget}=input
-    const {episode,schedule,picture}=board
+    const {episode,schedule,picture,previousId,series}=board
+    const seriesSeed=series?board.seed-(episode-1)*10000:undefined
     const text=JSON.stringify(input),key=digest(text,image)
     return change(async()=>{
+      if(previousId!==undefined){
+        const parent=parentOf({owner,episode,ratio:picture.ratio,previousId,series,seriesSeed})
+        if(!uuid.test(previousId)||image||!parent||!Number.isInteger(parent.endingFrame))
+          throw failure('เลือกงานของตอนก่อนหน้าจากคิวนี้ที่มีสัดส่วนภาพเดียวกัน')
+      }
       const existing=[...jobs.values()].find(j=>j.owner===owner&&j.key===key&&j.status!=='done')
       if(existing)return details(existing)
       if(jobs.size>=12)throw failure('เก็บได้ 12 งาน ดาวน์โหลดแล้วลบงานที่ไม่ใช้ก่อน')
       const id=randomUUID(),dir=folder(id),created=Date.now()
       const job={id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
+        previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}
       await mkdir(dir,{mode:0o700})
       try{
@@ -137,6 +171,9 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         return details(job)
       }
       if(job.status==='running')throw failure('กรุณาพักงานก่อน')
+      if((action==='remove'||(action==='repair'&&job.status==='done'))&&
+        [...jobs.values()].some(j=>j.previousId===id&&needsOpening(j)))
+        throw failure('ตอนถัดไปยังรอภาพจากงานนี้ ให้รอจนรับภาพแล้ว หรือลบงานที่รอจากตอนสุดท้ายย้อนกลับมา')
       if(action==='remove'){
         if(readers.has(id))throw failure('รอให้ดาวน์โหลดเสร็จก่อนลบ')
         await rm(folder(id),{recursive:true,force:true,maxRetries:3})

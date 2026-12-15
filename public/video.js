@@ -11,7 +11,7 @@ export function configureVideo(status,useDefault) {
   if (mp4 && useDefault) select.value = 'mp4'
   $('availability').textContent = [
     mp4 ? '' : 'MP4 ต้องใช้ FFmpeg พร้อม libx264',
-    telaIssue ? 'Tela AI · '+telaIssue : 'พบชุดโมเดล Tela INT8'
+    telaIssue ? 'Tela AI · '+telaIssue : 'Tela · '+status.formats.map(f=>f.toUpperCase()).join(' / ')
   ].filter(Boolean).join(' · ')
 }
 

@@ -1,0 +1,10 @@
+{
+  "name": "aigen-series",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.7.0" },
+  "scripts": {
+    "start": "node start.mjs",
+    "build:engine": "node tools/build-engine.mjs"
+  }
+}

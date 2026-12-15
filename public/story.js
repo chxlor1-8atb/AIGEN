@@ -39,6 +39,19 @@ export function newProject(){
     seed:7312,reference:'',approved:0,episodes}
 }
 
+export function originalSeries({title,hero,place,event,count,seconds}){
+  if(!Number.isInteger(count)||count<1||count>500)throw Error('กำหนดจำนวนตอนตั้งแต่ 1 ถึง 500')
+  if(![title,hero,place,event].every(s=>s.trim()&&!s.includes('|')))throw Error('ระบุรายละเอียดให้ครบโดยไม่มีเครื่องหมาย |')
+  return validateProject({version:1,original:true,title,hero,
+    style:'ภาพยนตร์ แสงธรรมชาติ คงรูปลักษณ์และสีประจำตัว',
+    rules:'รักษาลำดับเหตุการณ์ ความทรงจำ และสิ่งของจากตอนก่อนหน้า',
+    seed:crypto.getRandomValues(new Uint32Array(1))[0]%1000000000,reference:'',approved:0,
+    episodes:Array.from({length:count},(_,i)=>({
+      arc:'ภาค '+(Math.floor(i/10)+1),place,event:i?'':event,seconds,cadence:8,
+      gain:0,advance:false,use:'',receive:'',fact:'',shots:['','',''],directions:{}
+    }))})
+}
+
 export function assess(project,index){
   let points=0,level=1
   const items=new Set()
@@ -54,22 +67,28 @@ export function assess(project,index){
     if(e.receive.trim()&&items.has(e.receive.trim()))problem('ได้รับของซ้ำ '+e.receive.trim())
     if(e.receive.trim())items.add(e.receive.trim())
     if(!Number.isInteger(e.gain)||e.gain<0||e.gain>100)problem('แต้มต้องเป็นจำนวนเต็ม 0 ถึง 100')
-    points+=e.gain
+    else points+=e.gain
     if(e.advance){
       if(points<100)problem('แต้มไม่ครบ 100 สำหรับเลื่อนขั้น')
-      points-=100
-      level++
+      else{
+        points-=100
+        level++
+      }
     }
   }
   return {before,after:snapshot(),errors}
 }
 
+function ending(e,original){
+  return e.shots[2]||e.fact||(e.receive?'รับ'+e.receive+' ไว้ในมือ มองสำรวจร่องรอยบนผิวของมัน':
+    (original?'ปฏิกิริยาของตัวเอกหลังเหตุการณ์ ':'นิ่งฟังเสียงระบบหลังเหตุการณ์ ')+e.event)
+}
+
 export function beats(p,i) {
   const e=p.episodes[i]
   const previous=p.episodes[i-1]
-  const opening=previous ? (previous.shots[2]||previous.fact||previous.event) : 'วงแสงสีฟ้าตื่นขึ้นบนข้อมือเป็นครั้งแรก'
-  const defaults=[opening,e.event,e.fact||(e.receive?'รับ'+e.receive+' ไว้ในมือ มองสำรวจร่องรอยบนผิวของมัน':'นิ่งฟังเสียงระบบหลังเหตุการณ์ '+e.event)]
-  return defaults.map((value,j)=>e.shots[j]||value)
+  const opening=previous ? ending(previous,p.original) : p.original?'เปิดฉากที่ '+e.place:'วงแสงสีฟ้าตื่นขึ้นบนข้อมือเป็นครั้งแรก'
+  return [e.shots[0]||opening,e.shots[1]||e.event,ending(e,p.original)]
 }
 
 export function context(p,i){

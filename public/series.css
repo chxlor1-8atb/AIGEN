@@ -64,5 +64,24 @@ p{color:#c1bfcc;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
 #jobs .row{flex-wrap:wrap;margin-top:12px}
 #jobs input[type=number]{width:85px}
 #jobs [data-action=remove]{color:#f3b5ac;margin-left:auto}
+header{flex-wrap:wrap;gap:12px}
+#engineInfo,#rangeInfo{color:#a8f0d9;margin-top:10px}
+#engineInfo[data-ready="false"],#rangeInfo[data-invalid="true"]{color:#ffd3a2}
+#engineHelp{overflow-wrap:anywhere;line-height:1.7}
+#credits a{display:block;padding:0;border:0;background:none;margin-top:10px;color:#cbb6ff;text-decoration:underline}
+#rangePanel{padding:18px;margin:18px 0}
+#rangePanel label{margin-top:12px}
+#rangePanel b{font-size:16px}
+#rangePanel button{margin-top:6px}
+#queue{scroll-margin-top:16px}
+#seriesDialog{background:#1a1a21;color:inherit;border:1px solid #484354;border-radius:18px;width:min(94vw,550px);padding:22px}
+#seriesDialog::backdrop{background:#080710c9}
+#seriesDialog label{margin-top:10px}
+#seriesDialog p{font-size:13px;line-height:1.7}
+#newError{color:#ffbca7}
+#previousBackup{margin-top:10px}
+#queuePlayer{width:100%;background:#101014}
+.heading .row{flex-wrap:wrap}
+@media(max-width:530px){header{gap:6px}header a{padding:7px;font-size:12px}header strong{font-size:16px}#rangePanel{padding:12px}}
 #jobs a{margin-right:auto}
 #budgetHint[hidden]{display:none}

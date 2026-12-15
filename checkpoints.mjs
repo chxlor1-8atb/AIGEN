@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
-import {mkdir,readdir,rename,rm,statfs,writeFile} from 'node:fs/promises'
+import {mkdir,readdir,readFile,rename,rm,statfs,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {checkSource,execute,finishEpisode,renderTela} from './render.mjs'
 import {modelStatus} from './models.mjs'
@@ -23,6 +23,26 @@ async function guardSpace(dir){
 
 async function frame(clip,index,target,signal){
   await ffmpeg(['-i',clip,'-vf','select=eq(n\\,'+index+')','-frames:v','1','-threads','1',target],signal)
+}
+
+// Read just the final native shot. The 17k+5 grid can include unused frames
+// after the visible cut, so use the original timeline before 60 fps processing.
+export async function copyEnding(parentDir,parent,dir,signal){
+  const {total,hashes,endingFrame}=parent
+  const hash=hashes.at(-1)
+  if(!hash||hashes.length!==total||!Number.isInteger(endingFrame)||endingFrame<0)
+    throw Error('ไม่พบช็อตปิดของตอนก่อนหน้า')
+  const clip=join(parentDir,'clips',(total-1)+'-'+hash+'.mp4')
+  if(await hashClip(clip,signal)!==hash)throw Error('ช็อตท้ายของตอนก่อนหน้าเสียหาย')
+  const temp=join(dir,'ending.tmp.png')
+  await clean(temp)
+  try{
+    await frame(clip,endingFrame,temp,signal)
+    const image=await readFile(temp)
+    if(image.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')throw Error('อ่านภาพท้ายตอนก่อนหน้าไม่ได้')
+    await rename(temp,join(dir,'continuation.png'))
+    return image
+  }finally{await clean(temp)}
 }
 
 // Each native shot starts with its own keyframe. Reject non-aligned groups

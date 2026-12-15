@@ -3,7 +3,7 @@ import {timecode} from './plan.js'
 
 const $=id=>document.getElementById(id)
 const labels={queued:'รอคิว',running:'กำลังทำงาน',paused:'พักไว้',failed:'ต้องตรวจสอบ',done:'เสร็จแล้ว'}
-let timer,sequence=0
+let timer,sequence=0,onChange
 function token(){
   const key='aigen.queue.key'
   if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID())
@@ -29,7 +29,10 @@ function card(item){
     box.append(node)
     return node
   }
+  if(item.series)add('small',item.series+' · '+id.slice(0,6))
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
+  if(item.previousId)add('small',(item.hasOpening?'บันทึกภาพเปิดแล้ว':'ต่อภาพ')+' จากตอน '+(episode-1)+
+    (item.previousVersion?' รุ่น '+item.previousVersion:''))
   add('small',format.toUpperCase()+' · '+done+' / '+total+' ช็อต · ชุดละ '+batch+
     (item.budget?.endsWith('b')?' · VRAM '+item.budget:''))
   const bar=add('progress','')
@@ -44,7 +47,25 @@ function card(item){
     a.textContent='ดาวน์โหลด MP4 รุ่น '+version
     a.href='/api/jobs/'+id+'/video'
     a.download='AIGEN-EP'+episode+'-v'+version+'-60fps.mp4'
-    controls.append(a)
+    const preview=document.createElement('button')
+    preview.textContent='ดูตอนนี้'
+    preview.onclick=()=>{
+      const playing=$('queuePlayer')
+      if(playing){
+        const same=playing.parentElement===box
+        playing.pause()
+        playing.removeAttribute('src')
+        playing.load()
+        playing.remove()
+        if(same)return
+      }
+      const player=document.createElement('video')
+      Object.assign(player,{id:'queuePlayer',controls:true,playsInline:true,src:a.href})
+      player.setAttribute('aria-label','ตอน '+episode+' รุ่น '+version)
+      box.append(player)
+      player.play().catch(()=>{})
+    }
+    controls.append(preview,a)
   }
   function button(label,action,field){
     const button=document.createElement('button')
@@ -76,13 +97,14 @@ function card(item){
   return box
 }
 
-async function refresh(){
+export async function refresh(){
   const current=++sequence
   clearTimeout(timer)
   if(document.hidden)return
   try{
     const items=await request()
     if(current!==sequence)return
+    onChange?.(items)
     const list=$('jobs')
     $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
     for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job))node.remove()
@@ -102,13 +124,17 @@ async function refresh(){
   }
 }
 
-export async function enqueue(options){
+export const queueItems=signal=>request('','GET',undefined,signal)
+export async function enqueue(options,update=true){
   const item=await request('','POST',await videoForm(options),options.signal)
-  await refresh()
-  $('queue').scrollIntoView({block:'nearest'})
+  if(update){
+    await refresh()
+    $('queue').scrollIntoView({block:'nearest'})
+  }
   return item
 }
-export function initQueue(){
+export function initQueue(listener){
+  onChange=listener
   $('refreshJobs').onclick=refresh
   document.addEventListener('visibilitychange',refresh)
   refresh()
