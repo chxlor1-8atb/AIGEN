@@ -1,4 +1,50 @@
+<div align="center">
+
 # AIGEN Studio
+
+**เขียนบท วางสตอรีบอร์ด และสร้างวิดีโอซีรีส์ AI บนเครื่องของคุณ**
+
+[![ดาวน์โหลด AIGEN สำหรับ Windows x64](https://img.shields.io/badge/Download_for_Windows_x64-32_MB-7045D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/windows-0.1.0-preview.1/AIGEN-Windows-x64.zip)
+
+**[ดาวน์โหลด ZIP สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/windows-0.1.0-preview.1/AIGEN-Windows-x64.zip)**
+
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.1) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/START-HERE.md) · [ตรวจ SHA-256](https://github.com/chxlor1-8atb/AIGEN/blob/windows-0.1.0-preview.1/SHA256SUMS.txt)
+
+</div>
+
+> **Windows Preview 1** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+
+## เริ่มเรื่องแรกใน 3 ขั้นตอน
+
+1. **แตกไฟล์ ZIP ทั้งหมด** ลงในโฟลเดอร์ที่เขียนได้ เช่น Documents อย่าเปิดโปรแกรมจากใน ZIP
+2. **ดับเบิลคลิก AIGEN.cmd** ในโฟลเดอร์ AIGEN เปิดหน้าต่างคำสั่งทิ้งไว้ หากเบราว์เซอร์ไม่เปิด ให้เข้า [หน้าสตูดิโอบนเครื่อง](http://127.0.0.1:3000/)
+3. **เลือก + สร้างซีรีส์** ตั้งชื่อตัวเอก จำนวนตอนและเวลา หรือเริ่มจาก *บัญชีสวรรค์คืนชื่อ* ซีรีส์ฝึกตนตัวอย่าง 120 ตอน
+
+ใช้ปุ่มดาวน์โหลดด้านบนสำหรับชุด Windows เมนู Code → Download ZIP ของสาขา main จะให้ซอร์สสำหรับนักพัฒนา
+
+## เลือกสิ่งที่อยากทำ
+
+| งาน | สิ่งที่ต้องเตรียม |
+| --- | --- |
+| วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
+| ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/LOW-VRAM.md) |
+
+วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บได้ 12 งานต่อเครื่อง เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
+
+## เก็บงานไว้ทำต่อ
+
+กด **บันทึก JSON** เพื่อสำรองบทและดาวน์โหลด MP4 แยกตามตอน ใช้เบราว์เซอร์และโปรไฟล์เดิมเพื่อกลับมาดูงาน กด **Ctrl+C** ในหน้าต่างคำสั่งเพื่อปิดโปรแกรม เปิดครั้งถัดไปแล้วกด **ทำต่อ** ที่งานที่พักไว้
+
+## สำหรับนักพัฒนา
+
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.1) · [สาขาพัฒนา engine-local](https://github.com/chxlor1-8atb/AIGEN/tree/engine-local) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/TEST_PENDING.md)
+
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.1/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+
+<details>
+<summary>คู่มือซอร์สรุ่นเดิมบน main</summary>
 
 ใช้ Node.js 22.7 ขึ้นไป รัน `node server.mjs` ในโฟลเดอร์โปรเจกต์ แล้วเปิด `http://127.0.0.1:3000` ใน Chrome ไม่ต้องติดตั้งแพ็กเกจ npm
 
@@ -131,3 +177,5 @@ python tools/check-series.py
 ```
 
 หากติดตั้ง Chromium ไว้แล้ว ให้กำหนด `CHROMIUM_BIN` ไปที่ไฟล์โปรแกรมแทนการติดตั้งเบราว์เซอร์เพิ่ม สคริปต์ตรวจ JSON ก่อนและหลังย้ายข้อมูล 120 ตอน จากนั้นนำเข้าชุดจำลองขนาด 9,000 และ 75,000 ช็อต เปิดตอนสุดท้ายอีกครั้ง วัด JavaScript heap หลังเก็บขยะและเวลาจัดการเหตุการณ์พิมพ์ 100 ครั้ง ตัวเลขไม่รวมการรอเขียน IndexedDB การวาดหน้าเว็บ หน่วยความจำรวมของเบราว์เซอร์ หรือการใช้ GPU
+
+</details>
