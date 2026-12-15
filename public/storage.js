@@ -158,11 +158,21 @@ export async function openSeries(){
         const tx=db.transaction(stores)
         guard(tx)
         const details=tx.objectStore('directions')
-        episodes.forEach((ep,i)=>{
+        // Keep one read pending. In-memory edits always win over stored rows.
+        let next=0
+        const readNext=()=>{
+          while(next<episodes.length&&episodes[next].directions!==unloaded)add(next++)
+          if(next===episodes.length)return
+          const i=next++
           const request=details.get(i)
-          request.onsuccess=()=>add(i,request.result)
-        })
-        await complete(tx)
+          request.onsuccess=()=>{
+            try{add(i,request.result);readNext()}
+            catch{tx.abort()}
+          }
+        }
+        const done=complete(tx)
+        readNext()
+        await done
       }
       parts.push(']}')
       return new Blob(parts,{type:'application/json'})
