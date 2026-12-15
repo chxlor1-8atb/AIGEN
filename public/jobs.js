@@ -119,6 +119,7 @@ export async function refresh(){
     const items=await request()
     if(current!==sequence)return
     onChange?.(items)
+    compare(items)
     const list=$('jobs')
     $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
     for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job))node.remove()
@@ -165,4 +166,44 @@ export function initQueue(listener){
   $('refreshJobs').onclick=refresh
   document.addEventListener('visibilitychange',refresh)
   refresh()
+}
+
+function compare(items){
+  const box=$('compare')
+  const done=items.filter(j=>j.status==='done'&&j.version===1&&j.comparison&&j.resources&&!j.previousId)
+  const key=JSON.stringify(done.map(j=>j.id))
+  if(box.dataset.key===key)return
+  box.dataset.key=key
+  box.replaceChildren()
+  for(const item of done){
+    const base=done.find(j=>j.comparison===item.comparison&&j.format==='int8')
+    if(!base||item.format==='int8')continue
+    const panel=document.createElement('details')
+    const title=document.createElement('summary')
+    title.textContent='เทียบใบหน้าตอน '+item.episode+' · INT8 กับ '+item.format.toUpperCase()
+    panel.append(title)
+    for(const job of [base,item]){
+      const rows=Object.values(job.resources)
+      const time=rows.reduce((sum,r)=>sum+r.ms,0)
+      const peak=Math.max(...rows.map(r=>r.vramMiB||0))
+      const stats=document.createElement('p')
+      stats.textContent=job.format.toUpperCase()+' · '+(time/1000).toFixed(1)+' วิ · VRAM ทั้งเครื่อง '+(peak?peak+' MiB':'ไม่มีข้อมูล')
+      const video=document.createElement('video')
+      Object.assign(video,{controls:true,preload:'none',src:'/api/jobs/'+job.id+'/video'})
+      panel.append(stats,video)
+    }
+    const choice=document.createElement('select')
+    choice.setAttribute('aria-label','ผลตรวจใบหน้า')
+    for(const label of ['รอตรวจใบหน้าและรายละเอียด','ใกล้เคียง INT8','ด้อยกว่า INT8','ดีกว่า INT8'])choice.add(new Option(label))
+    const review='aigen.review.'+base.id+'.'+item.id
+    choice.value=localStorage.getItem(review)||choice.options[0].value
+    choice.onchange=()=>localStorage.setItem(review,choice.value)
+    panel.append(choice)
+    const restore=document.createElement('button')
+    restore.textContent='เลือก INT8 สำหรับงานถัดไป'
+    restore.disabled=![...$('format').options].some(o=>o.value==='int8')
+    restore.onclick=()=>{$('format').value='int8';$('format').onchange()}
+    panel.append(restore)
+    box.append(panel)
+  }
 }

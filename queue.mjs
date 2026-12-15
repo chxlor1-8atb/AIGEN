@@ -39,7 +39,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -151,7 +151,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       if(existing)return details(existing)
       if(jobs.size>=12)throw failure('เก็บได้ 12 งาน ดาวน์โหลดแล้วลบงานที่ไม่ใช้ก่อน')
       const id=randomUUID(),dir=folder(id),created=Date.now()
-      const job={id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const comparison=digest(JSON.stringify({...input,format:null}),image)
+      const job={comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}
