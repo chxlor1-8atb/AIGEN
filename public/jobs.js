@@ -45,6 +45,7 @@ function card(item){
     for(const [name,r] of Object.entries(item.resources)){
       const line=document.createElement('small')
       line.textContent=(labels[name]||name)+' · '+(r.ms/1000).toFixed(1)+' วิ · RAM '+r.ramMiB+' MiB · VRAM '+(r.vramMiB==null?'ไม่มีข้อมูล':r.vramMiB+' MiB')
+      if(r.minFreeMiB!=null)line.textContent+=' · ดิสก์ว่างต่ำสุด '+r.minFreeMiB+' MiB'
       panel.append(line)
     }
     panel.append('ค่าสูงสุดจากตัวอย่างทั้งเครื่องทุก 3 วินาที รวมโปรแกรมอื่น อาจพลาดช่วงสั้น')

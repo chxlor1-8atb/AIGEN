@@ -87,7 +87,13 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
   }
   async function run(job,signal){
     const dir=folder(job.id)
-    const meter=monitor(job.repair!==null&&job.status==='running'&&!job.repaired?{}:job.resources)
+    let diskLow=false
+    const meter=monitor(job.resources,dir,()=>{
+      if(active?.job===job&&!signal.aborted){
+        diskLow=true
+        active.controller.abort()
+      }
+    })
     const commit=async patch=>{
       const next={...job,resources:meter.snapshot(),...patch}
       await save(dir,next)
@@ -122,7 +128,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     }catch(err){
       if(!signal.aborted)console.error('Queue render failed',err.message)
       const message=/[ก-๙]/.test(err.message)?err.message:'ตรวจ Tela, FFmpeg และพื้นที่ดิสก์ แล้วกดทำต่อ'
-      patch=signal.aborted?{status:'paused',message:'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
+      patch=signal.aborted?{status:'paused',message:diskLow?'พื้นที่คิวเหลือน้อยกว่า 1 GiB เพิ่มพื้นที่ก่อนทำต่อ':'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
     }
     patch.resources=meter.stop()
     try{await commit(patch)}
@@ -192,7 +198,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       else if(action==='resume'&&['paused','failed'].includes(job.status))
         patch={status:'queued',message:'รอทำต่อ',order:Date.now()}
       else if(action==='repair'&&job.status==='done'&&Number.isInteger(index)&&index>=0&&index<job.total)
-        patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false}
+        patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false,resources:{}}
       else throw failure('สถานะงานหรือหมายเลขช็อตไม่ถูกต้อง')
       await save(folder(id),{...job,...patch})
       Object.assign(job,patch)

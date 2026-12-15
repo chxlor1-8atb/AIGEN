@@ -606,7 +606,9 @@ function configure(data){
   smoothHint()
   $('engineInfo').textContent=engineSummary(data.telaEngine)||'ยังไม่ได้รับข้อมูลเอนจิน'
   $('engineInfo').dataset.ready=String(data.telaEngine?.doctor==='ok')
-  $('gpu').textContent=[data.gpu,data.telaIssue].filter(Boolean).join(' · ')
+  const ram=data.ramAvailableMiB!=null?'RAM ว่าง '+data.ramAvailableMiB+' MiB':''
+  const spill=data.spillWritable===false?'พื้นที่พักโมเดลเขียนไม่ได้':data.spillFreeMiB!=null?'ไดรฟ์พักโมเดลว่าง '+data.spillFreeMiB+' MiB':''
+  $('gpu').textContent=[data.gpu,ram,spill,data.telaIssue].filter(Boolean).join(' · ')
   $('engineHelp').textContent=!data.telaIssue&&modes.length?'พร้อมเรนเดอร์ซีรีส์ · MP4 60 fps':
     [!modes.length&&'ต้องใช้ FFmpeg และ ffprobe ที่รองรับการเพิ่มเฟรม',
       data.telaIssue&&'ระหว่างจัดเตรียมเครื่อง คุณเขียนบทและบันทึกสตอรีบอร์ดได้'].filter(Boolean).join(' · ')

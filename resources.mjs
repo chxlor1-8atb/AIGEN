@@ -1,12 +1,26 @@
+import {statfs} from 'node:fs/promises'
 import {execFile} from 'node:child_process'
 import {totalmem,freemem} from 'node:os'
 
 // Host-wide samples include other applications. Never substitute zero for unavailable telemetry.
-export function monitor(previous={}){
+export function monitor(previous={},dir,onLowSpace){
   const stats=structuredClone(previous)
   let current,started=performance.now(),busy=false,closed=false,missing=false
+  let checking=false
+  async function disk(row){
+    if(!dir||checking)return
+    checking=true
+    try{
+      const {bavail,bsize}=await statfs(dir)
+      if(closed)return
+      const free=Math.floor(bavail*bsize/1048576)
+      row.minFreeMiB=Math.min(row.minFreeMiB??Infinity,free)
+      if(free<1024)onLowSpace()
+    }catch{}finally{checking=false}
+  }
   function sample(){
     const row=current
+    void disk(row)
     row.ramMiB=Math.max(row.ramMiB||0,Math.round((totalmem()-freemem())/1048576))
     if(busy||missing||closed)return
     busy=true
