@@ -1,4 +1,5 @@
 import {episodePlan} from './plan.js'
+import {shotId,shotDirection,shotSeed} from './shot-timing.js'
 // Twelve arcs. The last action of one arc is the opening beat of the next.
 // These are editable plot beats, not generated footage.
 const arcs = [
@@ -70,7 +71,7 @@ export function assess(project,index){
     else points+=e.gain
     if(e.advance){
       if(points<100)problem('แต้มไม่ครบ 100 สำหรับเลื่อนขั้น')
-      else{
+      else {
         points-=100
         level++
       }
@@ -79,26 +80,32 @@ export function assess(project,index){
   return {before,after:snapshot(),errors}
 }
 
-function ending(e,original){
-  return e.shots[2]||e.fact||(e.receive?'รับ'+e.receive+' ไว้ในมือ มองสำรวจร่องรอยบนผิวของมัน':
-    (original?'ปฏิกิริยาของตัวเอกหลังเหตุการณ์ ':'นิ่งฟังเสียงระบบหลังเหตุการณ์ ')+e.event)
+export function endingFor(episode){
+  return episode.shots[2].trim()||episode.fact.trim()||episode.event
 }
 
 export function beats(p,i) {
   const e=p.episodes[i]
   const previous=p.episodes[i-1]
-  const opening=previous ? ending(previous,p.original) : p.original?'เปิดฉากที่ '+e.place:'วงแสงสีฟ้าตื่นขึ้นบนข้อมือเป็นครั้งแรก'
-  return [e.shots[0]||opening,e.shots[1]||e.event,ending(e,p.original)]
+  const opening=previous ? endingFor(previous) : p.original?'เปิดฉากที่ '+e.place:'วงแสงสีฟ้าตื่นขึ้นบนข้อมือเป็นครั้งแรก'
+  return [e.shots[0]||opening,e.shots[1]||e.event,endingFor(e)]
 }
 
 export function context(p,i){
   const {before,after}=assess(p,i)
   const e=p.episodes[i]
+  const firstRecent=Math.max(0,i-3)
+  const recentEpisodes=p.episodes.slice(firstRecent,i)
+  const recent=recentEpisodes.map(endingFor)
+  const recentFacts=recentEpisodes
+    .map((episode,j)=>({episode:firstRecent+j+1,fact:episode.fact,ending:recent[j]}))
+    .filter(({fact,ending})=>fact.trim()&&fact.trim()!==ending)
+    .map(({episode,fact})=>({episode,fact}))
   return {title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
-    recent:p.episodes.slice(Math.max(0,i-3),i).map(ep=>ep.fact||ep.event),
-    priorEnding:i?beats(p,i-1)[2]:'',before,after,uses:e.use,reward:e.receive,
+    recent,...(recentFacts.length?{recentFacts}:{}),
+    priorEnding:recent.at(-1)||'',before,after,uses:e.use,reward:e.receive,
     event:e.event,consequence:e.fact,
-    milestones:p.episodes.slice(0,i).filter(ep=>ep.advance).slice(-12).map(ep=>ep.fact||ep.event)}
+    milestones:p.episodes.slice(0,i).filter(ep=>ep.advance).slice(-12).map(endingFor)}
 }
 
 // The writer sees only a projection. Never edit the inventory used by assess,
@@ -141,7 +148,7 @@ export function shotText(p,i,{before,after}=assess(p,i)) {
     const prop=j===2?e.receive:e.use
     return [p.style,p.hero,e.place,'พลังขั้น '+state.level,prop&&'ของในฉาก '+prop,camera[j],section].filter(Boolean).join(' · ')+' · '
   })
-  const direction=k=>e.directions[k] || angles[k%angles.length]
+  const direction=k=>shotDirection(e,k) || angles[shotId(e,k)%angles.length]
   return {
     prompt:({part},k)=>prefixes[part]+direction(k),
     invalid:shots=>prefixes.some(s=>s.trimStart().startsWith('@'))||
@@ -153,7 +160,9 @@ export function boardFor(p,i) {
   const e=p.episodes[i]
   const {shots}=episodePlan(e.seconds,e.cadence)
   const prompts=shots.map(shotText(p,i).prompt)
-  return {prompts,seed:p.seed+i*10000,seconds:e.seconds,cadence:e.cadence}
+  const seed=p.seed+i*10000
+  const shotSeeds=e.shotTiming?.ids.map(id=>shotSeed(seed,id))
+  return {prompts,seed,seconds:e.seconds,cadence:e.cadence,...(shotSeeds?{shotSeeds}:{})}
 }
 
 export function validateProject(p) {
@@ -166,8 +175,26 @@ export function validateProject(p) {
      (p.reference&&!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(p.reference)))throw Error('ข้อมูลซีรีส์ไม่ถูกต้อง')
   for(const ep of p.episodes){
     if(!Number.isInteger(ep.seconds)||ep.seconds<5||ep.seconds>10800||![4,8,15].includes(ep.cadence))throw Error('เวลาตอนไม่ถูกต้อง')
-    if(!ep.directions || typeof ep.directions!=='object'||Array.isArray(ep.directions)||
-       Object.entries(ep.directions).some(([key,v])=>!/^\d+$/.test(key)||Number(key)>=3000||!valid(v,180)))throw Error('รายละเอียดช็อตไม่ถูกต้อง')
+    if(!ep.directions || typeof ep.directions!=='object'||Array.isArray(ep.directions))
+      throw Error('รายละเอียดช็อตไม่ถูกต้อง')
+    let ids
+    if(ep.shotTiming!==undefined){
+      const {ids:list,next,unmatched}=ep.shotTiming??{}
+      if(!Array.isArray(list)||list.length!==episodePlan(ep.seconds,ep.cadence).shots.length||
+         !Number.isSafeInteger(next)||next<1||next>Number.MAX_SAFE_INTEGER-3000||!Array.isArray(unmatched))
+        throw Error('รหัสช็อตไม่ถูกต้อง')
+      const validId=id=>Number.isSafeInteger(id)&&id>=0&&id<next
+      ids=new Set(list)
+      const detached=new Set(unmatched.map(entry=>entry?.id))
+      if(ids.size!==list.length||list.some(id=>!validId(id))||detached.size!==unmatched.length||
+         unmatched.some(entry=>!entry||!validId(entry.id)||ids.has(entry.id)||!valid(entry.direction,180)||
+           !Number.isSafeInteger(entry.number)||entry.number<1||![null,0,1,2].includes(entry.part)||
+           (entry.start!==null&&(!Number.isInteger(entry.start)||entry.start<0))))
+        throw Error('รหัสช็อตไม่ถูกต้อง')
+    }
+    if(Object.entries(ep.directions).some(([key,v])=>!/^\d+$/.test(key)||
+       (ids?!ids.has(Number(key))||key!==String(Number(key)):Number(key)>=3000)||!valid(v,180)))
+      throw Error('รายละเอียดช็อตไม่ถูกต้อง')
     if(!['arc','place','event','use','receive','fact'].every(k=>valid(ep[k],300))||
        !Array.isArray(ep.shots)||ep.shots.length!==3||!ep.shots.every(s=>valid(s,300))||
        !Number.isInteger(ep.gain)||typeof ep.advance!=='boolean')throw Error('ข้อมูลตอนไม่ถูกต้อง')
@@ -188,7 +215,7 @@ export function cueSheet(project,index){
   const {shots,target}=episodePlan(e.seconds,e.cadence)
   const parts=beats(project,index)
   return shots.map(({start,frames,part},k)=>{
-    const description=[parts[part],e.directions[k]].filter(Boolean).join(' · ').replace(/\s+/g,' ')
+    const description=[parts[part],shotDirection(e,k)].filter(Boolean).join(' · ').replace(/\s+/g,' ')
     return [k+1,srtTime(start)+' --> '+srtTime(Math.min(target,start+frames)),description].join('\n')
   }).join('\n\n')+'\n'
 }

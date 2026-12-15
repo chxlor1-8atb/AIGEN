@@ -1,5 +1,14 @@
 export const formatLabels = {int8:'INT8 ConvRot · ต้นฉบับ',int4:'INT4 · W4A8',nvfp4:'NVFP4 · Blackwell'}
 
+const engineSources={installed:'TELA_INSTALL_DIR',portable:'app/bin',override:'TELA_BIN',local:'ไฟล์ที่สร้างจากโปรเจกต์',path:'PATH',missing:'ยังไม่พบเอนจิน'}
+const doctorStatus={ok:'ผ่าน',warning:'มีรายการที่ต้องตรวจ',unavailable:'ยังไม่ได้ตรวจ',failed:'ตรวจไม่สำเร็จ',
+  'no-gpu':'CUDA ใช้งานไม่ได้','missing-ffmpeg':'Tela หา FFmpeg ไม่พบ'}
+export function engineSummary(engine){
+  if(!engine)return ''
+  return ['Tela '+engineSources[engine.source],engine.version&&'รุ่น '+engine.version,
+    'doctor '+doctorStatus[engine.doctor]].filter(Boolean).join(' · ')
+}
+
 export function fillFormats(select,status) {
   const formats=status.formats || []
   select.replaceChildren(...formats.map(f=>new Option(formatLabels[f],f)))

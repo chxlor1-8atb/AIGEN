@@ -5,6 +5,7 @@ import {mkdtemp,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {newProject,assess,context,boardFor,beats,validateProject,cueSheet} from '../public/story.js'
+import {previewTiming,shotDirection,shotId} from '../public/shot-timing.js'
 import {episodePlan,episodeSize,planVideo} from '../public/plan.js'
 import {targetFor,checkWeights} from '../models.mjs'
 import {telaArguments,finishEpisode} from '../render.mjs'
@@ -169,7 +170,7 @@ test('example project imports and its 22 directions match the published SRT',asy
   assert.equal(p.episodes[1].seconds,600)
   assert.equal(boardFor(p,0).prompts.length,22)
   assert.equal(Object.keys(p.episodes[0].directions).length,22)
-  assert.equal(cueSheet(p,0),await read('AIGEN-EP01.srt'))
+  assert.equal(cueSheet(p,0),(await read('AIGEN-EP01.srt')).replaceAll('\r\n','\n'))
 })
 
 for (const mode of ['light','motion']) {
@@ -203,3 +204,142 @@ for (const mode of ['light','motion']) {
     }
   })
 }
+
+test('episode openings, history and writer context share the same ending',()=>{
+  const p=newProject()
+  const previous=p.episodes[9]
+  previous.fact='เห็นแผนที่'
+  previous.shots[2]='ได้รับแผ่นหยก'
+  const current=context(p,10)
+  assert.equal(beats(p,10)[0],'ได้รับแผ่นหยก')
+  assert.equal(current.priorEnding,'ได้รับแผ่นหยก')
+  assert.equal(current.recent.at(-1),'ได้รับแผ่นหยก')
+  assert.equal(current.milestones.at(-1),'ได้รับแผ่นหยก')
+  assert.deepEqual(current.recentFacts,[{episode:10,fact:'เห็นแผนที่'}])
+  p.episodes[10].shots[0]='เปิดด้วยภาพที่กำหนดเอง'
+  assert.equal(beats(p,10)[0],'เปิดด้วยภาพที่กำหนดเอง')
+  previous.shots[2]='  '
+  assert.equal(context(p,10).priorEnding,'เห็นแผนที่')
+  previous.fact=''
+  assert.equal(context(p,10).priorEnding,previous.event)
+})
+
+test('promotion spends 100 points only when eligible and invalid gains are ignored',()=>{
+  for(const [gain,level,points] of [[10,1,10],[99,1,99],[100,2,0],[-20,1,0],[101,1,0],[0.5,1,0],[NaN,1,0]]){
+    const p=newProject()
+    Object.assign(p.episodes[0],{advance:true,gain})
+    const result=assess(p,0)
+    assert.equal(result.after.level,level)
+    assert.equal(result.after.points,points)
+    assert.equal(result.errors.length===0,gain===100)
+    assert.deepEqual(assess(p,1).before,result.after)
+  }
+  const p=newProject()
+  p.episodes[0].gain=1
+  Object.assign(p.episodes[1],{advance:true,gain:100})
+  assert.deepEqual(assess(p,1).after,{points:1,level:2,items:[]})
+})
+
+test('seeded 120-episode edits match a separate replay and exclude future events',()=>{
+  let seed=7312
+  function pick(limit){
+    seed=(Math.imul(seed,1664525)+1013904223)>>>0
+    return Math.floor(seed/2**32*limit)
+  }
+  const p=newProject()
+  function edit(ep,i){
+    Object.assign(ep,{
+      event:'[event-'+i+']',fact:'[fact-'+i+']',
+      shots:['','',pick(2)?'[ending-'+i+']':''],
+      receive:pick(3)?'prop-'+pick(40):'',
+      use:pick(3)?'prop-'+pick(40):'',
+      gain:[-1,0,10,99,100,101][pick(6)],advance:pick(2)===1,
+      seconds:5+pick(600),cadence:[4,8,15][pick(3)]
+    })
+  }
+  p.episodes.forEach(edit)
+  function check(project){
+    const inventory=[]
+    const states=[{points:0,level:1,items:[]}]
+    let errors=0
+    for(const [i,ep] of project.episodes.entries()){
+      const previous=states.at(-1)
+      if(ep.use&&!inventory.includes(ep.use))errors++
+      if(ep.receive){
+        if(inventory.includes(ep.receive))errors++
+        else inventory.push(ep.receive)
+      }
+      const valid=ep.gain>=0&&ep.gain<=100
+      if(!valid)errors++
+      const earned=previous.points+(valid?ep.gain:0)
+      const promoted=ep.advance&&earned>=100
+      if(ep.advance&&!promoted)errors++
+      const state={points:earned-100*Number(promoted),level:previous.level+Number(promoted),items:inventory.slice()}
+      states.push(state)
+      const result=assess(project,i)
+      assert.deepEqual(result.before,previous)
+      assert.deepEqual(result.after,state)
+      assert.equal(result.errors.length,errors)
+      const current=context(project,i)
+      assert.deepEqual(current.after,state)
+      const encoded=JSON.stringify(current)
+      assert.ok([...encoded.matchAll(/\[(?:event|fact|ending)-(\d+)\]/g)].every(match=>Number(match[1])<=i))
+    }
+    return states
+  }
+  check(p)
+  for(let j=0;j<40;j++){
+    const index=pick(p.episodes.length)
+    edit(p.episodes[index],index)
+  }
+  const edited=check(p)
+  assert.deepEqual(check(validateProject(JSON.parse(JSON.stringify(p)))),edited)
+})
+
+test('changing cadence leaves the closing direction and seed on the closing shot',()=>{
+  const p=newProject(),episode=p.episodes[0]
+  Object.assign(episode,{seconds:600,directions:{0:'Opening',74:'Closing'}})
+  const previous=structuredClone(episode)
+  const original=boardFor(p,0)
+  const preview=previewTiming(episode,600,4)
+  assert.deepEqual(episode,previous)
+  assert.equal(preview.beforeCount,75)
+  assert.equal(preview.afterCount,143)
+  assert.deepEqual(preview.detached,[])
+  Object.assign(episode,preview.changes)
+  const last=preview.afterCount-1
+  assert.equal(shotDirection(episode,74),undefined)
+  assert.equal(shotDirection(episode,last),'Closing')
+  assert.equal(shotId(episode,last),74)
+  const revised=boardFor(p,0)
+  assert.equal(revised.shotSeeds[last],original.seed+74)
+  assert.equal(new Set(revised.shotSeeds).size,143)
+  assert.match(revised.prompts[last],/Closing$/)
+  assert.match(cueSheet(p,0),/Closing\n$/)
+  assert.equal(previewTiming(episode,600,4),null)
+  assert.deepEqual(boardFor(validateProject(JSON.parse(JSON.stringify(p))),0),revised)
+})
+
+test('shortening preserves the story beat and retains directions that need manual review',()=>{
+  const p=newProject(),episode=p.episodes[0]
+  episode.directions={0:'Open',1:'Extra opening',3:'Middle',4:'Extra closing',5:'Last',200:'Legacy hidden'}
+  const before=episodePlan(episode.seconds,episode.cadence)
+  const preview=previewTiming(episode,5,8)
+  const after=episodePlan(5,8)
+  Object.assign(episode,preview.changes)
+  for(const [i,shot] of after.shots.entries()){
+    const id=shotId(episode,i)
+    assert.equal(shot.part,before.shots[id].part)
+  }
+  assert.equal(shotDirection(episode,0),'Open')
+  assert.equal(shotDirection(episode,1),'Middle')
+  assert.equal(shotDirection(episode,2),'Last')
+  assert.deepEqual(preview.detached.map(entry=>entry.direction),['Extra opening','Extra closing','Legacy hidden'])
+  assert.equal(episode.shotTiming.next,201)
+  const expanded=previewTiming(episode,60,8)
+  assert.deepEqual(expanded.changes.shotTiming.unmatched,preview.detached)
+  assert.ok(expanded.changes.shotTiming.ids.every(id=>[0,3,5].includes(id)||id>=201))
+  validateProject(p)
+  episode.shotTiming.ids[1]=episode.shotTiming.ids[0]
+  assert.throws(()=>validateProject(p),/รหัสช็อต/)
+})

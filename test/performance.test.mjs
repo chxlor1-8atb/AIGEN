@@ -64,7 +64,7 @@ test('re-export reuses one raw file only for the same render inputs, video survi
   assert.equal(size,13)
   assert.equal(await cache.attach('other',options,dir),false)
   for(const mutate of [
-    o=>o.image[0]++, o=>o.board.seed++, o=>o.board.prompts[1]='edit',
+    o=>o.image[0]++, o=>o.board.seed++, o=>o.board.prompts[1]='edit', o=>o.board.shotSeeds=[10,17,12],
     o=>o.plan.span=73, o=>o.format='int4', o=>o.board.picture.audio=true,
     o=>o.plan.width++, o=>o.board.schedule.shots[0].frames+=17
   ]){

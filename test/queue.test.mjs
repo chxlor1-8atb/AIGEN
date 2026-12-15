@@ -119,11 +119,12 @@ test('real FFmpeg segments, verifies, repairs one shot and rebuilds only a corru
   if(process.env.TEST_FFMPEG!=='1')return t.skip('Run with TEST_FFMPEG=1')
   const dir=await workspace(t)
   const input=sample()
+  input.board.shotSeeds=[7312,1100000001,7313]
   const calls=[]
   const job={hashes:[],batch:3,repair:null,version:0}
   const signal=new AbortController().signal
   const render=async({dir,image,lastFrame,board,budget})=>{
-    calls.push([board.seed,board.prompts.length,!!image,lastFrame,budget])
+    calls.push([board.shotSeeds,!!image,lastFrame,budget])
     if(calls.length===1)throw Object.assign(Error('OOM'),{code:'GPU_OOM'})
     if(image)assert.ok((await stat(join(dir,'source.png'))).size>100)
     if(lastFrame)assert.ok((await stat(join(dir,'end.png'))).size>100)
@@ -158,7 +159,7 @@ test('real FFmpeg segments, verifies, repairs one shot and rebuilds only a corru
   job.repaired=false
   await run()
   assert.deepEqual(calls,[
-    [7312,3,false,false,'7936mb'],[7312,3,false,false,'6144mb'],
-    [5007313,1,true,true,'6144mb'],[7313,2,true,false,'6144mb']
+    [[7312,1100000001,7313],false,false,'7936mb'],[[7312,1100000001,7313],false,false,'6144mb'],
+    [[1105000001],true,true,'6144mb'],[[1100000001,7313],true,false,'6144mb']
   ])
 })

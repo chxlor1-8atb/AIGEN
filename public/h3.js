@@ -1,4 +1,4 @@
-import {readEvents,formatLabels} from './models.js'
+import {engineSummary,readEvents,formatLabels} from './models.js'
 import {longTake} from './plan.js'
 
 const $=id=>document.getElementById(id)
@@ -17,7 +17,7 @@ const hints={
 let status={},controller,url
 function configure(){
   const p=profile()
-  $('status').textContent=status.gpu||status.telaIssue||'ยังไม่พบ Tela'
+  $('status').textContent=[engineSummary(status.telaEngine),status.gpu||status.telaIssue].filter(Boolean).join(' · ')
   const gib=n=>(n/1024).toFixed(1)
   if(status.vramTotalMiB&&Number.isFinite(status.vramFreeMiB)){
     $('status').textContent+=' · VRAM ว่างเมื่อเริ่มตรวจ '+gib(status.vramFreeMiB)+' / '+gib(status.vramTotalMiB)+' GiB'

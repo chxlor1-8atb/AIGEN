@@ -4,7 +4,8 @@ import {readFile} from 'node:fs/promises'
 import {engines,videoRequest,closeVideoFiles} from './video-api.mjs'
 import {writer} from './writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
-  ['/story.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
+  ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
+types.set('/credits.html','text/html')
 const key=process.env.OPENAI_API_KEY
 const licenses=new Set(['Tela-BUSL-1.1.txt','Tela-Studio-MIT.txt','THIRD_PARTY_NOTICES.txt','Apache-2.0.txt','LGPL-2.1.txt'].map(file=>'/LICENSES/'+file))
 export const server=createServer(async(req,res)=>{

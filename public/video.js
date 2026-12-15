@@ -1,4 +1,4 @@
-import {fillFormats,readEvents} from './models.js'
+import {engineSummary,fillFormats,readEvents} from './models.js'
 import {planVideo,durations} from './plan.js'
 const $ = id => document.getElementById(id)
 
@@ -11,6 +11,7 @@ export function configureVideo(status,useDefault) {
   if (mp4 && useDefault) select.value = 'mp4'
   $('availability').textContent = [
     mp4 ? '' : 'MP4 ต้องใช้ FFmpeg พร้อม libx264',
+    engineSummary(status.telaEngine),
     telaIssue ? 'Tela AI · '+telaIssue : 'Tela · '+status.formats.map(f=>f.toUpperCase()).join(' / ')
   ].filter(Boolean).join(' · ')
 }

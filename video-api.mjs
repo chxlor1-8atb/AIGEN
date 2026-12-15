@@ -55,7 +55,7 @@ async function readOptions(req) {
   const format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
-    const {prompts,seed,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
+    const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
       span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
@@ -63,6 +63,8 @@ async function readOptions(req) {
     const schedule=episodePlan(seconds,cadence)
     if (!status.smoothModes.includes(smoothing) || plan.engine!=='tela' || cadence!==Number(form.get('seconds')) ||
         !Number.isInteger(seed) || seed<0 || seed>2000000000 ||
+        (shotSeeds!==undefined&&(!Array.isArray(shotSeeds)||shotSeeds.length!==schedule.shots.length||
+          shotSeeds.some(value=>!Number.isInteger(value)||value<0||value>2000000000)))||
         !Array.isArray(prompts) || prompts.length!==schedule.shots.length ||
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
     if(typeof retain!=='boolean'||!['auto','16gb','24gb','32gb','48gb'].includes(ram)||
@@ -79,7 +81,7 @@ async function readOptions(req) {
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={prompts,seed,schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
+    board={prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()

@@ -7,3 +7,10 @@
 /app/
 /tela-ui-settings.json
 /pipeline.local.json
+
+# Local model files and credentials
+/.tela/
+/.env
+/.env.*
+!/.env.example
+*.safetensors

@@ -1,6 +1,6 @@
 # AIGEN • โปรแกรมสร้างวิดีโอซีรีส์ในเครื่อง
 
-**[ดาวน์โหลด ZIP สาขา engine-local](https://github.com/chxlor1-8atb/AIGEN/archive/refs/heads/engine-local.zip)** · [คู่มือฉบับเต็ม](README.md) · [รายการตรวจที่ยังค้าง](TEST_PENDING.md)
+**[ดาวน์โหลด ZIP สาขา main](https://github.com/chxlor1-8atb/AIGEN/archive/refs/heads/main.zip)** · [คู่มือฉบับเต็ม](README.md) · [รายการตรวจที่ยังค้าง](TEST_PENDING.md)
 
 **Tela ใช้ [BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](LICENSES/Tela-Studio-MIT.txt)** อ่าน [ที่มาและเงื่อนไข](THIRD_PARTY.md) และ [ประกาศสิทธิ์](LICENSES/THIRD_PARTY_NOTICES.txt) ก่อนนำไปใช้หรือแจกจ่าย
 

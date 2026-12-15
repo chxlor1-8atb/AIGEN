@@ -57,7 +57,7 @@ async function install(){
 try{
   if(!/^(?:[1-9]|1[0-6])$/.test(jobs))throw Error('AIGEN_BUILD_JOBS must be an integer from 1 to 16.')
   if(!/^(native|\d{2,3}(;\d{2,3})*)$/.test(arch))throw Error('Use native or CUDA architecture numbers such as 86;89;120.')
-  if(!existsSync(join(source,'CMakeLists.txt')))throw Error('Missing vendor/tela/native. Extract the complete engine-local source archive.')
+  if(!existsSync(join(source,'CMakeLists.txt')))throw Error('Missing vendor/tela/native. Extract the complete main source archive.')
   cmake('-S',source,'-B',build,'-G','Ninja','-DCMAKE_BUILD_TYPE=Release',
     '-DCMAKE_CUDA_ARCHITECTURES='+arch,'-DTELA_TESTS=OFF','-DTELA_ROOFLINE_BENCH=OFF')
   cmake('--build',build,'--parallel',jobs,'--target','tela-cli','tela','tela_w4a4')

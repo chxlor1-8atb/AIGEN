@@ -2,7 +2,8 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {join} from 'node:path'
 import {writeFile} from 'node:fs/promises'
-import {refVariants,tela,variants} from './models.mjs'
+import {refVariants,variants} from './models.mjs'
+import {telaCommand} from './tela-engine.mjs'
 import {execute,finishEpisode} from './render.mjs'
 import {longTake} from './public/plan.js'
 import {writer} from './writer.mjs'
@@ -132,7 +133,7 @@ export async function renderH3({dir,mode,format,budget,seed,prompt,source,mask,p
     if(source)args.push(mode==='fl'?'--first-frame':'--ref',input)
   }
   report({label:'กำลังเรนเดอร์ด้วย MiniMax-H3'})
-  await execute(tela,args,signal,line=>{
+  await execute(telaCommand(),args,signal,line=>{
     const m=line.match(/phase=seq window=(\d+\/\d+) step=(\d+\/\d+)/)
     if(m)report({label:'ช่วง '+m[1]+' · ขั้น '+m[2]})
   })
