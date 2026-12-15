@@ -8,6 +8,7 @@ import {writer} from './writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
 types.set('/errors.js','text/javascript')
+types.set('/screening.js','text/javascript')
 types.set('/credits.html','text/html')
 const machine=new Promise(resolve=>execFile('nvidia-smi',['--query-gpu=driver_version','--format=csv,noheader'],{timeout:4000,windowsHide:true},(err,out)=>{
   const driver=out?.split('\n')[0].trim()

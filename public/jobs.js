@@ -1,3 +1,4 @@
+import {screening} from './screening.js'
 import {videoForm} from './video.js'
 import {timecode} from './plan.js'
 
@@ -82,6 +83,7 @@ function card(item){
       player.play().catch(()=>{})
     }
     controls.append(preview,a)
+    if(status==='done')screening(controls,a.href,seconds)
   }
   function button(label,action,field){
     const button=document.createElement('button')

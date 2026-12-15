@@ -1,0 +1,80 @@
+// Sample the saved MP4 only on request. A warning is not a rejection.
+export function screening(box,url,seconds){
+  const trigger=document.createElement('button')
+  trigger.textContent='ตรวจภาพย่อ'
+  box.append(trigger)
+  let controller
+  trigger.onclick=async()=>{
+    if(controller){controller.abort();return}
+    controller=new AbortController()
+    const {signal}=controller
+    trigger.textContent='หยุดตรวจ'
+    const clip=document.createElement('video')
+    clip.muted=true
+    clip.preload='metadata'
+    const canvas=document.createElement('canvas')
+    canvas.width=64
+    canvas.height=36
+    const ctx=canvas.getContext('2d',{willReadFrequently:true})
+    const report=document.createElement('p')
+    box.querySelector('.screening')?.remove()
+    report.className='screening'
+    box.append(report)
+    const wait=event=>new Promise((resolve,reject)=>{
+      const end=err=>{
+        clearTimeout(timer)
+        signal.removeEventListener('abort',fail)
+        clip.removeEventListener(event,ok)
+        clip.removeEventListener('error',fail)
+        if(err)reject(err)
+        else resolve()
+      }
+      const ok=()=>end(),fail=()=>end(Error('อ่านวิดีโอไม่ได้'))
+      const timer=setTimeout(fail,15000)
+      signal.addEventListener('abort',fail,{once:true})
+      clip.addEventListener(event,ok,{once:true})
+      clip.addEventListener('error',fail,{once:true})
+    })
+    try{
+      const ready=wait('loadedmetadata')
+      clip.src=url
+      await ready
+      const count=Math.min(60,Math.max(3,Math.ceil(seconds/2)))
+      let prev,mean
+      const flags=[]
+      for(let i=0;i<count;i++){
+        if(!box.isConnected||signal.aborted)return
+        report.textContent='ตรวจภาพ '+(i+1)+' / '+count
+        const t=.01+i*(seconds-.04)/(count-1)
+        const seek=wait('seeked')
+        clip.currentTime=t
+        await seek
+        ctx.drawImage(clip,0,0,64,36)
+        const data=ctx.getImageData(0,0,64,36).data
+        const frame=new Uint8Array(64*36)
+        let total=0,diff=0
+        for(let p=0;p<frame.length;p++){
+          const j=p*4
+          frame[p]=(data[j]*54+data[j+1]*183+data[j+2]*19)>>8
+          total+=frame[p]
+          if(prev)diff+=Math.abs(frame[p]-prev[p])
+        }
+        const avg=total/frame.length
+        const warning=avg<9?'ภาพมืด':prev&&diff/frame.length<1?'ภาพคล้ายเฟรมเดิม':Math.abs(avg-mean)>100?'แสงเปลี่ยนมาก':''
+        if(warning)flags.push(t.toFixed(1)+' วิ '+warning)
+        mean=avg
+        prev=frame
+      }
+      report.textContent='สุ่มตรวจ '+count+' ภาพ · '+(flags.join(' · ')||'ไม่พบสัญญาณในภาพตัวอย่าง')+' · ตรวจซ้ำด้วยตา อาจเป็นจังหวะตัดฉาก'
+    }catch(e){
+      if(!signal.aborted)window.aigenError('ตรวจภาพย่อ',{code:'MEDIA'})
+      report.textContent=signal.aborted?'หยุดตรวจแล้ว':e.message
+    }finally{
+      clip.removeAttribute('src')
+      clip.load()
+      if(signal.aborted)report.textContent='หยุดตรวจแล้ว'
+      trigger.textContent='ตรวจภาพย่อ'
+      controller=null
+    }
+  }
+}
