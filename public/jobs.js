@@ -143,6 +143,7 @@ export async function refresh(){
     if(current!==sequence)return
     onChange?.(items)
     compare(items)
+    renderCosts(items)
     const runs=items.filter(j=>j.end).sort((a,b)=>a.end.time-b.end.time)
     $('trend').hidden=!runs.length
     $('trendRows').textContent=runs.map(j=>{
@@ -301,12 +302,48 @@ function review(box,item){
     localStorage.setItem(key+'.'+i,input.checked?'1':'0')
     if(!input.checked)localStorage.removeItem(key)
     refresh()
+    renderCosts(lastJobs)
   })
   approve.onclick=()=>{
     localStorage.setItem(key,localStorage.getItem(key)==='1'?'0':'1')
     refresh()
+    renderCosts(lastJobs)
   }
   refresh()
   panel.append(approve)
   box.append(panel)
+}
+
+let lastJobs=[]
+function renderCosts(items){
+  lastJobs=items
+  const groups=new Map()
+  for(const j of items){
+    if(!j.resources||j.status==='running')continue
+    const group=JSON.stringify([j.series,j.seriesSeed])
+    if(!groups.has(group))groups.set(group,[])
+    groups.get(group).push(j)
+  }
+  $('cost').hidden=!groups.size
+  $('costRows').textContent=[...groups.values()].map(jobs=>{
+    const approved=new Map(),first=new Map()
+    let ms=0,peak=0,ram=0
+    for(const j of jobs){
+      if(!first.has(j.episode))first.set(j.episode,j)
+      ms+=j.previousMs||0
+      for(const r of Object.values(j.resources)){
+        ms+=r.ms
+        peak=Math.max(peak,r.vramMiB||0)
+        ram=Math.max(ram,r.ramMiB||0)
+      }
+      if(j.status==='done'&&localStorage.getItem('aigen.signoff.'+j.id+'.'+j.version)==='1')
+        approved.set(j.episode,j)
+    }
+    const seconds=[...approved.values()].reduce((sum,j)=>sum+j.seconds,0)
+    const passed=[...first.values()].filter(j=>j.version===1&&j.status==='done'&&
+      localStorage.getItem('aigen.signoff.'+j.id+'.1')==='1').length
+    return (jobs[0].series||'ซีรีส์')+' · อนุมัติ '+approved.size+'/'+first.size+' ตอน · รุ่นแรกที่อนุมัติ '+passed+'/'+first.size+
+      ' · '+(seconds?(ms/1000/seconds).toFixed(2)+' นาทีประมวลผล / นาทีวิดีโอ':'รออนุมัติ')+
+      ' · สูงสุดที่พบ RAM '+(ram||'—')+' / VRAM '+(peak||'—')+' MiB'
+  }).join('\n')
 }
