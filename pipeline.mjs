@@ -64,15 +64,7 @@ async function script(board,signal){
     return lines
   }finally{
     await releaseWriter(true)
-    const tag=writer.includes(':')?writer:writer+':latest'
-    for(let i=0;i<20;i++){
-      const response=await fetch('http://127.0.0.1:11434/api/ps',{signal:AbortSignal.timeout(3000)})
-      if(!response.ok)throw Error('อ่านสถานะ Ollama ไม่ได้')
-      const {models}=await response.json()
-      if(!models.some(m=>[writer,tag].includes(m.name)||[writer,tag].includes(m.model)))break
-      if(i===19)throw Error('Ollama ยังไม่คืนโมเดลเขียนบท')
-      await new Promise(r=>setTimeout(r,500))
-    }
+
   }
 }
 

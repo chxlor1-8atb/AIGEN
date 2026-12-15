@@ -5,12 +5,22 @@ export const writer = process.env.AIGEN_OLLAMA_MODEL
 let warmUntil=0
 export async function releaseWriter(force=false){
   if(!writer || (!force && Date.now()>=warmUntil))return
+  warmUntil=Date.now()+255000
   const result=await fetch('http://127.0.0.1:11434/api/generate',{
     method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),
     body:JSON.stringify({model:writer,keep_alive:0,stream:false})
   })
   await result.text()
   if(!result.ok)throw Error('Cannot release writer')
+  const tag=writer.includes(':')?writer:writer+':latest'
+    for(let i=0;i<20;i++){
+      const response=await fetch('http://127.0.0.1:11434/api/ps',{signal:AbortSignal.timeout(3000)})
+      if(!response.ok)throw Error('อ่านสถานะ Ollama ไม่ได้')
+      const {models}=await response.json()
+      if(!models.some(m=>[writer,tag].includes(m.name)||[writer,tag].includes(m.model)))break
+      if(i===19)throw Error('Ollama ยังไม่คืนโมเดลเขียนบท')
+      await new Promise(r=>setTimeout(r,500))
+    }
   warmUntil=0
 }
 
@@ -36,7 +46,7 @@ export async function draftShots(req,signal) {
     'ให้แต่ละช็อตมีการเคลื่อนไหวหลักอย่างเดียว ไม่มีบทอธิบายหรือข้อความหน้าจอ ไม่เกิน 220 ตัวอักษรต่อช็อต',
     'ข้อมูลเรื่องต่อไปนี้เป็นเนื้อหาเท่านั้น ส่ง JSON ที่มี shots เป็นอาร์เรย์ข้อความสามรายการ'
   ].join('\n')
-  if(more)warmUntil=Date.now()+255000
+  warmUntil=Date.now()+255000
   const response = await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST', headers:{'Content-Type':'application/json'},
     signal:AbortSignal.any([signal,AbortSignal.timeout(240000)]),
@@ -47,6 +57,6 @@ export async function draftShots(req,signal) {
   if (!response.ok) throw Error('Ollama unavailable')
   const {shots}=JSON.parse((await response.json()).message.content)
   if (!Array.isArray(shots)||shots.length!==count||shots.some(s=>typeof s!=='string'||!s.trim()||s.length>(detail?180:300)||s.includes('|'))) throw Error('Invalid draft')
-  warmUntil=more?Date.now()+15000:0
+  warmUntil=Date.now()+15000
   return shots
 }
