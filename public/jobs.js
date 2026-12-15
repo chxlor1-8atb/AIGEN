@@ -36,6 +36,7 @@ function card(item){
     (item.previousVersion?' รุ่น '+item.previousVersion:''))
   add('small',format.toUpperCase()+' · '+done+' / '+total+' ช็อต · ชุดละ '+batch+
     (item.budget?.endsWith('b')?' · VRAM '+item.budget:''))
+  if(item.oomCount)add('small','VRAM ไม่พอ '+item.oomCount+' ครั้ง · จำกัดการลองใหม่ที่ '+item.adaptiveCap+' · คงโมเดลและความละเอียดเดิม')
   if(item.resources){
     const labels={prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
     const panel=add('details','')

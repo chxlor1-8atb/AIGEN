@@ -135,7 +135,12 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       catch(err){
         const lower=fallbackBudget(budget)
         if(input.budget!=='adaptive'||err.code!=='GPU_OOM'||!lower||signal.aborted)throw err
-        const fresh=await inspect()
+        // Preserve the safe ceiling even if a second application just took the GPU.
+        await commit({adaptiveCap:lower,oomCount:(job.oomCount||0)+1})
+        signal.throwIfAborted()
+        const fresh=board.pipeline?await waitForGpu(signal,inspect):await inspect()
+        if(fresh.telaIssue||!fresh.formats.includes(format)||(picture.audio&&!fresh.audioVae))
+          throw Error('โมเดลเดิมไม่พร้อม กรุณาตรวจ Tela ก่อนทำต่อ')
         const available=chooseBudget('adaptive',fresh)
         budget=adaptiveCap=parseInt(available)<parseInt(lower)?available:lower
         // Persist before retry so a pause or second OOM cannot lose the cap.
