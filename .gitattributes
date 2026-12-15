@@ -1,0 +1,4 @@
+/downloads/ export-ignore
+/downloads/*.exe binary
+/downloads/*.zip binary
+/packaging/windows/*.cmd text eol=crlf

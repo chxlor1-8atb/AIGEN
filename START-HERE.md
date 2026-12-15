@@ -4,7 +4,11 @@
 
 **Tela ใช้ [BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](LICENSES/Tela-Studio-MIT.txt)** อ่าน [ที่มาและเงื่อนไข](THIRD_PARTY.md) และ [ประกาศสิทธิ์](LICENSES/THIRD_PARTY_NOTICES.txt) ก่อนนำไปใช้หรือแจกจ่าย
 
-## เปิดโปรแกรม
+## ติดตั้งบน Windows 10/11 x64
+
+[ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) ทั้งสองแบบยังต้องเตรียมเอนจินและโมเดลแยกสำหรับงาน AI ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
+
+## เปิดโปรแกรมจากซอร์ส
 
 1. แตก ZIP ทั้งโฟลเดอร์ในตำแหน่งที่เขียนไฟล์ได้ เช่น `C:\Dev\AIGEN` แล้วติดตั้ง [Node.js](https://nodejs.org/) รุ่น 22.7 ขึ้นไป
 2. บน Windows ดับเบิลคลิก **AIGEN.cmd** บน Linux ใช้ `npm start` หรือ `node start.mjs` จากโฟลเดอร์นี้ ไม่มีแพ็กเกจ npm ที่ต้องดาวน์โหลด
