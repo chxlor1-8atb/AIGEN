@@ -134,7 +134,9 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       catch(err){
         const lower=fallbackBudget(budget)
         if(input.budget!=='adaptive'||err.code!=='GPU_OOM'||!lower||signal.aborted)throw err
-        budget=adaptiveCap=lower
+        const fresh=await inspect()
+        const available=chooseBudget('adaptive',fresh)
+        budget=adaptiveCap=parseInt(available)<parseInt(lower)?available:lower
         // Persist before retry so a pause or second OOM cannot lose the cap.
         await commit({adaptiveCap,budget})
         progress(label+' · ลดงบ VRAM แล้วลองอีกครั้ง',budget)

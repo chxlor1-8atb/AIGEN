@@ -208,11 +208,16 @@ export async function videoRequest(req,res) {
       const found=await originals.attach(board.sourceId,options,dir).catch(()=>false)
       if(!found)return report({error:'ต้นฉบับหมดอายุหรือข้อมูลการสร้างเปลี่ยนไป กรุณาสร้างตอนใหม่'})
     }else{
-      if(board){
+      if(board||options.mode||options.plan?.engine==='tela'){
         report({label:'ตรวจโมเดลและหน่วยความจำก่อนเริ่มงาน'})
-        const info=await modelStatus()
-        if(info.telaIssue||!info.formats.includes(options.format)||(board.picture.audio&&!info.audioVae))
-          return report({error:info.telaIssue||'ตรวจโมเดลและ Audio VAE แล้วเปิดเซิร์ฟเวอร์ใหม่'})
+        const latest=await modelStatus()
+        const info=options.mode&&options.mode!=='fl'?latest.ref:latest
+        const still=options.output==='image.png'
+        if(!info?.formats.includes(options.format)||!info.textEncoder||
+           !(still?info.imageVae:info.videoVae)||((board?.picture.audio||options.audio)&&!info.audioVae))
+          return report({code:'MODEL',error:latest.telaIssue||'ตรวจโมเดลและ VAE ที่เลือกก่อนเริ่มงาน'})
+        if(options.budget==='auto'&&Number.isFinite(info.vramFreeMiB)&&!process.env.TELA_VRAM_BUDGET&&!board)
+          options.budget='adaptive'
         try{options.budget=chooseBudget(options.budget,info)}
         catch(err){return report({site:errorSite(err),code:errorCode(err),error:err.message})}
         report({memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB,budget:options.budget}})
