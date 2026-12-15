@@ -41,7 +41,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     }
     return {oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
-      hasOpening:!!job.openingHash,done:job.hashes.length}
+      reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
   let active,closed=false,ready,pending=Promise.resolve()
   async function load(){
@@ -240,6 +240,16 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
+      if(id&&action==='reference'&&req.method==='GET'){
+        const image=await change(async()=>{
+          const job=jobs.get(id)
+          if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
+          const file=job.hasImage?'opening.png':job.openingHash?'continuation.png':job['scene.png']?'scene.png':null
+          if(!file)throw failure('ไม่มีภาพเปิด',404)
+          return readFile(join(folder(id),file))
+        })
+        return res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'}).end(image)
+      }
       if(id&&action==='history'&&req.method==='GET'){
         const report=await change(async()=>{
           const job=jobs.get(id)

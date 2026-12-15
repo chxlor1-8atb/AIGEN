@@ -83,7 +83,10 @@ function card(item){
       player.play().catch(()=>{})
     }
     controls.append(preview,a)
-    if(status==='done')screening(controls,a.href,seconds)
+    if(status==='done'){
+      screening(controls,a.href,seconds)
+      review(box,item)
+    }
   }
   function button(label,action,field){
     const button=document.createElement('button')
@@ -244,4 +247,58 @@ function compare(items){
     panel.append(restore)
     box.append(panel)
   }
+}
+
+function review(box,item){
+  const panel=document.createElement('details')
+  const summary=document.createElement('summary')
+  summary.textContent='ตรวจความต่อเนื่อง · รุ่น '+item.version
+  panel.append(summary)
+  if(item.reference){
+    const img=document.createElement('img')
+    img.alt='ภาพอ้างอิงตอนเปิด'
+    img.style.cssText='max-width:100%;max-height:240px;display:block'
+    panel.append(img)
+    panel.ontoggle=async()=>{
+      if(!panel.open){img.removeAttribute('src');return}
+      try{
+        const response=await fetch('/api/jobs/'+item.id+'/reference',{headers:{'X-Aigen-Queue':token()}})
+        if(!response.ok)throw Error()
+        const blob=await response.blob()
+        if(!panel.open||!panel.isConnected)return
+        const url=URL.createObjectURL(blob)
+        img.onload=img.onerror=()=>URL.revokeObjectURL(url)
+        img.src=url
+      }catch{img.alt='โหลดภาพเปิดไม่ได้'}
+    }
+  }else panel.append('งานนี้ไม่มีภาพเปิด ให้ตรวจเทียบกับต้นฉบับด้วยตนเอง')
+  const key='aigen.signoff.'+item.id+'.'+item.version
+  const checks=['ใบหน้าและทรงผม','เสื้อผ้าและสี','เครื่องหมายและของติดตัว','ภาพ เสียง และรอยต่อ'].map((text,i)=>{
+    const label=document.createElement('label')
+    const input=document.createElement('input')
+    input.type='checkbox'
+    input.checked=localStorage.getItem(key+'.'+i)==='1'
+    label.append(input,' '+text)
+    panel.append(label)
+    return input
+  })
+  const approve=document.createElement('button')
+  const refresh=()=>{
+    const approved=localStorage.getItem(key)==='1'
+    approve.disabled=!checks.every(c=>c.checked)
+    approve.textContent=approved?'ถอนการอนุมัติวิดีโอ':'อนุมัติวิดีโอรุ่นนี้'
+    summary.textContent='ตรวจความต่อเนื่อง · รุ่น '+item.version+(approved?' · อนุมัติแล้ว':' · รอตรวจ')
+  }
+  checks.forEach((input,i)=>input.onchange=()=>{
+    localStorage.setItem(key+'.'+i,input.checked?'1':'0')
+    if(!input.checked)localStorage.removeItem(key)
+    refresh()
+  })
+  approve.onclick=()=>{
+    localStorage.setItem(key,localStorage.getItem(key)==='1'?'0':'1')
+    refresh()
+  }
+  refresh()
+  panel.append(approve)
+  box.append(panel)
 }
