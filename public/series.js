@@ -126,10 +126,15 @@ function issues(state=assess(project,index),text=shotText(project,index,state)){
 }
 
 let inventory=[]
-function update(){
+let lastState,lastEpisode
+const editSamples=[]
+function update(textOnly=false){
   $('name').textContent=project.title
   $('arcTitle').textContent=ep().arc
-  const state=assess(project,index)
+  // Only prompt and camera edits can reuse inventory, points and validation state.
+  const state=textOnly&&lastEpisode===ep()?lastState:assess(project,index)
+  lastEpisode=ep()
+  lastState=state
   const {before,after}=state
   const text=shotText(project,index,state)
   $('level').textContent='ขั้น '+before.level+' → '+after.level
@@ -210,11 +215,18 @@ async function openEpisode(i){
   update()
 }
 
-function record(){
+function record(textOnly=false){
+  const start=performance.now()
   timingUndo=null
   if(original)clearSource()
-  if(!update().length)persist(index)
+  if(!update(textOnly).length)persist(index)
   else {library?.dirty(ep());saveSequence++;$('stored').textContent='มีข้อขัดแย้ง · ยังไม่บันทึก'}
+  editSamples.push(performance.now()-start)
+  if(editSamples.length>100)editSamples.shift()
+  if(editSamples.length%10===0){
+    const ordered=[...editSamples].sort((a,b)=>a-b)
+    $('editSpeed').textContent='เวลาประมวลผลการแก้ไข P95 · '+ordered[Math.ceil(ordered.length*.95)-1].toFixed(1)+' ms · '+ordered.length+' ครั้งล่าสุด'
+  }
 }
 for(const k of globalFields)$(k).oninput=()=>{
   project[k]=k==='seed'?$(k).valueAsNumber:$(k).value
@@ -228,11 +240,11 @@ for(const k of episodeFields)$(k).oninput=()=>{
 }
 for(let j=0;j<3;j++)$('s'+j).oninput=()=>{
   ep().shots[j]=$('s'+j).value
-  record()
+  record(true)
 }
 $('direction').oninput=()=>{
   setShotDirection(ep(),$('shotList').selectedIndex,$('direction').value)
-  record()
+  record(true)
 }
 $('shotList').onchange=showShot
 $('arcList').onchange=()=>openEpisode(Number($('arcList').value))
