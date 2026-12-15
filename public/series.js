@@ -510,7 +510,7 @@ function showSource(){
     new Date(original.expires).toLocaleTimeString('th-TH'):''
 }
 $('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
-$('span').onchange=()=>{localStorage.setItem('aigen.span',$('span').value);clearSource();showWindows()}
+$('span').onchange=()=>{clearSource();showWindows()}
 
 function showPicture(){
   const batch=$('batch')
@@ -557,12 +557,35 @@ $('smoothing').onchange=()=>{
   smoothHint()
   update()
 }
+const tuningFields=['budget','span','ram']
+function profileKey(){
+  return 'aigen.profile.'+JSON.stringify([status.gpu,status.compute,status.vramTotalMiB,status.machine,status.driver,status.telaEngine?.version,$('format').value])
+}
+function applyProfile(reset=false){
+  const key=profileKey()
+  const previous=localStorage.getItem('aigen.previous.'+$('format').value)
+  if(reset)localStorage.removeItem(key)
+  let saved
+  try{if(status.machine?.driver)saved=JSON.parse(localStorage.getItem(key))}catch{}
+  const defaults={budget:'adaptive',ram:'auto',span:status.vramTotalMiB<=8192?'73':'90'}
+  for(const id of tuningFields){
+    const value=saved?.[id]
+    $(id).value=Array.from($(id).options).some(o=>o.value===value)?value:defaults[id]
+  }
+  $('profileHint').textContent=saved?'ใช้โปรไฟล์ของ GPU และโมเดลนี้':
+    !status.machine?.driver?'อ่านรุ่นไดรเวอร์ไม่ได้ ใช้ค่าอัตโนมัติ':previous&&previous!==key?'เครื่องหรือไดรเวอร์เปลี่ยน กรุณาวัดผลใหม่ก่อนจูน':'ใช้ค่าอัตโนมัติ'
+  $('budgetHint').hidden=$('budget').value!=='adaptive'
+  showWindows()
+}
+for(const id of tuningFields)$(id).addEventListener('change',()=>{
+  if(!status.machine?.driver||!$('format').value)return
+  localStorage.setItem(profileKey(),JSON.stringify(Object.fromEntries(tuningFields.map(k=>[k,$(k).value]))))
+  localStorage.setItem('aigen.previous.'+$('format').value,profileKey())
+  $('profileHint').textContent='บันทึกงบและช่วงเฟรมสำหรับเครื่องและโมเดลนี้แล้ว'
+})
+$('resetProfile').onclick=()=>{clearSource();applyProfile(true)}
 function configure(data){
   status=data
-  const span=localStorage.getItem('aigen.span')
-  const smallGPU=data.vramTotalMiB>0&&data.vramTotalMiB<=8192
-  $('span').value=['73','90','107'].includes(span)?span:smallGPU?'73':'90'
-  showWindows()
   $('pipeline').disabled=!data.pipeline?.configured||!data.audioExport||!!data.telaIssue
   if($('pipeline').disabled)$('pipeline').checked=false
   $('pipelineHint').textContent=data.pipeline?.issue||data.telaIssue||(data.pipeline?.imageIssue?'พาธ SDXL ไม่ครบ ให้ใช้ภาพเปิดหรือลบการตั้งค่า imagePython, sdxl และ lora':!data.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'พบพาธที่ตั้งค่าไว้ ยังต้องตรวจรุ่นโมเดลและ Python บนเครื่องจริง')
@@ -589,7 +612,8 @@ function configure(data){
       data.telaIssue&&'ระหว่างจัดเตรียมเครื่อง คุณเขียนบทและบันทึกสตอรีบอร์ดได้'].filter(Boolean).join(' · ')
   fillFormats($('format'),data)
   const chooseFormat=$('format').onchange
-  $('format').onchange=()=>{clearSource();chooseFormat()}
+  $('format').onchange=()=>{clearSource();chooseFormat();applyProfile()}
+  applyProfile()
   $('format').disabled=!data.formats?.length
   $('convert').disabled=!data.canConvert
   $('convert').textContent=data.target?'แปลง INT8 เป็น '+data.target.toUpperCase():'แปลงตาม GPU'

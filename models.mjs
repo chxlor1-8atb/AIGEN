@@ -57,7 +57,7 @@ async function inspect({gpu,media,models,host},files=variants) {
   const missing=[!formats.length&&'MiniMax-H3 '+family,!textEncoder&&'Qwen3-VL text encoder',!videoVae&&'Video VAE'].filter(Boolean)
   const telaIssue = assets && formats.length ? '' : 'ยังขาด '+missing.join(', ')
   const status = {formats,target,textEncoder,videoVae,audioVae,imageVae,gpu:gpu.name,telaIssue,canConvert:false,
-    vramFreeMiB:gpu.vram_free_mb,vramTotalMiB:gpu.vram_total_mb,ramAvailableMiB:host?.ram_avail_mb}
+    driver:gpu.driver_version,compute:gpu.cc,vramFreeMiB:gpu.vram_free_mb,vramTotalMiB:gpu.vram_total_mb,ramAvailableMiB:host?.ram_avail_mb}
   if (!target) return {status:{...status,reason:'GPU นี้อยู่นอกรุ่นที่รองรับการแปลงอัตโนมัติ'}}
   if (formats.includes(target)) return {status:{...status,reason:'พบไฟล์ '+target.toUpperCase()+' แล้ว'}}
   if (!formats.includes('int8')) return {status:{...status,reason:'ต้องมีต้นฉบับ INT8 ConvRot'}}

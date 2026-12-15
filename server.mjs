@@ -1,3 +1,5 @@
+import {execFile} from 'node:child_process'
+import {totalmem,arch} from 'node:os'
 import {pipelineStatus} from './pipeline.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
@@ -7,6 +9,10 @@ const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascr
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
 types.set('/errors.js','text/javascript')
 types.set('/credits.html','text/html')
+const machine=new Promise(resolve=>execFile('nvidia-smi',['--query-gpu=driver_version','--format=csv,noheader'],{timeout:4000,windowsHide:true},(err,out)=>{
+  const driver=out?.split('\n')[0].trim()
+  resolve({driver:!err&&/^[0-9.]+$/.test(driver)?driver:null,ram:Math.round(totalmem()/1073741824),arch:arch()})
+}))
 const key=process.env.OPENAI_API_KEY
 const licenses=new Set(['Tela-BUSL-1.1.txt','Tela-Studio-MIT.txt','THIRD_PARTY_NOTICES.txt','Apache-2.0.txt','LGPL-2.1.txt'].map(file=>'/LICENSES/'+file))
 export const server=createServer(async(req,res)=>{
@@ -15,7 +21,7 @@ export const server=createServer(async(req,res)=>{
  try{
   if(licenses.has(path))return send(200,'text/plain; charset=utf-8',await readFile(new URL('.'+path,import.meta.url)))
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
-  if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,pipeline:await pipelineStatus(),...await engines}))
+  if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,machine:await machine,pipeline:await pipelineStatus(),...await engines}))
   if(['/api/convert','/api/convert-ref','/api/h3-prompt','/api/draft','/api/release-writer','/api/video','/api/jobs'].includes(path)||path.startsWith('/api/jobs/')||path.startsWith('/api/video/')||path.startsWith('/api/source/'))return await videoRequest(req,res)
   if(path!=='/api/image'||!key)return send(404,'text/plain','Unavailable')
   if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']!=='same-origin')return send(403,'text/plain','Forbidden')
