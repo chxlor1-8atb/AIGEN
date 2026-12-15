@@ -1,1 +1,5 @@
 /.aigen-queue/
+
+# Local builds and installed runtimes
+/.build/
+/.runtime/

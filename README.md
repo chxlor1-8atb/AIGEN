@@ -1,5 +1,7 @@
 # AIGEN Studio
 
+> ชุดซอร์สสำหรับพัฒนาในเครื่อง มี [Tela ภายใต้ BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ [Tela Studio ภายใต้ MIT](LICENSES/Tela-Studio-MIT.txt) อ่าน [แหล่งที่มาและข้อกำหนด](THIRD_PARTY.md) ก่อนนำไปใช้หรือแจกจ่าย โปรแกรมยังใช้คำสั่ง Tela ตามการตั้งค่าเดิม
+
 ใช้ Node.js 22.7 ขึ้นไป รัน `node server.mjs` ในโฟลเดอร์โปรเจกต์ แล้วเปิด `http://127.0.0.1:3000` ใน Chrome ไม่ต้องติดตั้งแพ็กเกจ npm
 
 ## MiniMax H3 รุ่นทดลอง

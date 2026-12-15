@@ -1,0 +1,2 @@
+# keep the launcher byte-exact (CRLF + UTF-8)
+*.bat -text
