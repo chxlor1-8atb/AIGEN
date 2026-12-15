@@ -175,6 +175,24 @@ function compare(items){
   if(box.dataset.key===key)return
   box.dataset.key=key
   box.replaceChildren()
+  for(const group of new Set(done.map(j=>j.windowGroup).filter(Boolean))){
+    const jobs=done.filter(j=>j.windowGroup===group&&j.resources.tela?.ms).sort((a,b)=>a.resources.tela.ms-b.resources.tela.ms)
+    if(new Set(jobs.map(j=>j.span)).size<2)continue
+    const panel=document.createElement('details')
+    const title=document.createElement('summary')
+    title.textContent='เทียบช่วงเฟรม · ตอน '+jobs[0].episode+' · '+jobs[0].format.toUpperCase()+' · เรียงตามเวลา Tela'
+    panel.append(title)
+    for(const job of jobs){
+      const stats=document.createElement('p')
+      const {ms,vramMiB}=job.resources.tela
+      stats.textContent=job.span+' เฟรม × '+job.windows+' ช่วง · '+(ms/1000).toFixed(1)+' วิ · VRAM ทั้งเครื่อง '+(vramMiB?vramMiB+' MiB':'ไม่มีข้อมูล')
+      const use=document.createElement('button')
+      use.textContent='เลือก '+job.span+' เฟรมสำหรับงานถัดไป'
+      use.onclick=()=>{$('span').value=String(job.span);$('span').dispatchEvent(new Event('change'))}
+      panel.append(stats,use)
+    }
+    box.append(panel)
+  }
   for(const item of done){
     const base=done.find(j=>j.comparison===item.comparison&&j.format==='int8')
     if(!base||item.format==='int8')continue
