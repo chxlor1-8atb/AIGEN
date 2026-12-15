@@ -36,6 +36,19 @@ function card(item){
     (item.previousVersion?' รุ่น '+item.previousVersion:''))
   add('small',format.toUpperCase()+' · '+done+' / '+total+' ช็อต · ชุดละ '+batch+
     (item.budget?.endsWith('b')?' · VRAM '+item.budget:''))
+  if(item.resources){
+    const labels={prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
+    const panel=add('details','')
+    const summary=document.createElement('summary')
+    summary.textContent='เวลาและหน่วยความจำแต่ละขั้น'
+    panel.append(summary)
+    for(const [name,r] of Object.entries(item.resources)){
+      const line=document.createElement('small')
+      line.textContent=(labels[name]||name)+' · '+(r.ms/1000).toFixed(1)+' วิ · RAM '+r.ramMiB+' MiB · VRAM '+(r.vramMiB==null?'ไม่มีข้อมูล':r.vramMiB+' MiB')
+      panel.append(line)
+    }
+    panel.append('ค่าสูงสุดจากตัวอย่างทั้งเครื่องทุก 3 วินาที รวมโปรแกรมอื่น อาจพลาดช่วงสั้น')
+  }
   const bar=add('progress','')
   bar.max=total
   bar.value=done

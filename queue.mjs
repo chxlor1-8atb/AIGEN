@@ -1,3 +1,4 @@
+import {monitor} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {mkdir,open,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
@@ -38,7 +39,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -86,12 +87,14 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
   }
   async function run(job,signal){
     const dir=folder(job.id)
+    const meter=monitor(job.repair!==null&&job.status==='running'&&!job.repaired?{}:job.resources)
     const commit=async patch=>{
-      const next={...job,...patch}
+      const next={...job,resources:meter.snapshot(),...patch}
       await save(dir,next)
       Object.assign(job,next)
     }
-    const progress=(message,budget)=>{
+    const progress=(message,budget,stage)=>{
+      meter.stage(stage)
       job.message=message
       if(budget)job.budget=budget
     }
@@ -121,6 +124,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const message=/[ก-๙]/.test(err.message)?err.message:'ตรวจ Tela, FFmpeg และพื้นที่ดิสก์ แล้วกดทำต่อ'
       patch=signal.aborted?{status:'paused',message:'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
     }
+    patch.resources=meter.stop()
     try{await commit(patch)}
     catch(err){
       Object.assign(job,{status:'failed',failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now(),message:'บันทึกสถานะไม่สำเร็จ ตรวจพื้นที่ดิสก์'})

@@ -81,7 +81,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   const c=await config(!!input.image||!!job['scene.png']),{board,plan}=input
   const path=name=>join(dir,name)
   const run=async(stage,label,...args)=>{
-    progress(label)
+    progress(label,undefined,stage)
     if(stage!=='scale')await waitForGpu(signal)
     try{await execute(c[stage+'Python'],[driver,stage,dir,...args],signal,()=>{})}
     catch(err){if(signal.aborted)throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
@@ -97,7 +97,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   }
   await releaseWriter()
   await save('dialogue.json',async file=>{
-    progress('1/5 · เขียนบทจีนและไทย')
+    progress('1/5 · เขียนบทจีนและไทย',undefined,'writer')
     await waitForGpu(signal)
     await writeFile(file,JSON.stringify(await script(board,signal)))
   })

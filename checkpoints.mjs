@@ -126,6 +126,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         prompts:board.prompts.slice(start,end),schedule:{shots:group}}
       const label=(board.pipeline?'3/5 · Tela · ':'')+'ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
       const run=async()=>{
+        progress(label,budget,'tela')
         const report=e=>progress(label+' · '+e.label,budget)
         await render({dir:work,plan,signal,report,image:start>0||!!input.image,lastFrame,
           budget,format,board:part})
@@ -144,7 +145,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         await clean(join(work,'video.mp4'))
         await run()
       }
-      progress('ตรวจเฟรม · '+label,budget)
+      progress('ตรวจเฟรม · '+label,budget,'verify')
       let parts
       try{parts=await split(work,group,plan,picture.audio,signal)}
       catch(err){
@@ -172,6 +173,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     if(!finishPipeline)await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
     // Decode the playlist as one stream. Interpolate and encode exactly once.
     if(finishPipeline)await finishPipeline()
+    progress('ส่งออก 60 fps',job.budget,'export')
     await finishEpisode(dir,schedule,board.smoothing,signal,
       n=>progress('ส่งออก 60 fps · '+Math.floor(n*100)+'%',job.budget),finishPipeline?{...picture,audio:true,voiceTrack:true}:picture,undefined,!finishPipeline)
     signal.throwIfAborted()
