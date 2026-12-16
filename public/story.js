@@ -128,8 +128,12 @@ export function context(p,i){
   const roles=[...new Set(slots)].map(slot=>p.cast?.[slot]).filter(Boolean)
   const focus=[e.event,e.place,e.arc,e.fact,...roles.map(c=>c.name)].join(' ')
   const required=new Set(e.requires?.map(c=>c.key))
-  const memory=memoryBefore(p,i).sort((a,b)=>Number(required.has(b.key))-Number(required.has(a.key))||
-    Number(focus.includes(b.key))-Number(focus.includes(a.key))).slice(0,12)
+  const ranked=[[],[],[]]
+  for(const fact of memoryBefore(p,i)){
+    const group=ranked[required.has(fact.key)?0:focus.includes(fact.key)?1:2]
+    if(group.length<12)group.push(fact)
+  }
+  const memory=ranked.flat().slice(0,12)
   const cast=roles.map(({name,history,relation})=>({name,history,relation}))
   return {...(e.manuscript?{manuscript:e.manuscript}:{}),...(memory.length?{memoryBefore:memory}:{}),...(e.memory?.length?{updatesAtEnd:e.memory}:{}),
     ...(cast.length?{cast}:{}),title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,

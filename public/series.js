@@ -112,15 +112,22 @@ $('scrubber').oninput=()=>{
   $('shotList').selectedIndex=$('scrubber').valueAsNumber-1
   showShot()
 }
+$('memoryPanel').ontoggle=showMemory
+$('memoryQuery').oninput=showMemory
 function showMemory(){
-  const before=memoryBefore(project,index)
+  if(!$('memoryPanel').open)return
+  const all=memoryBefore(project,index)
+  const query=$('memoryQuery').value.trim().toLowerCase()
+  const matches=query?all.filter(c=>c.key.toLowerCase().includes(query)||c.value.toLowerCase().includes(query)):all
+  const before=matches.slice(0,80)
+  $('memoryCount').textContent='แสดง '+before.length+' จาก '+matches.length+' หัวข้อที่พบ'
   const required=ep().requires||[]
   const options=before.filter(c=>!required.some(item=>item.key===c.key))
   $('requiredKey').replaceChildren(...options.map(c=>new Option(c.key+' · '+c.value,c.key)))
   $('pinFact').disabled=!options.length||required.length>=12
   $('requirements').replaceChildren()
   for(const {key,value} of required){
-    const active=before.find(c=>c.key===key)
+    const active=all.find(c=>c.key===key)
     const row=document.createElement('p')
     row.textContent=(active?.value===value?'✓ ':'⚠ ')+key+' · '+value+' '
     const remove=document.createElement('button')
@@ -164,7 +171,7 @@ $('pinFact').onclick=()=>{
   if(locked())return
   const selected=memoryBefore(project,index).find(c=>c.key===$('requiredKey').value)
   if(!selected)return
-  const required=ep().requires??=[]
+  const required=(ep().requires??=[])
   if(required.length>=12||required.some(c=>c.key===selected.key))return
   required.push({key:selected.key,value:selected.value})
   showMemory()
@@ -381,7 +388,7 @@ async function openEpisode(i){
   $('prior').textContent=i?endingFor(project.episodes[i-1]):'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
   $('canon').disabled=project.approved>0
   castMenu()
-  $('memoryKey').value=$('memoryValue').value=''
+  $('memoryQuery').value=$('memoryKey').value=$('memoryValue').value=''
   showMemory()
   for(const k of ['timing','script','shots','direction'])$(k).disabled=locked()
   $('avatar').hidden=$('remove').hidden=!project.reference
