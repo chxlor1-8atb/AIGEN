@@ -54,14 +54,24 @@ async function wanShot({dir,plan,board,image,signal,report}){
   const seed=board.shotSeeds?.[0]??board.seed
   const files=[]
   let anchor=image?await readFile(join(dir,'source.png')):undefined
-  for(let offset=0;offset<total;offset+=80){
+  let compact=false
+  for(let offset=0;offset<total;){
+    const limit=compact?32:80
     signal.throwIfAborted()
-    const frames=Math.min(80,total-offset)
+    const frames=Math.min(limit,total-offset)
     const skip=anchor?1:0
     const sourceFrames=Math.max(5,4*Math.ceil((frames+skip-1)/4)+1)
-    await renderWan({dir,plan:{...plan,frames,sourceFrames,fps:24,engine:'wan'},
+    try{
+      await renderWan({dir,compact,onPressure:()=>{compact=true},plan:{...plan,frames,sourceFrames,fps:24,engine:'wan'},
       signal,text:board.prompts[0],image:anchor,seed:(seed+offset)%2000000001,skip,
-      report:e=>report({label:'ช่วง '+(files.length+1)+' / '+Math.ceil(total/80)+' · '+e.label})})
+      report:e=>report({label:'เฟรม '+(offset+1)+'–'+(offset+frames)+' / '+total+' · '+e.label})})
+    }catch(err){
+      if(signal.aborted||err.code!=='GPU_OOM'||frames<=32)throw err
+      compact=true
+      report({label:'ลดช่วง Wan เหลือ 32 เฟรม โดยเก็บช่วงที่สำเร็จไว้'})
+      continue
+    }
+    offset+=frames
     const file='wan-'+files.length+'.mp4'
     const path=join(dir,file)
     await rename(join(dir,'video.mp4'),path)
@@ -69,7 +79,7 @@ async function wanShot({dir,plan,board,image,signal,report}){
     if(Number(stream.nb_frames)!==frames||stream.width!==plan.width||stream.height!==plan.height)
       throw Error('จำนวนเฟรมหรือขนาดจาก ComfyUI ไม่ตรงกับแผน')
     files.push(file)
-    if(offset+frames<total){
+    if(offset<total){
       const png=join(dir,'anchor-'+offset+'.png')
       await frame(path,frames-1,png,signal)
       anchor=await readFile(png)

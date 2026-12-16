@@ -80,9 +80,25 @@ export async function comfyStatus(){
 }
 export function renderWan(options){
  options.report({label:'กำลังเตรียม ComfyUI ในเครื่อง'})
- return withComfy(()=>runWan(options))
+ return withComfy(async()=>{
+   const {signal,report}=options
+   const seed=options.seed??randomInt(2000000000)
+   const stats=await call('/system_stats',signal).catch(()=>null)
+   const gpu=stats?.devices?.find(d=>d.type==='cuda')
+   const mib=1024*1024
+   const low=gpu&&(gpu.vram_total<=8192*mib||gpu.vram_free<5120*mib)
+   const level=options.compact?2:low?1:0
+   try{
+     await runWan({...options,seed,level})
+   }catch(err){
+     if(signal.aborted||err.code!=='GPU_OOM'||level===2)throw err
+     options.onPressure?.()
+     report({label:'VRAM ไม่พอ · ลดขนาดไทล์และย้ายตัวเข้ารหัสข้อความไป CPU แล้วลองใหม่'})
+     await runWan({...options,seed,level:2})
+   }
+ })
 }
-async function runWan({dir,plan,text,image,signal,report,seed=randomInt(2000000000),skip=0}){
+async function runWan({dir,plan,text,image,signal,report,seed,level,skip=0}){
  const {width,height,frames,fps,engine}=plan
  const {files:[unet,clip,vae],missing,rife,dynamic}=await inspect(signal)
  if(missing.length)throw Error('ComfyUI ยังขาด '+missing.join(', '))
@@ -95,7 +111,7 @@ async function runWan({dir,plan,text,image,signal,report,seed=randomInt(20000000
    return [String(id),0]
  }
  const model=node(1,'UNETLoader',{unet_name:unet,weight_dtype:'default'})
- const encoder=node(2,'CLIPLoader',{clip_name:clip,type:'wan',device:'default'})
+ const encoder=node(2,'CLIPLoader',{clip_name:clip,type:'wan',device:level===2?'cpu':'default'})
  const decoder=node(3,'VAELoader',{vae_name:vae})
  let start_image
  if(image){
@@ -111,9 +127,9 @@ async function runWan({dir,plan,text,image,signal,report,seed=randomInt(20000000
  const shifted=node(8,'ModelSamplingSD3',{model,shift:8})
  const samples=node(9,'KSampler',{model:shifted,positive,negative,latent_image,seed,
    steps:20,cfg:5,sampler_name:'uni_pc',scheduler:'simple',denoise:1})
- let images=node(10,'VAEDecodeTiled',{samples,vae:decoder,tile_size:256,overlap:64,temporal_size:32,temporal_overlap:4})
+ let images=node(10,'VAEDecodeTiled',{samples,vae:decoder,tile_size:[256,192,128][level],overlap:[64,48,32][level],temporal_size:[32,16,8][level],temporal_overlap:4})
  if(interpolate){
-   const args={frames:images,ckpt_name:'rife49.pth',multiplier:3,clear_cache_after_n_frames:4,fast_mode:true,ensemble:false,scale_factor:1}
+   const args={frames:images,ckpt_name:'rife49.pth',multiplier:3,clear_cache_after_n_frames:[4,2,1][level],fast_mode:true,ensemble:false,scale_factor:1}
    for(const [key,spec] of Object.entries(rife)){
      if(!(key in args)&&spec[1]?.default!==undefined)args[key]=spec[1].default
    }
@@ -134,7 +150,13 @@ async function runWan({dir,plan,text,image,signal,report,seed=randomInt(20000000
      if(elapsed>14400)throw Error('รอ ComfyUI เกิน 4 ชั่วโมง')
      const job=(await call('/history/'+encodeURIComponent(id),signal))[id]
      if(!job){report({label:'รอผล ComfyUI · '+elapsed+' วินาที'});continue}
-     if(job.status?.status_str==='error')throw Error('เรนเดอร์ไม่สำเร็จ ตรวจหน่วยความจำและโหนดใน ComfyUI')
+     if(job.status?.status_str==='error'){
+       const failure=job.status.messages?.find(m=>m[0]==='execution_error')?.[1]
+       if(/OutOfMemoryError|CUDA out of memory|CUDA_ERROR_OUT_OF_MEMORY|Allocation on device/i.test(
+         String(failure?.exception_type)+' '+String(failure?.exception_message)))
+         throw Object.assign(Error('VRAM ไม่พอสำหรับ Wan ลองลดความยาวช็อตหรือปิดงาน GPU อื่น'),{code:'GPU_OOM'})
+       throw Error('เรนเดอร์ไม่สำเร็จ ตรวจหน่วยความจำและโหนดใน ComfyUI')
+     }
      file=Object.values(job.outputs?.['14']||{}).flat().find(f=>f?.filename?.startsWith(tag)&&f.filename.endsWith('.mp4'))
      if(!file)throw Error('ComfyUI ไม่มีผลลัพธ์ MP4')
    }
