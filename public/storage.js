@@ -81,10 +81,10 @@ export async function openSeries(){
     const full=replace||!revision||retryReplace
     const all=full||index===undefined||retryAll
     const changed=all?episodes.slice():[episodes[index]]
-    const rows=changed.map(({directions,shotTiming,...ep},offset)=>{
+    const rows=changed.map(({directions,shotTiming,speech,...ep},offset)=>{
       const i=all?offset:index
       if(directions===unloaded && (full||!all))throw Error('Missing shot data')
-      return {i,ep:structuredClone(ep),directions:directions===unloaded?null:structuredClone(shotTiming?{directions,shotTiming}:directions)}
+      return {i,ep:structuredClone(ep),directions:directions===unloaded?null:structuredClone(shotTiming||speech?{directions,shotTiming,speech}:directions)}
     })
     for(const ep of changed){saved.delete(ep);edits.set(ep,versionId)}
     const write=async()=>{
@@ -132,6 +132,7 @@ export async function openSeries(){
       if(saved.has(ep)){
         ep.directions=unloaded
         delete ep.shotTiming
+        delete ep.speech
       }
     },
     async load(ep,i){

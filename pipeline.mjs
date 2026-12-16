@@ -57,9 +57,9 @@ export async function snapshotVoices(dir,voices){
   }
 }
 
-async function config(hasOpening=false,snapshot=false){
+async function config(hasOpening=false,snapshot=false,manual=false){
   const c=await stageConfig()
-  if(!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
+  if(!manual&&!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
   const imageKeys=['imagePython','sdxl']
   const generateImage=!hasOpening&&imageKeys.some(key=>c[key])
   for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel',...(snapshot?[]:['voiceWav']),'syncRepo','syncConfig','syncCheckpoint','upscaler']){
@@ -68,11 +68,11 @@ async function config(hasOpening=false,snapshot=false){
   if(!snapshot&&!c.voiceText?.trim())throw Error('ต้องมีข้อความถอดเสียง voiceText')
   return {...c,generateImage}
 }
-export async function pipelineStatus(hasOpening=false){
+export async function pipelineStatus(hasOpening=false,manual=true){
   try{
-    await config(true)
+    await config(true,false,manual)
     if(hasOpening)return {configured:true}
-    try{return {configured:true,generateImage:(await config()).generateImage}}
+    try{return {configured:true,generateImage:(await config(false,false,manual)).generateImage}}
     catch{return {configured:true,imageIssue:true}}
   }
   catch(err){return {configured:false,issue:/[ก-๙]/.test(err.message)&&!err.code?err.message:'ตั้งค่า pipeline.local.json และโมเดลก่อน'}}
@@ -135,7 +135,7 @@ async function runStage(python,stage,dir,args,signal,notify){
 
 // Each Python invocation owns one model. execute resolves only after process close.
 export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
-  const c=await config(!!input.image||!!job['scene.png'],!!input.voices),{board,plan}=input
+  const c=await config(!!input.image||!!job['scene.png'],!!input.voices,!!job['dialogue.json']||!!input.board.dialogue?.every(line=>line.zh&&line.th)),{board,plan}=input
   const path=name=>join(dir,name)
   // Python stages only need CUDA memory, not an installed FL2VA checkpoint.
   const probe=async()=>{

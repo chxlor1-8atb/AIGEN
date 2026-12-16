@@ -776,7 +776,7 @@ function showPicture(){
   const issue=wan?'':solo?status.ref?.telaIssue:status.telaIssue
   $('pipeline').disabled=!status.pipeline?.configured||!status.audioExport||!!issue
   if($('pipeline').disabled)$('pipeline').checked=false
-  $('pipelineHint').textContent=status.pipeline?.issue||issue||(!status.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'ใช้เสียงจีนและขยับปากแทนเสียงจากเอนจินวิดีโอ')
+  $('pipelineHint').textContent=status.pipeline?.issue||issue||(!status.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':!status.writer?'กรอกบทจีนและไทยทุกช็อต หรือเลือกโมเดลเขียนบทในคลัง':'ใช้เสียงจีนและขยับปากแทนเสียงจากเอนจินวิดีโอ')
   const batch=$('batch')
   const single=solo||$('audio').checked||$('pipeline').checked
   if(single&&!batch.disabled){

@@ -91,7 +91,7 @@ async function readOptions(req) {
       speakers.some(n=>!Number.isInteger(n)||n<0||n>6)))throw Error()
     if(pipeline!==undefined){
       if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport)throw Error()
-      const setup=await pipelineStatus(!!image||!!previousId)
+      const setup=await pipelineStatus(!!image||!!previousId,!!dialogue?.every(line=>line.zh.trim()&&line.th.trim()))
       if(!setup.configured||setup.imageIssue)throw Error()
       batch=1
     }
