@@ -8,11 +8,19 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.20) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.21) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 20** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 21** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+
+### หน้าต่าง Windows และไทม์ไลน์ใน Preview 21
+
+**ผู้ใช้รุ่นก่อน** เปิด **AIGEN Studio - Browser** จากเมนู Start หรือ **AIGEN-Browser.exe** จากชุดพกพาในโปรไฟล์เดิม สำรอง JSON แล้วนำเข้าในหน้าต่างใหม่ คิวที่อยู่ในเครื่องยังใช้กุญแจจากโปรไฟล์เดิม ให้ดาวน์โหลด MP4 หรือจัดการคิวเดิมผ่านตัวเปิดแบบ Browser ก่อนย้าย หากมีงานเก่าค้างอยู่ งานเหล่านั้นยังนับรวมในโควตา 12 งาน
+
+**AIGEN.exe** เปิดหน้าต่าง Windows Forms x64 ซึ่งแสดงตัวแก้ไขผ่าน [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) ต้องมี .NET Framework 4.6.2 ขึ้นไป แอปเก็บข้อมูล WebView2 แยกใน `%LOCALAPPDATA%/AIGEN Studio/WebView2` หากเริ่ม WebView2 ไม่ได้ แอปจะพยายามเปิด Edge หรือ Chrome แบบเดิม ตัวติดตั้งไม่ลบโปรไฟล์นี้เมื่อถอนโปรแกรม
+
+**ไทม์ไลน์ช็อต** แสดงครั้งละ 6 การ์ด ใช้ภาพอ้างอิงที่มีอยู่ ไม่สร้างภาพใหม่อัตโนมัติ ลากไปวางหรือเลือกการ์ดแล้วใช้ปุ่มย้ายซ้ายขวา คำกำกับ ตัวละคร เสียง และ seed เคลื่อนตามรหัสช็อต เวลาและช่วงเรื่องใช้ค่าของตำแหน่งปลายทาง ตรวจความยาวบทพูดก่อนเรนเดอร์ ย้อนย้ายและทำซ้ำได้ 50 ครั้งจนกว่าจะเปลี่ยนตอน ปรับเวลา หรือจับคู่ช็อตที่หลุดอีกครั้ง การแก้ข้อความใช้คำสั่งย้อนแก้ของช่องกรอกตามปกติ
 
 ### พากย์รายช็อตและผสมเพลงใน Preview 20
 
@@ -119,7 +127,7 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 ## เริ่มเรื่องแรกใน 3 ขั้นตอน
 
 1. **เปิด AIGEN-Setup.exe** แล้วทำตามหน้าติดตั้งภาษาไทย ระบบลงโปรแกรมพร้อม Node.js ให้บัญชี Windows ปัจจุบัน เลือก Tela ไว้ตามค่าเริ่มต้นเพื่อดาวน์โหลดและติดตั้งเอนจินในครั้งเดียว (480–605 MB ผ่านอินเทอร์เน็ต) รุ่น ZIP ไม่มีขั้นตอนนี้
-2. **เปิด AIGEN Studio** จากเดสก์ท็อปหรือเมนู Start รุ่นพกพาให้เปิด **AIGEN.exe** ใช้ Microsoft Edge หรือ Google Chrome ในโหมดหน้าต่างแอปโดยอัตโนมัติ ไม่ต้องเปิดเทอร์มินัล
+2. **เปิด AIGEN Studio** จากเดสก์ท็อปหรือเมนู Start รุ่นพกพาให้เปิด **AIGEN.exe** ใช้หน้าต่าง Windows ผ่าน WebView2 หรือ Edge และ Chrome เมื่อเปิด WebView2 ไม่ได้ ไม่ต้องเปิดเทอร์มินัล
 3. **เลือก + สร้างซีรีส์** ตั้งชื่อตัวเอก จำนวนตอนและเวลา หรือเริ่มจาก *บัญชีสวรรค์คืนชื่อ* ซีรีส์ฝึกตนตัวอย่าง 120 ตอน
 
 ใช้ช่อง **เลขตอน** เพื่อเปิดตอนโดยตรง แถบด้านบนของพื้นที่ตัดต่อพาไปยังบท สตอรีบอร์ด เรนเดอร์ และคิวงาน เลื่อนแถบใต้ไทม์ไลน์ช็อตหรือกดปุ่มลูกศรเมื่อเลือกแถบเพื่อดูคำกำกับแต่ละช็อต
@@ -132,8 +140,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บได้ 12 งานต่อเครื่อง เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -149,13 +157,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.20) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.21) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.21/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 20 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 21 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 

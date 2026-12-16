@@ -65,7 +65,7 @@
    else if(['SCRIPT','LINK','VIDEO','IMG'].includes(e.target?.tagName))log(e.target.tagName,{code:'RESOURCE'})
  },true)
  window.addEventListener('unhandledrejection',e=>log('Promise',e.reason))
- const report=()=>JSON.stringify({version:'0.1.0-preview.20',exported:new Date().toISOString(),errors:rows},null,2)
+ const report=()=>JSON.stringify({version:'0.1.0-preview.21',exported:new Date().toISOString(),errors:rows},null,2)
  el('open').onclick=()=>modal.showModal()
  el('close').onclick=()=>modal.close()
  el('clear').onclick=()=>{rows=[];draw()}

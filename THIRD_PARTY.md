@@ -12,3 +12,7 @@
 These source snapshots are unmodified at import. Their upstream histories and prebuilt executables are separate. The AIGEN base is `73884e0b6953a7c585206f3caddb776fa9414009`. AIGEN adapts the Windows launcher's engine and model discovery in `tela-engine.mjs` under the Tela Studio MIT license. The upstream launcher and its private settings are not executed or imported. AIGEN offers its own series editor and queue. Its build script compiles the vendored Tela sources and installs the CLI, libraries, assets and notices locally. An explicit TELA_BIN overrides this build.
 
 See [third-party notices](LICENSES/THIRD_PARTY_NOTICES.txt), [Apache-2.0](LICENSES/Apache-2.0.txt), and [LGPL-2.1](LICENSES/LGPL-2.1.txt). All component terms remain in effect. Source assets include tokenizer data and calibration files. Pretrained H3 model checkpoints, inference runtimes and user queues are separate. Check individual model rights and any bundled runtime obligations before release. No rights to third-party brands or model weights are granted by this package.
+
+## Microsoft Edge WebView2
+
+The Windows package uses the Microsoft.Web.WebView2 SDK 1.0.3537.50 from [NuGet](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50). The SDK license and notice accompany the binaries in runtime/WebView2-LICENSE.txt and runtime/WebView2-NOTICE.txt. The Evergreen browser runtime is supplied separately by Microsoft.
