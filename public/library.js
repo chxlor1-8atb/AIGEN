@@ -101,7 +101,9 @@ async function run(action){
      if(e.ready){
        ready=e.ready
        locked=e.locked
+       const best=status.vramFreeMiB>=8192&&status.ramAvailableMiB>=12288?'qwen3:8b':'qwen3:4b'
        if(ready.includes(e.selected))$('choice').value=e.selected
+       else if(action==='writer'&&!locked)$('choice').value=ready.includes(best)?best:ready[0]||best
        $('writerState').textContent=(locked?'กำหนดผ่าน AIGEN_OLLAMA_MODEL · ':'')+(e.selected||'ยังไม่ได้เลือก')+' · ติดตั้งแล้ว '+(ready.join(', ')||'ไม่มี Qwen3 ในรายการ')
        message('อ่านรายการ Ollama แล้ว')
        finished=true

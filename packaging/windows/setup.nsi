@@ -76,6 +76,15 @@ retry:
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง ffmpeg ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
 done:
 SectionEnd
+Section /o "Ollama 0.40.22 (2.05 GB) - ติดตั้งเป็นโปรแกรมแยกสำหรับเขียนบท"
+  SetOutPath "$INSTDIR"
+retry:
+  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" ollama'
+  Pop $0
+  StrCmp $0 "0" done
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง Ollama ไม่สำเร็จ กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
+done:
+SectionEnd
 Section /o "ComfyUI NVIDIA + RIFE (2.1 GB + Python packages)"
   SetOutPath "$INSTDIR"
 retry:

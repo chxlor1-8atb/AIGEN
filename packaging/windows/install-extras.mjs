@@ -13,6 +13,7 @@ const exec=(exe,args,cwd)=>run(exe,args,{cwd,windowsHide:true,timeout:1800000,ma
 const git='https://github.com/'
 const vfi='1dc610da0a3785753c8746eea1ffda77db1b2665'
 const assets={
+  'OllamaSetup.exe':[git+'ollama/ollama/releases/download/v0.40.22/OllamaSetup.exe',2044830112,'540e14f8a23d49aa0af3fdcd558e920834482b0c8dfcb8d61ae6356a923dd988'],
   '7zr.exe':[git+'ip7z/7zip/releases/download/26.06/7zr.exe',600064,'e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc'],
   'ffmpeg.zip':[git+'GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip',119467219,'b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd'],
   'comfy.7z':[git+'Comfy-Org/ComfyUI/releases/download/v0.49.0/ComfyUI_windows_portable_nvidia.7z',2061674932,'e9b0c0ca2cb171082f814489e106e377aaa20034aa3a9acb3ffd32667e95405d'],
@@ -104,16 +105,29 @@ snapshot_download('stabilityai/sd-vae-ft-mse',allow_patterns=['config.json','dif
 
 async function install(name){
   const stage=['image','voice','sync','scale'].includes(name)
-  if(!stage&&!['ffmpeg','comfy'].includes(name))throw Error('Unknown package')
+  if(!stage&&!['ffmpeg','comfy','ollama'].includes(name))throw Error('Unknown package')
+  if(name==='ollama'){
+    const installed=join(process.env.LOCALAPPDATA,'Programs','Ollama','ollama.exe')
+    if(existsSync(installed))return
+    try{
+      const res=await fetch('http://127.0.0.1:11434/api/version',{signal:AbortSignal.timeout(2500),redirect:'error'})
+      if(res.ok&&typeof (await res.json()).version==='string')return
+    }catch{}
+  }
   const target=join(root,name)
   if(existsSync(stage?join(target,'settings.json'):target))return
   const fs=await statfs(root)
-  if(fs.bavail*fs.bsize<(stage&&name!=='scale'?28:name==='comfy'?16:1)*1024**3)throw Error('Insufficient disk space')
+  if(fs.bavail*fs.bsize<(stage&&name!=='scale'?28:name==='comfy'?16:name==='ollama'?10:1)*1024**3)throw Error('Insufficient disk space')
   const tmp=await mkdtemp(join(root,'extras-'))
   try{
     const zip=async name=>{
       const archive=await get(tmp,name)
       await exec(join(process.env.SystemRoot,'System32','tar.exe'),['-xf',archive],tmp)
+    }
+    if(name==='ollama'){
+      const setup=await get(tmp,'OllamaSetup.exe')
+      await exec(setup,['/SILENT','/NORESTART'],tmp)
+      return
     }
     if(stage){await setupStage(name,tmp,zip);return}
     if(name==='ffmpeg'){
