@@ -174,6 +174,12 @@ async function clip(source,duration,signal){
  }finally{stream.getTracks().forEach(track=>track.stop())}
 }
 function display(url,format,description){
+ const previous=$('stage').querySelector('video')
+ if(previous){
+   previous.pause()
+   previous.removeAttribute('src')
+   previous.load()
+ }
  const video=format!=='png'
  const media=make(video?'video':'img')
  media.src=url

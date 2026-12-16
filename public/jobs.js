@@ -20,6 +20,16 @@ async function request(path='',method='GET',body,signal,shot){
   return data
 }
 
+const reviewCleanup=new WeakMap()
+function releaseMedia(container){
+  reviewCleanup.get(container)?.()
+  for(const video of container.querySelectorAll('video')){
+    video.pause()
+    video.removeAttribute('src')
+    video.load()
+  }
+}
+
 function card(item){
   const {id,episode,seconds,status,version,done,total,format,batch}=item
   const box=document.createElement('article')
@@ -155,7 +165,7 @@ export async function refresh(){
     }).join('\n')
     const list=$('jobs')
     $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
-    for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job))node.remove()
+    for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job)){releaseMedia(node);node.remove()}
     for(const item of items){
       if(item.status==='failed'){
         const key='aigen.failure.'+item.id
@@ -174,7 +184,7 @@ export async function refresh(){
       if(prev?.dataset.state===state)continue
       const next=card(item)
       next.dataset.state=state
-      if(prev)prev.replaceWith(next)
+      if(prev){releaseMedia(prev);prev.replaceWith(next)}
       else list.append(next)
     }
     if(items.some(j=>['queued','running'].includes(j.status)))timer=setTimeout(refresh,2000)
@@ -207,6 +217,7 @@ function compare(items){
   const key=JSON.stringify(done.map(j=>j.id))
   if(box.dataset.key===key)return
   box.dataset.key=key
+  releaseMedia(box)
   box.replaceChildren()
   for(const group of new Set(done.map(j=>j.windowGroup).filter(Boolean))){
     const jobs=done.filter(j=>j.windowGroup===group&&j.resources.tela?.ms).sort((a,b)=>a.resources.tela.ms-b.resources.tela.ms)
@@ -269,17 +280,32 @@ function review(box,item){
     img.alt='ภาพอ้างอิงตอนเปิด'
     img.style.cssText='max-width:100%;max-height:240px;display:block'
     panel.append(img)
+    let request,url
+    const clear=()=>{
+      request?.abort()
+      img.onload=img.onerror=null
+      img.removeAttribute('src')
+      if(url)URL.revokeObjectURL(url)
+      url=undefined
+    }
+    reviewCleanup.set(box,clear)
     panel.ontoggle=async()=>{
-      if(!panel.open){img.removeAttribute('src');return}
+      clear()
+      if(!panel.open||!panel.isConnected)return
+      request=new AbortController()
+      const {signal}=request
       try{
-        const response=await fetch('/api/jobs/'+item.id+'/reference',{headers:{'X-Aigen-Queue':token()}})
+        const response=await fetch('/api/jobs/'+item.id+'/reference',{signal,headers:{'X-Aigen-Queue':token()}})
         if(!response.ok)throw Error()
         const blob=await response.blob()
-        if(!panel.open||!panel.isConnected)return
-        const url=URL.createObjectURL(blob)
-        img.onload=img.onerror=()=>URL.revokeObjectURL(url)
-        img.src=url
-      }catch{img.alt='โหลดภาพเปิดไม่ได้'}
+        if(signal.aborted||!panel.open||!panel.isConnected)return
+        const current=url=URL.createObjectURL(blob)
+        img.onload=img.onerror=()=>{
+          URL.revokeObjectURL(current)
+          if(url===current)url=undefined
+        }
+        img.src=current
+      }catch{if(!signal.aborted)img.alt='โหลดภาพเปิดไม่ได้'}
     }
   }else panel.append('งานนี้ไม่มีภาพเปิด ให้ตรวจเทียบกับต้นฉบับด้วยตนเอง')
   const key='aigen.signoff.'+item.id+'.'+item.version
