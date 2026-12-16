@@ -139,7 +139,7 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
-  return {plan,text,budget,image:png,format,board,music}
+  return {plan,text,budget,image:png,format,board,music,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})

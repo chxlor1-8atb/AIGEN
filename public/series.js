@@ -1096,6 +1096,11 @@ function showRange(){
   info.dataset.invalid=String(invalid||count>12)
   $('draftRange').disabled=invalid||!status.writer||!library||firstLoadError
   $('enqueueRange').disabled=invalid||count>12||queueUnavailable()||!status.smoothModes?.includes($('smoothing').value)
+  const missing=invalid||count>12?0:emptyScripts(start-1,end).length
+  const needWriter=missing&&(!status.writer||!library||firstLoadError)
+  $('autoSeries').disabled=$('enqueueRange').disabled||!!needWriter
+  $('autoHint').textContent=invalid||count>12?'':needWriter?'ต้องเปิด Ollama และพื้นที่บันทึกบทก่อน หรือกรอกบทเอง':
+    'ร่างเพิ่ม '+missing+' ตอน · คงบทเดิมไว้ · ใช้งานเดิมในคิวเมื่อข้อมูลตรงกัน'
   if(invalid||count>12){
     info.textContent=invalid?'เลือกช่วงตอนตามลำดับในเรื่องนี้':'ร่างบทได้ทั้งช่วง แต่เข้าคิวเรนเดอร์ได้สูงสุด 12 ตอนต่อครั้ง'
     return
@@ -1126,15 +1131,21 @@ async function rangeEpisode(i,prepare){
     if(unloaded&&i!==index)library.release(e)
   }
 }
-$('draftRange').onclick=()=>{
-  const start=$('fromEpisode').valueAsNumber-1,end=$('toEpisode').valueAsNumber
+function emptyScripts(start,end){
   const targets=[]
   for(let i=Math.max(start,project.approved);i<end;i++){
     if(!project.episodes[i].shots.some(s=>s.trim()))targets.push(i)
   }
+  return targets
+}
+$('draftRange').onclick=()=>{
+  const start=$('fromEpisode').valueAsNumber-1,end=$('toEpisode').valueAsNumber
+  const targets=emptyScripts(start,end)
   if(!targets.length)return feedback('ไม่มีตอนร่างที่ว่างทั้งสามช่วงในช่วงนี้')
   if(!confirm('ร่างบทด้วย Ollama จำนวน '+targets.length+' ตอนและบันทึกทีละตอน ข้ามตอนที่มีบทหรืออนุมัติแล้ว เปิดหน้าต่างไว้จนเสร็จ'))return
-  job('กำลังเตรียมบทซีรีส์',async signal=>{
+  job('กำลังเตรียมบทซีรีส์',signal=>draftEmpty(targets,end,signal))
+}
+async function draftEmpty(targets,end,signal){
     const problems=assess(project,end-1).errors
     if(problems.length)throw Error(problems[0])
     validateProject(project)
@@ -1173,25 +1184,31 @@ $('draftRange').onclick=()=>{
       showRange()
     }
     return 'บันทึกบทแล้ว '+saved+' ตอน ตรวจบทก่อนอนุมัติและเข้าคิว'
-  })
 }
-$('enqueueRange').onclick=()=>{
+$('enqueueRange').onclick=()=>enqueueEpisodes(false)
+$('autoSeries').onclick=()=>enqueueEpisodes(true)
+function enqueueEpisodes(auto){
   showRange()
-  if($('enqueueRange').disabled)return
+  if($(auto?'autoSeries':'enqueueRange').disabled)return
   const start=$('fromEpisode').valueAsNumber,end=$('toEpisode').valueAsNumber
   const chain=$('chainEpisodes').checked,ratio=$('ratio').selectedIndex
   const firstParent=$('previousJob').value
   const count=end-start+1
-  const summary='เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
+  const targets=auto?emptyScripts(start-1,end):[]
+  const summary=(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
     (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
     (count>1?(chain?'\nต่อภาพระหว่างตอน':'\nเริ่มภาพใหม่แต่ละตอน'):'')+
     (end>project.approved?'\nมีตอนที่ยังไม่ได้อนุมัติ การเข้าคิวจะไม่ล็อกบท':'')
   if(!confirm(summary))return
   job('กำลังเตรียมคิวซีรีส์',async signal=>{
     if(globalFields.some(k=>!String(project[k]).trim()))throw Error('กรอกข้อมูลตัวละครและกฎของเรื่องก่อน')
-    const free=12-(await queueItems(signal)).length
-    if(count>free)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือดาวน์โหลดแล้วลบงานเก่าก่อน')
-    let number=start,sent=0,previousId=firstParent
+    const jobs=await queueItems(signal)
+    const free=12-jobs.length
+    const possible=auto?new Set(jobs.filter(j=>j.series===project.title&&j.seriesSeed===project.seed&&
+      j.episode>=start&&j.episode<=end&&j.ratio===ratio).map(j=>j.episode)).size:0
+    if(count>free+possible)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือดาวน์โหลดแล้วลบงานเก่าก่อน')
+    if(targets.length)await draftEmpty(targets,end,signal)
+    let number=start,sent=0,reused=0,previousId=firstParent
     try{
       for(number=start;number<=end;number++){
         signal.throwIfAborted()
@@ -1205,12 +1222,14 @@ $('enqueueRange').onclick=()=>{
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await enqueue({board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},false)
+        const item=await enqueue({reuseDone:auto,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},false)
+        if(item.status==='done')reused++
+        if(auto&&['paused','failed'].includes(item.status))throw Error('มีงานเดิมหยุดอยู่ ตรวจคิวแล้วกดทำต่อ')
         sent++
         $('progress').value=100*sent/count
         previousId=chain?item.id:undefined
       }
-      return 'ตอน '+start+'–'+end+' อยู่ในคิวแล้ว · ดาวน์โหลด MP4 แยกตามตอน'
+      return 'ตอน '+start+'–'+end+' อยู่ในคิวแล้ว · ใช้ผลเดิม '+reused+' ตอน · ดาวน์โหลด MP4 แยกตามตอน'
     }catch(err){
       if(!signal.aborted)window.aigenError('ส่งคิว',err,'ตอน '+number)
       return 'ยืนยันแล้ว '+sent+' / '+count+' งาน · ตอน '+number+' · '+

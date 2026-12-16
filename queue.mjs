@@ -172,7 +172,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     }
   }
   async function add(owner,options){
-    const {image,music,...input}=options
+    const {image,music,reuseDone,...input}=options
     if(music)input.musicDigest=digest(music)
     const {board,format,budget}=input
     const {episode,schedule,picture,previousId,series}=board
@@ -190,6 +190,11 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       }
       const existing=[...jobs.values()].find(j=>j.owner===owner&&j.key===key&&j.status!=='done')
       if(existing)return details(existing)
+      if(reuseDone){
+        const done=[...jobs.values()].reverse().find(j=>j.owner===owner&&j.key===key&&j.status==='done'&&
+          (!previousId||(parentOf(j)?.status==='done'&&j.previousVersion===parentOf(j).version)))
+        if(done)return details(done)
+      }
       if(jobs.size>=12)throw failure('เก็บได้ 12 งาน ดาวน์โหลดแล้วลบงานที่ไม่ใช้ก่อน')
       const id=randomUUID(),dir=folder(id),created=Date.now()
       const comparison=digest(JSON.stringify({...input,format:null}),image)

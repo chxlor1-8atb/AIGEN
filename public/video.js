@@ -54,9 +54,10 @@ export function updatePlan(ratio) {
   $('explain').textContent = details+' · '+fps+' fps · ไม่มีเสียง ประมวลผลบนเครื่องที่รัน AIGEN'
 }
 
-export async function videoForm({canvas,text,ratio,seconds,board}) {
+export async function videoForm({canvas,text,ratio,seconds,board,reuseDone}) {
   const engine = board ? 'tela' : $('renderer').value
   const body = new FormData()
+  if(reuseDone)body.set('reuseDone','1')
   body.set('engine',engine)
   body.set('ratio',ratio)
   body.set('seconds',seconds)
