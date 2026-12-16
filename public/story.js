@@ -91,6 +91,17 @@ export function beats(p,i) {
   return [e.shots[0]||opening,e.shots[1]||e.event,endingFor(e)]
 }
 
+export function memoryBefore(project,index){
+  const active=new Map()
+  for(let i=0;i<index;i++){
+    for(const {key,value} of project.episodes[i].memory||[]){
+      active.delete(key)
+      if(value)active.set(key,{key,value,episode:i+1})
+    }
+  }
+  return [...active.values()].reverse()
+}
+
 export function context(p,i){
   const {before,after}=assess(p,i)
   const e=p.episodes[i]
@@ -101,9 +112,13 @@ export function context(p,i){
     .map((episode,j)=>({episode:firstRecent+j+1,fact:episode.fact,ending:recent[j]}))
     .filter(({fact,ending})=>fact.trim()&&fact.trim()!==ending)
     .map(({episode,fact})=>({episode,fact}))
-  const roles=[...new Set(Object.values(e.castIds||{}))].map(slot=>p.cast?.[slot]).filter(Boolean)
+  const slots=e.shotTiming?e.shotTiming.ids.map(id=>e.castIds?.[id]):Object.values(e.castIds||{})
+  const roles=[...new Set(slots)].map(slot=>p.cast?.[slot]).filter(Boolean)
+  const focus=[e.event,e.place,e.arc,e.fact,...roles.map(c=>c.name)].join(' ')
+  const memory=memoryBefore(p,i).sort((a,b)=>Number(focus.includes(b.key))-Number(focus.includes(a.key))).slice(0,12)
   const cast=roles.map(({name,history,relation})=>({name,history,relation}))
-  return {...(cast.length?{cast}:{}),title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
+  return {...(memory.length?{memoryBefore:memory}:{}),...(e.memory?.length?{updatesAtEnd:e.memory}:{}),
+    ...(cast.length?{cast}:{}),title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
     recent,...(recentFacts.length?{recentFacts}:{}),
     priorEnding:recent.at(-1)||'',before,after,uses:e.use,reward:e.receive,
     event:e.event,consequence:e.fact,
@@ -134,6 +149,10 @@ export function writerContext(base,extra={}){
   text=JSON.stringify(compact)
   while(text.length>limit && compact.milestones.length){
     compact.milestones.shift()
+    text=JSON.stringify(compact)
+  }
+  while(text.length>limit&&compact.memoryBefore?.length){
+    compact.memoryBefore.pop()
     text=JSON.stringify(compact)
   }
   if(text.length>limit)throw Error('ข้อมูลฉากยาวเกิน 10,000 ตัวอักษร โปรดย่อข้อความก่อนให้ AI ช่วยร่าง')
@@ -188,6 +207,9 @@ export function validateProject(p) {
        (c.photo&&!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(c.photo)))||
      new Set(p.cast.map(c=>c.name.trim())).size!==p.cast.length))throw Error('ตรวจชื่อและข้อมูลตัวละครร่วม')
   for(const ep of p.episodes){
+    if(ep.memory!==undefined&&(!Array.isArray(ep.memory)||ep.memory.length>12||
+      ep.memory.some(c=>!c||!valid(c.key,50)||!c.key.trim()||!valid(c.value,160))||
+      new Set(ep.memory.map(c=>c.key)).size!==ep.memory.length))throw Error('ตรวจบันทึกข้ามตอน')
     if(ep.castIds!==undefined&&(!ep.castIds||typeof ep.castIds!=='object'||Array.isArray(ep.castIds)||
        Object.entries(ep.castIds).some(([key,slot])=>!/^(0|[1-9]\d*)$/.test(key)||!Number.isSafeInteger(+key)||
          !Number.isInteger(slot)||slot<0||!p.cast?.[slot])))throw Error('ตรวจตัวละครประจำช็อต')

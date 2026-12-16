@@ -114,6 +114,14 @@
     <div><label for="place">สถานที่</label><input id="place" maxlength="100"></div></div>
    <label for="event">เหตุการณ์หลัก</label><textarea id="event" maxlength="300"></textarea>
    <label for="fact">ผลที่ต้องจำหรือปมส่งต่อตอนหน้า</label><textarea id="fact" maxlength="300" placeholder="บันทึกสิ่งที่เปลี่ยนไป เช่น ใครรู้ความลับแล้ว"></textarea>
+   <details>
+    <summary>ความจำข้ามตอน</summary>
+    <small>บันทึกสถานะเมื่อจบตอน เช่น วิชากระบี่ → ขั้น 3 ใช้ชื่อเดิมเพื่อเปลี่ยนสถานะ หรือเว้นสถานะว่างเพื่อเลิกใช้ ผู้ช่วยเขียนบทจะอ่านสูงสุด 12 หัวข้อที่เกี่ยวข้อง</small>
+    <label for="memoryKey">หัวข้อ</label><input id="memoryKey" list="pastKeys" maxlength="50"><datalist id="pastKeys"></datalist>
+    <label for="memoryValue">สถานะเมื่อจบตอน</label><input id="memoryValue" maxlength="160">
+    <button type="button" id="memorySave">บันทึกสถานะ</button>
+    <div id="memoryList"></div>
+   </details>
    <div class="pair"><div><label for="gain">แต้มที่ได้</label><input id="gain" type="number" min="0" max="100"></div>
     <label class="check"><input id="advance" type="checkbox"> เลื่อนขั้น · ใช้ 100 แต้ม</label></div>
    <div class="pair"><div><label for="use">ของที่ใช้ในฉาก</label><input id="use" list="bag" maxlength="80" placeholder="ต้องมีอยู่ก่อน"><datalist id="bag"></datalist></div>

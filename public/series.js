@@ -1,7 +1,7 @@
 import {openSeries} from './storage.js'
 import {shotId,shotDirection,setShotDirection,previewTiming} from './shot-timing.js'
 import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
-import {newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
+import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {engineSummary,fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
 import {initQueue,enqueue,refresh,queueItems} from './jobs.js'
@@ -106,6 +106,47 @@ $('scrubber').oninput=()=>{
   $('shotList').selectedIndex=$('scrubber').valueAsNumber-1
   showShot()
 }
+function showMemory(){
+  const before=memoryBefore(project,index)
+  $('pastKeys').replaceChildren(...before.map(({key})=>new Option(key,key)))
+  const changes=ep().memory||[]
+  const box=$('memoryList')
+  box.replaceChildren()
+  const row=(text,remove)=>{
+    const p=document.createElement('p')
+    p.textContent=text
+    if(remove){
+      const b=document.createElement('button')
+      b.type='button'
+      b.textContent='ยกเลิกการเปลี่ยน'
+      b.onclick=remove
+      p.append(' ',b)
+    }
+    box.append(p)
+  }
+  for(const {key,value} of changes)row('จบตอนนี้ · '+key+' → '+(value||'เลิกใช้'),()=>{
+    if(locked())return
+    ep().memory=changes.filter(c=>c.key!==key)
+    showMemory()
+    record()
+  })
+  for(const {key,value,episode} of before)row('จากตอน '+episode+' · '+key+' — '+value)
+  if(!before.length&&!changes.length)row('ยังไม่มีข้อมูลข้ามตอน')
+}
+$('memorySave').onclick=()=>{
+  if(locked())return
+  const key=$('memoryKey').value.trim(),value=$('memoryValue').value.trim()
+  const changes=(ep().memory||[]).filter(c=>c.key!==key)
+  if(!key||key.includes('|')||value.includes('|')||changes.length>=12)
+    return feedback('ใส่ชื่อหัวข้อ ไม่ใช้ | และบันทึกได้สูงสุด 12 หัวข้อต่อตอน')
+  if(!value&&!memoryBefore(project,index).some(c=>c.key===key))
+    return feedback('กรอกสถานะ หรือเลือกหัวข้อเดิมที่ต้องการเลิกใช้')
+  ep().memory=[...changes,{key,value}]
+  $('memoryKey').value=$('memoryValue').value=''
+  showMemory()
+  record()
+}
+
 const castKeys=['name','face','hair','outfit','body','history','relation']
 const castInput=key=>$('cast'+key[0].toUpperCase()+key.slice(1))
 let portrait=''
@@ -301,6 +342,8 @@ async function openEpisode(i){
   $('prior').textContent=i?endingFor(project.episodes[i-1]):'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
   $('canon').disabled=project.approved>0
   castMenu()
+  $('memoryKey').value=$('memoryValue').value=''
+  showMemory()
   for(const k of ['timing','script','shots','direction'])$(k).disabled=locked()
   $('avatar').hidden=$('remove').hidden=!project.reference
   if(project.reference)$('avatar').src=project.reference
