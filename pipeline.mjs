@@ -83,6 +83,17 @@ async function script(board,signal){
   }
 }
 
+async function runStage(python,stage,dir,args,signal,notify){
+  const command=[driver,stage,dir,...args]
+  try{
+    await execute(python,command,signal,()=>{})
+  }catch(err){
+    if(stage!=='image'||err.code!=='GPU_OOM'||signal.aborted)throw err
+    notify('SDXL · VRAM ไม่พอ ลองใหม่ด้วยไทล์เล็กและแบ่ง Attention')
+    await execute(python,[...command,'--compact'],signal,()=>{})
+  }
+}
+
 // Each Python invocation owns one model. execute resolves only after process close.
 export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
   const c=await config(!!input.image||!!job['scene.png']),{board,plan}=input
@@ -90,7 +101,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   const run=async(stage,label,...args)=>{
     progress(label,undefined,stage)
     if(stage!=='scale')await waitForGpu(signal)
-    try{await execute(c[stage+'Python'],[driver,stage,dir,...args],signal,()=>{})}
+    try{await runStage(c[stage+'Python'],stage,dir,args,signal,msg=>progress(msg,undefined,stage))}
     catch(err){if(signal.aborted)throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
   }
   const save=async(name,produce)=>{
@@ -185,7 +196,7 @@ export async function standaloneImage(dir,options,signal,report){
   }))
   try{
     report({label:cfg.lora?'กำลังสร้างภาพด้วย SDXL และ LoRA ในเครื่อง':'กำลังสร้างภาพด้วย SDXL ในเครื่อง'})
-    await execute(cfg.imagePython,[driver,'image',dir],signal,()=>{})
+    await runStage(cfg.imagePython,'image',dir,[],signal,label=>report({label}))
     await rename(join(dir,'scene.png'),join(dir,'image.png'))
   }finally{
     await rm(join(dir,'input.json'),{force:true})

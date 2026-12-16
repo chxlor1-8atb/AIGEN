@@ -36,6 +36,11 @@ def image():
     model = load(str(source), torch_dtype=torch.float16, local_files_only=True, **options)
     if cfg.get("lora"):
         model.load_lora_weights(cfg["lora"], local_files_only=True)
+    if "--compact" in args:
+        model.enable_attention_slicing("max")
+        # Keep pixel and latent tile strides aligned at the VAE scale.
+        model.vae.tile_sample_min_size = 256
+        model.vae.tile_latent_min_size = 256 // model.vae_scale_factor
     model.enable_sequential_cpu_offload()
     model.enable_vae_tiling()
     result = model(prompt="3D Donghua, " + board["prompts"][0], width=plan["width"], height=plan["height"],
