@@ -109,7 +109,7 @@ async function download(f,signal,report){
  await unlink(part)
  if(f.dir!=='assets')await index.save(f)
 }
-export async function installImages(status,limit,signal,report,pack='image',source=''){
+export async function installImages(status,limit,signal,report,pack='image',source='',confirmation){
  if(pack==='span'||pack==='lora'){
    const match=/^https:\/\/huggingface\.co\/([a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+)\/(?:blob|resolve)\/main\/([a-zA-Z0-9_.\/-]+)$/.exec(source)
    const name=pack==='span'?'span.onnx':'style.safetensors'
@@ -143,7 +143,7 @@ export async function installImages(status,limit,signal,report,pack='image',sour
      needed.set(item[1]+'/'+item[2],item)
    }
  }
- if(repair)return maintain(root,needed.values(),limit,signal,report)
+ if(repair)return maintain(root,needed.values(),limit,signal,report,confirmation)
  for(const item of needed.values()){
    if(wan){
      const names=[item[2]]

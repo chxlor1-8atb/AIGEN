@@ -2,7 +2,7 @@ import {readEvents,engineSummary} from './models.js'
 const $=id=>document.getElementById(id)
 const gb=n=>(n/1e9).toFixed(2)+' GB'
 const message=text=>$('message').textContent=text
-let current,status={},planned=null,ready=[],locked=false
+let ticket,current,status={},planned=null,ready=[],locked=false
 function inventory(){
  const pack=$('pack').value
  const custom=['span','lora'].includes(pack)
@@ -77,6 +77,8 @@ async function run(action){
    if(!$('customLink').hidden)headers['X-Aigen-Source']=$('fileLink').value.trim().split('?')[0]
    if(action==='scan')headers['X-Aigen-Scan']='1'
    else if(planned!==null)headers['X-Aigen-Bytes']=String(planned)
+   if(ticket&&planned!==null&&action!=='scan')headers['X-Aigen-Ticket']=ticket
+   ticket=undefined
    planned=null
  }
  const job=current=new AbortController()
@@ -97,7 +99,7 @@ async function run(action){
      }
      if(e.plan){
        quote=true
-       if(e.space)planned=e.total
+       if(e.space){planned=e.total;ticket=e.ticket}
        message(e.plan.join(' · ')+' · ต้องโหลด '+gb(e.total)+(e.needed?' · พื้นที่ชั่วคราว '+gb(e.needed):'')+' · ว่าง '+gb(e.free)+(e.space?'':' · พื้นที่ไม่พอ'))
      }
      if(e.status){

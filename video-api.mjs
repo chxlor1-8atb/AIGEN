@@ -207,7 +207,7 @@ export async function videoRequest(req,res) {
         engines=capabilities()
         const before=await engines
         if(req.headers['x-aigen-scan']!=='1'){
-          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report,req.headers['x-aigen-pack'],req.headers['x-aigen-source'])
+          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report,req.headers['x-aigen-pack'],req.headers['x-aigen-source'],req.headers['x-aigen-ticket'])
           if(limit!==undefined)engines=capabilities()
         }
         const status=await engines

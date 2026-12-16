@@ -1,7 +1,7 @@
 // Fixed-size digests permit bounded-memory offline checks and HTTP range repairs.
 import {createHash,randomUUID} from 'node:crypto'
-import {lstat,open,readFile,rename,rm,writeFile} from 'node:fs/promises'
-import {statfs} from 'node:fs/promises'
+import {lstat,open,readFile,rename,rm,writeFile,statfs} from 'node:fs/promises'
+import {join} from 'node:path'
 
 const block=16*1024*1024
 const sha=()=>createHash('sha256')
@@ -110,10 +110,10 @@ async function restore({name,dest,url,digest,size,bad,original},signal,report){
     await rename(temp,dest)
   }finally{await rm(temp,{force:true})}
 }
-export async function maintain(root,items,limit,signal,report){
+export async function maintain(root,items,limit,signal,report,confirmation){
   const found=[],repairs=[]
   for(const [repo,dir,name] of items){
-    const result=await inspect(root+'/'+dir+'/'+name,repo,dir,name,signal,report)
+    const result=await inspect(join(root,dir,name),repo,dir,name,signal,report)
     if(result?.bad)repairs.push(result)
     else if(result)found.push(result.name+' · '+result.revision)
   }
@@ -126,7 +126,8 @@ export async function maintain(root,items,limit,signal,report){
     growth+=Math.max(0,f.size-(f.original?.size||0))
   }
   const space=free>=needed+1024**3
-  if(limit!==total||!space)return report({plan:repairs.map(f=>'ซ่อม '+f.name),total,free,space,needed})
+  const ticket=sha().update(JSON.stringify(repairs.map(({dest,digest,bad,original})=>[dest,digest,bad,original?.size,original?.mtimeMs,original?.ino]))).digest('hex')
+  if(limit!==total||!space||ticket!==confirmation)return report({ticket,plan:repairs.map(f=>'ซ่อม '+f.name),total,free,space,needed})
   for(const f of repairs)await restore(f,signal,report)
   report({verified:[...found,...repairs.map(f=>f.name+' · ซ่อมแล้ว')]})
 }
