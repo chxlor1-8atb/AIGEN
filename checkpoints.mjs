@@ -1,4 +1,4 @@
-import {renderWan} from './comfy.mjs'
+import {renderWan,releaseWan} from './comfy.mjs'
 import {preparePipeline,waitForGpu} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
@@ -162,6 +162,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
   let repair=job.repair!==null&&!job.repaired
   let adaptiveCap=job.adaptiveCap
   try{
+    if(!wan||board.pipeline)await releaseWan()
     const finishPipeline=board.pipeline?await preparePipeline({dir,job,input,signal,commit,progress},hashClip):null
     while(repair||job.hashes.length<shots.length){
       signal.throwIfAborted()
@@ -259,6 +260,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     const playlist=shots.map(({frames},i)=>'file clips/'+clipName(i)+'\nduration '+(frames/24).toFixed(9)+'\n').join('')
     if(!finishPipeline)await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
     // Decode the playlist as one stream. Interpolate and encode exactly once.
+    if(wan)await releaseWan()
     if(finishPipeline)await finishPipeline()
     progress('ส่งออก 60 fps',job.budget,'export')
     await finishEpisode(dir,schedule,board.smoothing,signal,

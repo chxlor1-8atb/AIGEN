@@ -1,5 +1,5 @@
 import {voiceReference} from './local-assets.mjs'
-import {renderWan} from './comfy.mjs'
+import {renderWan,releaseWan} from './comfy.mjs'
 import {installImages} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {pipelineStatus,standaloneImage} from './pipeline.mjs'
@@ -245,6 +245,7 @@ export async function videoRequest(req,res) {
     heartbeat = setInterval(()=>report({}),15000)
     const board=options.board
     if(!board?.sourceId && (convert||options.mode||options.plan?.engine?.startsWith('wan')||options.plan?.engine==='tela')){
+      if(!options.plan?.engine?.startsWith('wan'))await releaseWan()
       try{await releaseWriter()}
       catch{return report({error:'Ollama ยังไม่คืนหน่วยความจำ โปรดลองอีกครั้งใน 15 วินาที'})}
     }

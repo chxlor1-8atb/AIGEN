@@ -15,6 +15,22 @@ function expire(){
   if(!users&&child)idle=setTimeout(()=>{if(!users)child?.kill()},45000).unref()
 }
 process.once('exit',()=>child?.kill())
+// Never unload an external server or interrupt an active workflow.
+export async function releaseWan(){
+  const proc=child
+  if(!managed||!proc||users||starting)return
+  const queue=await call('/queue',AbortSignal.timeout(2000)).catch(()=>null)
+  if(queue?.queue_running?.length!==0||queue?.queue_pending?.length!==0||
+     users||starting||child!==proc)return
+  clearTimeout(idle)
+  if(proc.kill()){
+    child=null
+    await new Promise(resolve=>{
+      const timeout=setTimeout(resolve,5000)
+      proc.once('close',()=>{clearTimeout(timeout);resolve()})
+    })
+  }else expire()
+}
 async function boot(){
   if(!child){
     const proc=spawn(join(portable,'python_embeded','python.exe'),[
