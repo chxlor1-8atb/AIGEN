@@ -18,7 +18,11 @@
    <option value="ref">วิดีโอจากภาพอ้างอิง · H3 Ref2VA</option>
    <option value="audio">เสียงในวิดีโอ H3 · Audio VAE</option>
    <option value="image">ภาพนิ่ง · H3-Image</option>
+   <option value="lora">Donghua LoRA · SDXL</option>
+   <option value="span">SPAN · ONNX x2 หรือ x4</option>
   </select>
+  <div id="customLink" hidden><label for="fileLink">ลิงก์ไฟล์ Hugging Face ที่เชื่อถือได้และมีสิทธิ์ใช้</label>
+  <input style="width:100%" type="url" id="fileLink" placeholder="https://huggingface.co/owner/repo/blob/main/file.onnx"></div>
   <div class="plan" id="inventory"></div>
   <p><button id="scan">ตรวจไฟล์ใหม่</button> <button id="getPack">ดูขนาดก่อนติดตั้ง</button></p>
   <small>ดาวน์โหลดไฟล์ที่ขาดจาก Hugging Face โดยใช้ไฟล์เดิมของ Tela หรือ ComfyUI ก่อน ไม่ส่งพรอมต์ หากหยุดให้เลือกชุดเดิมแล้วกดดูขนาดอีกครั้ง</small>
@@ -46,8 +50,15 @@
   </section>
   <section style="margin-top:16px">
    <h2>เครื่องมือสำหรับคิว 5 ขั้น</h2>
-   <small>ตรวจเฉพาะพาธใน pipeline.local.json ต้องติดตั้งเครื่องมือและไฟล์เหล่านี้แยก</small>
+   <small>ตรวจพาธจากตัวติดตั้งและ pipeline.local.json ไฟล์ตั้งค่าที่กำหนดเองมีผลก่อน</small>
    <div id="extras"></div>
+   <details><summary>เสียงอ้างอิง CosyVoice 3</summary>
+   <label for="voiceFile">เสียงของคุณหรือเสียงที่ได้รับอนุญาต · WAV ไม่เกิน 16 MiB</label>
+   <input id="voiceFile" type="file" accept=".wav">
+   <label for="voiceText">ถอดข้อความตรงกับเสียง</label>
+   <textarea maxlength="500" id="voiceText"></textarea>
+   <button id="saveVoice">บันทึกเสียงอ้างอิงบนเครื่อง</button>
+   <small id="voiceStatus" role="status"></small></details>
   </section>
  </div>
 </main>

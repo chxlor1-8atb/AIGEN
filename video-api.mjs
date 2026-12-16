@@ -1,3 +1,4 @@
+import {voiceReference} from './local-assets.mjs'
 import {renderWan} from './comfy.mjs'
 import {installImages} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
@@ -185,6 +186,11 @@ export async function videoRequest(req,res) {
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       heartbeat=setInterval(()=>report({}),15000)
       try{
+        if(req.headers['x-aigen-pack']==='voice-reference'){
+          await voiceReference(req)
+          report({saved:true})
+          return
+        }
         if(req.url==='/api/writer-models'){
           try{await writerSetup(req.headers['x-aigen-writer'],controller.signal,report)}
           catch(e){report({error:/[ก-๙]/.test(e.message)?e.message:'เปิด Ollama บนเครื่องก่อน แล้วลองใหม่'})}
@@ -194,7 +200,7 @@ export async function videoRequest(req,res) {
         engines=capabilities()
         const before=await engines
         if(req.headers['x-aigen-scan']!=='1'){
-          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report,req.headers['x-aigen-pack'])
+          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report,req.headers['x-aigen-pack'],req.headers['x-aigen-source'])
           if(limit!==undefined)engines=capabilities()
         }
         const status=await engines

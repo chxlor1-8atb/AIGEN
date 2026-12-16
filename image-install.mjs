@@ -1,3 +1,4 @@
+import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
 import {join,isAbsolute} from 'node:path'
 import {createHash} from 'node:crypto'
@@ -28,8 +29,8 @@ const packs=new Map([
 async function entry(path){
  try{return await lstat(path)}catch(e){if(e.code!=='ENOENT')throw e}
 }
-async function describe([repo,dir,name],root,signal){
- const path=repo.startsWith('ostris/')?name:(repo.startsWith('Comfy-Org/Wan_')?'split_files/':'')+dir+'/'+name
+async function describe([repo,dir,name,remote],root,signal){
+ const path=dir==='assets'?remote:repo.startsWith('ostris/')?name:(repo.startsWith('Comfy-Org/Wan_')?'split_files/':'')+dir+'/'+name
  const response=await fetch('https://huggingface.co/api/models/'+repo+'?blobs=true',
    {signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])})
  if(!response.ok)throw Error('Hugging Face '+response.status+' · '+repo)
@@ -84,7 +85,18 @@ async function download(f,signal,report){
  await link(part,dest)
  await unlink(part)
 }
-export async function installImages(status,limit,signal,report,pack='image'){
+export async function installImages(status,limit,signal,report,pack='image',source=''){
+ if(pack==='span'||pack==='lora'){
+   const match=/^https:\/\/huggingface\.co\/([a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+)\/(?:blob|resolve)\/main\/([a-zA-Z0-9_.\/-]+)$/.exec(source)
+   const name=pack==='span'?'span.onnx':'style.safetensors'
+   if(!match||source.includes('..')||!match[2].endsWith(pack==='span'?'.onnx':'.safetensors'))
+     throw Error('ใช้ลิงก์ไฟล์ Hugging Face สาธารณะจากสาขา main ให้ตรงกับชนิดที่เลือก')
+   const root=fileURLToPath(new URL('./runtime/',import.meta.url))
+   if(await entry(join(root,'assets',name)))throw Error('มีไฟล์ '+name+' แล้ว หากต้องการเปลี่ยน ให้ย้ายไฟล์เดิมออกจาก runtime/assets ก่อน')
+   const file=await describe([match[1],'assets',name,match[2]],root,signal)
+   if(file.size>4*1024**3)throw Error('ไฟล์เสริมใหญ่เกิน 4 GiB')
+   return transfer(root,[file],limit,signal,report)
+ }
  if(!packs.has(pack))throw Error('ไม่พบชุดโมเดล')
  const p=pack==='fl'?status:status.ref
  const wan=pack==='wan'
@@ -107,6 +119,9 @@ export async function installImages(status,limit,signal,report,pack='image'){
    }else if((item[3]==='checkpoint'&&p.formats.length)||p[item[3]]||(item[3]==='nativeImage'&&p.formats.length))continue
    files.push(await describe(item,root,signal))
  }
+ return transfer(root,files,limit,signal,report)
+}
+async function transfer(root,files,limit,signal,report){
  const total=files.reduce((n,f)=>n+f.size-f.offset,0)
  if(!files.length)return
  await mkdir(root,{recursive:true})

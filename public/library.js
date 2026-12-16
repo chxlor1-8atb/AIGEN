@@ -5,6 +5,15 @@ const message=text=>$('message').textContent=text
 let current,status={},planned=null,ready=[],locked=false
 function inventory(){
  const pack=$('pack').value
+ const custom=['span','lora'].includes(pack)
+ $('customLink').hidden=!custom
+ if(custom){
+   $('inventory').textContent=pack==='span'?'ใช้ ONNX แบบ RGB NCHW float32 ขนาดไดนามิก x2 หรือ x4':'เลือก LoRA ที่ใช้กับ SDXL นามสกุล .safetensors'
+   $('device').textContent='ใช้กับ Python ที่เลือกติดตั้งใน Windows Setup'
+   $('go').href=pack==='span'?'/series.html':'/index.html'
+   $('go').textContent=pack==='span'?'เปิดซีรีส์':'สร้างภาพ'
+   return
+ }
  if(pack==='wan'){
    $('device').textContent='ComfyUI ในเครื่อง'
    $('inventory').textContent='Wan 2.2 TI2V 5B FP16 · UMT5 XXL · Wan VAE ลงใน COMFYUI_MODELS หรือ ComfyUI/models ในโฮม กรุณาตรวจ ComfyUI ก่อนหากใช้โฟลเดอร์ย่อย'
@@ -33,6 +42,7 @@ function inventory(){
 }
 function controls(){
  for(const el of document.querySelectorAll('main button,main select'))el.disabled=!!current
+ $('fileLink').disabled=!!current
  $('cancel').hidden=!current
  $('cancel').disabled=false
  $('selectWriter').disabled=!!current||locked
@@ -51,6 +61,7 @@ async function run(action){
    }
  }else{
    headers['X-Aigen-Pack']=$('pack').value
+   if(!$('customLink').hidden)headers['X-Aigen-Source']=$('fileLink').value.trim().split('?')[0]
    if(action==='scan')headers['X-Aigen-Scan']='1'
    else if(planned!==null)headers['X-Aigen-Bytes']=String(planned)
    planned=null
@@ -73,6 +84,7 @@ async function run(action){
        message(e.plan.join(' · ')+' · ต้องโหลด '+gb(e.total)+' · ว่าง '+gb(e.free)+(e.space?'':' · พื้นที่ไม่พอ'))
      }
      if(e.status){
+       components().catch(()=>{})
        status=e.status
        inventory()
        if($('pack').value==='wan'){
@@ -134,3 +146,23 @@ async function awaitWanScan(){
 }
 
 $('wanScan').onclick=awaitWanScan
+
+$('fileLink').oninput=()=>{planned=null;controls()}
+$('saveVoice').onclick=async()=>{
+ if(current)return
+ const file=$('voiceFile').files[0],text=$('voiceText').value.trim()
+ const label=$('voiceStatus')
+ if(!file||!text||file.size>16*1024**2){label.textContent='เลือก WAV และกรอกข้อความ';return}
+ const job=current=new AbortController()
+ controls()
+ try{
+   const res=await fetch('/api/image-models',{method:'POST',body:file,signal:job.signal,
+     headers:{'X-Aigen-Pack':'voice-reference','X-Aigen-Transcript':encodeURIComponent(text)}})
+   let saved=false
+   await readEvents(res,e=>{if(e.saved)saved=true})
+   if(!saved)throw Error('บันทึกไม่สำเร็จ')
+   label.textContent='บันทึกเสียงในเครื่องแล้ว'
+   await components()
+ }catch(e){label.textContent=e.message}
+ finally{current=null;controls()}
+}
