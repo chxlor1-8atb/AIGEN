@@ -136,6 +136,7 @@ export async function renderH3({dir,mode,format,budget,ram,seed,prompt,source,ma
   }
   report({label:'กำลังเรนเดอร์ด้วย MiniMax-H3'})
   await execute(telaCommand(),args,signal,line=>{
+    if(/\bprompt_cache=hit\b/.test(line))report({promptHit:true,label:'ใช้แคชพรอมต์ของ Tela'})
     const m=line.match(/phase=seq window=(\d+\/\d+) step=(\d+\/\d+)/)
     if(m)report({label:'ช่วง '+m[1]+' · ขั้น '+m[2]})
   })

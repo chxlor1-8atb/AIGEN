@@ -771,7 +771,7 @@ function exportEpisode(reuse,queued=false){
     }
     for(const part of $('timeline').children)part.className=''
     const started=performance.now()
-    const {file,source,metrics,memory}=await renderVideo({board,canvas,ratio,seconds:ep().cadence,signal})
+    const {file,source,metrics,memory,promptHits}=await renderVideo({board,canvas,ratio,seconds:ep().cadence,signal})
     movie=file
     renderedEpisode=ep()
     if(!reuse){
@@ -785,6 +785,7 @@ function exportEpisode(reuse,queued=false){
     const seconds=ms=>(ms/1000).toFixed(1)+' วิ'
     const stats=[metrics.reused?'ใช้วิดีโอเดิม · ไม่เรียก Tela':'สร้างต้นฉบับ '+seconds(metrics.renderMs),
       'ส่งออก '+seconds(metrics.finishMs)]
+    if(promptHits)stats.push('ใช้แคชพรอมต์ '+promptHits+' ครั้ง')
     if(memory?.budget&&memory.budget!=='auto')stats.push('งบ VRAM '+memory.budget)
     if(Number.isFinite(memory?.vram))stats.push('VRAM ว่างก่อนสร้าง '+memory.vram+' MiB')
     if(memory?.ramLimit&&memory.ramLimit!=='auto')stats.push('งบ RAM '+memory.ramLimit)

@@ -135,9 +135,14 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       const part={...board,seed:board.seed+start+seedOffset,shotSeeds,
         prompts:board.prompts.slice(start,end),schedule:{shots:group}}
       const label=(board.pipeline?'3/5 · Tela · ':'')+'ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
+      let promptHits=0
       const run=async()=>{
+        promptHits=0
         progress(label,budget,'tela')
-        const report=e=>progress(label+' · '+e.label,budget)
+        const report=e=>{
+          if(e.promptHit)promptHits++
+          progress(label+' · '+e.label,budget)
+        }
         await render({dir:work,plan:{...plan,ram},signal,report,image:start>0||!!input.image,lastFrame,
           budget,format,board:part})
       }
@@ -185,11 +190,11 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         shot:start+k+1,revision:job.version+1,repair,frames:shot.frames,seed:shotSeeds?.[k]??part.seed+k,
         clip:hashes[start+k],promptHash:createHash('sha256').update(part.prompts[k]).digest('hex'),
         inputHash:job.key,format,budget,span:plan.span,ram,tela:info.telaEngine?.version,
-        gpu:info.gpu,driver:info.driver,batchStart:start+1,batchSize:group.length,batchRenderMs:renderMs,
+        gpu:info.gpu,driver:info.driver,batchStart:start+1,batchSize:group.length,batchPromptHits:promptHits,batchRenderMs:renderMs,
         time:new Date().toISOString()
       }))
       await appendFile(join(dir,'history.jsonl'),'\n'+records.map(r=>JSON.stringify(r)).join('\n'),{flush:true})
-      await commit({hashes,budget,adaptiveCap,repaired:repair})
+      await commit({hashes,budget,adaptiveCap,repaired:repair,promptHits:(job.promptHits||0)+promptHits})
       if(previous&&previous!==clip(start))await clean(previous)
       repair=false
     }

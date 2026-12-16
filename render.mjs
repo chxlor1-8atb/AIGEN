@@ -87,6 +87,7 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   const args=telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio)
   if(lastFrame)args.push('--last-frame',join(dir,'end.png'))
   await execute(telaCommand(),args,signal,line => {
+    if(/\bprompt_cache=hit\b/.test(line))report({promptHit:true,label:'ใช้แคชพรอมต์ของ Tela'})
     const finished = /^shot i=(\d+)\//.exec(line)
     if (board && finished) {
       shot=Number(finished[1])

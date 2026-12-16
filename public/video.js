@@ -74,9 +74,10 @@ export async function renderVideo(options) {
   const {signal,board}=options
   const body=await videoForm(options)
   const response = await fetch('/api/video',{method:'POST',body,signal})
-  let file,source,metrics,memory
+  let file,source,metrics,memory,promptHits=0
   await readEvents(response,event=>{
     if(event.file){file=event.file;source=event.source}
+    if(event.promptHit)promptHits++
     if(event.metrics)metrics=event.metrics
     if(event.memory)memory=event.memory
     if (event.label) {
@@ -97,7 +98,7 @@ export async function renderVideo(options) {
   if (!file) throw Error('การเชื่อมต่อขาดระหว่างสร้างวิดีโอ')
   if(board){
     for(const part of $('timeline').children)part.className='done'
-    return {file,source,metrics,memory}
+    return {file,source,metrics,memory,promptHits}
   }
   $('phase').textContent = 'กำลังรับไฟล์ MP4'
   const result = await fetch(file,{signal})

@@ -37,6 +37,7 @@ function card(item){
     (item.previousVersion?' รุ่น '+item.previousVersion:''))
   add('small',format.toUpperCase()+' · '+done+' / '+total+ ' ช็อต · '+(batch==='auto'?'จัดชุดอัตโนมัติ':'ชุดละ '+batch)+
     (item.budget?.endsWith('b')?' · VRAM '+item.budget:''))
+  if(item.promptHits)add('small','Tela ใช้แคชพรอมต์สะสม '+item.promptHits+' ครั้ง')
   if(item.oomCount)add('small','VRAM ไม่พอ '+item.oomCount+' ครั้ง · จำกัดการลองใหม่ที่ '+item.adaptiveCap+' · คงโมเดลและความละเอียดเดิม')
   if(item.resources){
     const labels={prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
