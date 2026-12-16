@@ -266,11 +266,12 @@ function writeSpeech(){
   const episode=ep(),key=shotId(episode,$('shotList').selectedIndex)
   const slot=Number($('shotSpeaker').value),zh=$('lineZh').value.trim(),th=$('lineTh').value.trim()
   episode.speech??={}
-  if(slot||zh||th)episode.speech[key]={slot,zh,th}
+  const delivery=$('delivery').value
+  if(slot||zh||th||delivery!=='neutral')episode.speech[key]={slot,zh,th,delivery}
   else delete episode.speech[key]
   record(true)
 }
-$('shotSpeaker').onchange=writeSpeech
+$('delivery').onchange=$('shotSpeaker').onchange=writeSpeech
 $('lineZh').oninput=$('lineTh').oninput=writeSpeech
 function showShot(){
   const k=$('shotList').selectedIndex
@@ -283,6 +284,7 @@ function showShot(){
   const speech=ep().speech?.[shotId(ep(),k)]
   $('speechFields').disabled=locked()
   $('shotSpeaker').value=speech?.slot??0
+  $('delivery').value=speech?.delivery||'neutral'
   $('lineZh').value=speech?.zh||''
   $('lineTh').value=speech?.th||''
   const shot=schedule.shots[k]
@@ -1004,7 +1006,7 @@ function renderBoard(i,queued,sourceId=null){
   return {...boardFor(project,i),castRefs,smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
     resolution:$('resolution').value,clarity:$('clarity').checked,deflicker:$('deflicker').checked,denoise:$('denoise').checked,audio,musicLevel,normalize:(audio||pipeline)&&$('normalize').checked,
-    ...(pipeline?{pipeline:true,speakers:lines.map(l=>l.slot),dialogue:lines.map(({zh,th})=>({zh,th}))}:{}),
+    ...(pipeline?{pipeline:true,speakers:lines.map(l=>l.slot),dialogue:lines.map(({zh,th,delivery='neutral'})=>({zh,th,delivery}))}:{}),
     ...(queued?{generator,series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
 }
 async function openingPicture(ratio){

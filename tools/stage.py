@@ -60,13 +60,31 @@ def voice():
     voices = {v["slot"]: (v["voiceText"], str(root / f"reference-{v['slot']}.wav"))
               for v in data.get("voices", [])}
     speakers = board.get("speakers", [0] * len(lines))
+    tones = {"calm": "平静", "joy": "开心", "sad": "悲伤", "angry": "愤怒", "tense": "紧张"}
+    directions = board.get("dialogue", [{}] * len(lines))
+    from collections import Counter
+    usage = Counter(speakers)
+    cached_slot = None
     cues = []
     with sf.SoundFile(root / "voice.wav", "w", samplerate=rate, channels=1, subtype="PCM_16") as wav:
-        for line, shot, slot in zip(lines, board["schedule"]["shots"], speakers, strict=True):
+        for line, shot, slot, direction in zip(lines, board["schedule"]["shots"], speakers, directions, strict=True):
             text, reference = voices[slot] if voices else (cfg["voiceText"], cfg["voiceWav"])
             count = round((shot["start"] + shot["frames"]) * rate / 24) - wav.tell()
-            samples = model.inference_zero_shot(line["zh"], "You are a helpful assistant.<|endofprompt|>" +
-                                                text, reference, stream=False)
+            tone = tones.get(direction.get("delivery"))
+            if tone:
+                instruction = f"You are a helpful assistant. 请用{tone}的语气说这句话。<|endofprompt|>"
+                samples = model.inference_instruct2(line["zh"], instruction, reference, stream=False)
+            else:
+                prompt = "You are a helpful assistant.<|endofprompt|>" + text
+                kwargs = {}
+                if hasattr(model, "add_zero_shot_spk") and usage[slot] > 1:
+                    # Reuse a single conditioning entry. Never write embeddings to the model folder.
+                    key = "aigen_session_voice"
+                    if cached_slot != slot:
+                        model.add_zero_shot_spk(prompt, reference, key)
+                        cached_slot = slot
+                    kwargs["zero_shot_spk_id"] = key
+                samples = model.inference_zero_shot(line["zh"], prompt, reference, stream=False, **kwargs)
             speech = torch.cat([s["tts_speech"].detach().cpu().flatten() for s in samples])
             available = min(count, board["schedule"]["seconds"] * rate - wav.tell())
             if len(speech) > available:

@@ -93,7 +93,7 @@ async function readOptions(req) {
     if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||(image&&generator!=='identity')))throw Error()
     if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
     if(dialogue!==undefined&&(!pipeline||!Array.isArray(dialogue)||dialogue.length!==schedule.shots.length||
-      dialogue.some(line=>typeof line?.zh!=='string'||line.zh.length>120||typeof line.th!=='string'||line.th.length>300)))throw Error()
+      dialogue.some(line=>(line?.delivery!==undefined&&!['neutral','calm','joy','sad','angry','tense'].includes(line.delivery))||typeof line?.zh!=='string'||line.zh.length>120||typeof line.th!=='string'||line.th.length>300)))throw Error()
     if(speakers!==undefined&&(!pipeline||!Array.isArray(speakers)||speakers.length!==schedule.shots.length||
       speakers.some(n=>!Number.isInteger(n)||n<0||n>6)))throw Error()
     if(pipeline!==undefined){
@@ -125,7 +125,7 @@ async function readOptions(req) {
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={...(dialogue?{dialogue:dialogue.map(({zh,th})=>({zh:zh.trim(),th:th.trim()}))}:{}),...(speakers?{speakers}:{}),...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio,normalize,musicLevel}}
+    board={...(dialogue?{dialogue:dialogue.map(({zh,th,delivery='neutral'})=>({zh:zh.trim(),th:th.trim(),delivery}))}:{}),...(speakers?{speakers}:{}),...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio,normalize,musicLevel}}
   }
   if (plan.engine === 'tela' && !board?.generator) {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()

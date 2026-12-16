@@ -234,7 +234,7 @@ export function validateProject(p) {
       new Set(ep.memory.map(c=>c.key)).size!==ep.memory.length))throw Error('ตรวจบันทึกข้ามตอน')
     if(ep.speech!==undefined&&(!ep.speech||typeof ep.speech!=='object'||Array.isArray(ep.speech)||
       Object.entries(ep.speech).some(([id,line])=>!/^(0|[1-9]\d*)$/.test(id)||!Number.isSafeInteger(+id)||
-        !line||!Number.isInteger(line.slot)||line.slot<0||line.slot>6||typeof line.zh!=='string'||
+        !line||(line.delivery!==undefined&&!['neutral','calm','joy','sad','angry','tense'].includes(line.delivery))||!Number.isInteger(line.slot)||line.slot<0||line.slot>6||typeof line.zh!=='string'||
         typeof line.th!=='string'||line.zh.length>120||line.th.length>300)))throw Error('ตรวจบทพูดประจำช็อต')
     if(ep.castIds!==undefined&&(!ep.castIds||typeof ep.castIds!=='object'||Array.isArray(ep.castIds)||
        Object.entries(ep.castIds).some(([key,slot])=>!/^(0|[1-9]\d*)$/.test(key)||!Number.isSafeInteger(+key)||
