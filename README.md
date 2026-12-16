@@ -8,11 +8,11 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.9) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.10) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 9** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 10** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
 
 ## สร้างภาพในเครื่อง
 
@@ -36,8 +36,8 @@
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บได้ 12 งานต่อเครื่อง เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -53,13 +53,13 @@
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.9) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.10) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.9/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.10/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 9 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 10 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 

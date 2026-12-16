@@ -8,4 +8,4 @@ python3 packaging/windows/build.py /path/to/node-v22.24.0-win-x64.zip
 
 สคริปต์ตรวจ SHA-256 ของ Node.js ก่อนนำ runtime และใบอนุญาตไปใส่ในชุดเดียวกับแอป แล้วสร้าง EXE, ZIP และ SHA256SUMS.txt ใน downloads ใช้ไฟล์ที่ Git ติดตามในโฟลเดอร์แอป ไม่รวมคิว โมเดล หรือ pipeline.local.json ก่อนสร้างรุ่นใหม่ เปลี่ยนเลขรุ่นใน launcher.nsi, setup.nsi, START-HERE.txt และลิงก์ของ README ให้ตรงกัน
 
-รุ่น Preview 9 ยังไม่ได้ลงนามดิจิทัลหรือรันทดสอบบน Windows และ GPU จริง
+รุ่น Preview 10 ยังไม่ได้ลงนามดิจิทัลหรือรันทดสอบบน Windows และ GPU จริง
