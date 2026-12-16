@@ -76,9 +76,16 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
   const clipName=(i,hash=job.hashes[i])=>i+'-'+hash+'.mp4'
   const clip=(i,hash)=>join(dir,'clips',clipName(i,hash))
   await mkdir(join(dir,'clips'),{recursive:true})
-  await guardSpace(dir)
+  const clearPipelineScratch=async()=>{
+    if(!board.pipeline)return
+    // Never remove the committed scaled.mp4, synced clips or voice track.
+    for(const file of ['sync-in.mp4','sync-out.mp4','sync-temp.mp4','line.wav','silent.mp4','scaled-next.mp4','sync.ffconcat'])
+      await rm(join(dir,file),{force:true})
+  }
   await clean(work)
   await clean(join(dir,'video.mp4'))
+  await clearPipelineScratch()
+  await guardSpace(dir)
   progress('ตรวจช็อตที่บันทึกไว้')
   for(let i=0;i<job.hashes.length;i++){
     const digest=await hashClip(clip(i),signal).catch(err=>{
@@ -105,8 +112,8 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     while(repair||job.hashes.length<shots.length){
       signal.throwIfAborted()
       const start=repair?job.repair:job.hashes.length
-      await guardSpace(dir)
       await clean(work)
+      await guardSpace(dir)
       await mkdir(work)
       if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
       else if(input.image)await writeFile(join(work,'source.png'),input.image)
@@ -187,6 +194,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       repair=false
     }
     signal.throwIfAborted()
+    await clean(work)
     await guardSpace(dir)
     const playlist=shots.map(({frames},i)=>'file clips/'+clipName(i)+'\nduration '+(frames/24).toFixed(9)+'\n').join('')
     if(!finishPipeline)await writeFile(join(dir,'shots.ffconcat'),'ffconcat version 1.0\n'+playlist)
@@ -203,5 +211,6 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     await clean(work)
     await clean(join(dir,'video.mp4'))
     await clean(join(dir,'shots.ffconcat'))
+    await clearPipelineScratch()
   }
 }
