@@ -97,3 +97,9 @@ header{flex-wrap:wrap;gap:12px}
 #castThumb{max-width:100%;max-height:180px;border-radius:8px;margin-top:12px}
 #castFields button{margin-top:12px}
 #memoryList{max-height:260px;overflow:auto;overflow-wrap:anywhere;font-size:14px}#memorySave{margin:10px 0}
+#continuity{width:min(790px,94vw);max-height:92vh;overflow:auto;background:#191920;color:inherit;border:1px solid #ffffff26;border-radius:16px;padding:22px}
+#continuity::backdrop{background:#08090dca}
+#auditRows{display:grid;gap:8px;max-height:44vh;overflow:auto;margin:14px 0}
+#auditRows button{display:grid;gap:5px;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:15px}
+#auditRows strong{color:#ffae91}
+#auditOpen{margin:8px 0}

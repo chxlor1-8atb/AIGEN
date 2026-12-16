@@ -18,6 +18,16 @@
  <a href="#plan">แผนตอน</a><a href="#episode">บท</a><a href="#board">สตอรีบอร์ด</a><a href="#render">เรนเดอร์</a><a href="#queue">คิวงาน</a><a href="#models">เอนจิน</a>
  <output id="cutTime"></output>
 </div>
+<dialog id="continuity" aria-labelledby="auditTitle">
+ <div class="bar"><h2 id="auditTitle">ความต่อเนื่องทั้งเรื่อง</h2><button id="auditClose">ปิด</button></div>
+ <p id="auditTotal"></p>
+ <small>ตรวจแต้ม ระดับพลัง ของสะสม ข้อมูลหลัก และเงื่อนไขที่ผูกไว้ เลือกแถวเพื่อเปิดตอน</small>
+ <label for="auditQuery">ค้นหาภาค สถานที่ เหตุการณ์ หรือสถานะ</label>
+ <input id="auditQuery" type="search" autofocus>
+ <label class="check"><input type="checkbox" id="auditOnly"> เฉพาะตอนที่ต้องแก้</label>
+ <div id="auditRows"></div>
+ <div class="row"><button id="auditBack">ก่อนหน้า</button><output id="auditCount"></output><button id="auditNext">ถัดไป</button><button id="auditDownload">ส่งออกรายงาน JSON</button></div>
+</dialog>
 <div class="columns">
 <aside>
  <section id="plan">
@@ -27,6 +37,7 @@
   <form id="jump"><input id="jumpNumber" aria-label="หมายเลขตอน" type="number" min="1" required placeholder="เลขตอน"><button>ไปที่ตอน</button></form>
   <div id="episodes"></div>
   <div class="bar"><small>✓ อนุมัติแล้ว</small><button id="append">+ เพิ่มตอน</button></div>
+  <button id="auditOpen" class="full">ตรวจความต่อเนื่องทั้งเรื่อง</button>
   <button id="resume" class="full">ไปตอนที่รอตรวจ</button>
   <button id="previousBackup" class="full" hidden>ดาวน์โหลด JSON เรื่องก่อนหน้า</button>
  </section>

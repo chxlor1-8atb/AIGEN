@@ -1,3 +1,4 @@
+import {initContinuity} from './continuity.js'
 import {openSeries} from './storage.js'
 import {shotId,shotDirection,setShotDirection,previewTiming} from './shot-timing.js'
 import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
@@ -65,6 +66,10 @@ function download(name,value){
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
 
+initContinuity(()=>project,async i=>{
+  await openEpisode(i)
+  if(index===i)$('episode').scrollIntoView()
+},download)
 function navigation(){
   const {episodes,approved}=project
   $('jumpNumber').max=episodes.length
