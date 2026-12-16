@@ -8,11 +8,21 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.19) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.20) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 19** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 20** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+
+### พากย์รายช็อตและผสมเพลงใน Preview 20
+
+1. เปิด **โมเดล → เสียงอ้างอิง CosyVoice 3** เลือกช่องเสียงหลัก บันทึก WAV ไม่เกิน 16 MiB พร้อมข้อความถอดเสียงที่ตรงกัน ใช้เฉพาะเสียงของคุณหรือเสียงที่ได้รับอนุญาต เพิ่มได้อีก 6 ช่อง ช่องเหล่านี้ใช้ร่วมกันทุกเรื่องบนเครื่องเดียวกัน ถ้าใช้ไฟล์ตั้งค่าเอง ค่าเสียงหลักใน `pipeline.local.json` มีผลก่อน
+2. เปิด **ซีรีส์ → ไทม์ไลน์ช็อต → เสียงและบทพูดของช็อต** เลือกเสียงหนึ่งคนและน้ำเสียงต่อช็อต เลือกตามเสียงอ้างอิง หรือสั่ง CosyVoice 3 ให้พูดแบบสงบ ดีใจ เศร้า โกรธ หรือตึงเครียด การสั่งน้ำเสียงอาจทำให้ลักษณะเสียงต่างจากตัวอย่าง
+3. กรอกบทจีนและซับไทย หากกรอกครบทุกช็อตของตอน ระบบข้ามขั้นเขียนบทด้วย Ollama ถ้าเว้นว่าง ให้เลือกโมเดลภาษาในคลังเพื่อช่วยเติมข้อความที่ขาด ระยะพูดจริงขึ้นกับเสียงและภาษา บทที่ยาวเกินช่วงมากกว่า 30% อาจต้องย่อแล้วสร้างงานใหม่
+4. เปิด **คิว 5 ขั้น** เพื่อสร้างเสียงและขยับปาก เลือกเพลง MP3 ที่มีสิทธิ์ใช้ ขนาดไม่เกิน 8 MiB แล้วเลือกระดับเสียง เพลงจะวนและค่อย ๆ เบาลงในวินาทีสุดท้าย ตัวเลือกปรับความดังทั้งตอนใช้ FFmpeg บน CPU โดยมีเป้าหมาย −16 LUFS แบบประมวลผลรอบเดียว ใช้ได้ทั้งเสียง H3 และงานพากย์
+5. JSON สำรองเก็บหมายเลขช่องและข้อความ ไฟล์เสียงต้องตั้งค่าใหม่เมื่อนำไปอีกเครื่อง งานคิวใหม่เก็บสำเนาเสียงที่ใช้และเพลงไว้จนลบงาน เปลี่ยนเสียงในคลังแล้วต้องส่งงานใหม่เพื่อใช้เสียงใหม่
+
+รุ่นนี้สร้างเสียงพูดจีนพร้อมซับไทย รองรับผู้พูดคนเดียวในแต่ละช็อต ยังไม่แยกใบหน้าผู้พูดพร้อมกันหลายคนหรือสร้างเพลงจากวิดีโอ
 
 ### ตรวจวิดีโอและส่งออกซ้ำใน Preview 19
 
@@ -122,8 +132,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บได้ 12 งานต่อเครื่อง เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -139,13 +149,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.19) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.20) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.19/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.20/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 19 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 20 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 
