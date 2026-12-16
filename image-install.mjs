@@ -4,18 +4,26 @@ import {createHash} from 'node:crypto'
 import {createReadStream,createWriteStream} from 'node:fs'
 import {mkdir,lstat,statfs,link,unlink} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
-import {imageCheckpoint} from './models.mjs'
+import {imageCheckpoint,variants,refVariants} from './models.mjs'
 
+const base='Comfy-Org/MiniMax-H3'
 const catalog=[
  ['Comfy-Org/MiniMax-H3-Image','diffusion_models',imageCheckpoint,'nativeImage'],
  ['Comfy-Org/MiniMax-H3','text_encoders','qwen3vl_32b_minimax_h3_int8_convrot.safetensors','textEncoder'],
  ['ostris/ostris_h3_image_vae','vae','ostris_h3_image_vae_fp16.safetensors','imageVae']
 ]
+const videoVae=[base,'vae','minimax_h3_video_vae_int8_convrot.safetensors','videoVae']
+const packs=new Map([
+ ['image',catalog],
+ ['fl',[[base,'diffusion_models',variants.int8.file,'checkpoint'],catalog[1],videoVae]],
+ ['ref',[[base,'diffusion_models',refVariants.int8.file,'checkpoint'],catalog[1],videoVae]],
+ ['audio',[[base,'vae','minimax_h3_audio_vae_fp32.safetensors','audioVae']]]
+])
 async function entry(path){
  try{return await lstat(path)}catch(e){if(e.code!=='ENOENT')throw e}
 }
 async function describe([repo,dir,name],root,signal){
- const path=dir==='vae'?name:dir+'/'+name
+ const path=repo.startsWith('ostris/')?name:dir+'/'+name
  const response=await fetch('https://huggingface.co/api/models/'+repo+'?blobs=true',
    {signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])})
  if(!response.ok)throw Error('Hugging Face '+response.status+' · '+repo)
@@ -70,13 +78,14 @@ async function download(f,signal,report){
  await link(part,dest)
  await unlink(part)
 }
-export async function installImages(status,limit,signal,report){
- const p=status.ref
+export async function installImages(status,limit,signal,report,pack='image'){
+ if(!packs.has(pack))throw Error('ไม่พบชุดโมเดล')
+ const p=pack==='fl'?status:status.ref
  if(!p?.gpu)throw Error(p?.telaIssue||status.telaIssue||'ตรวจ Tela และ CUDA ก่อนติดตั้ง')
  const root=process.env.TELA_MODELS||join(homedir(),'.tela','models')
  const files=[]
- for(const item of catalog){
-   if(p[item[3]]||(item[3]==='nativeImage'&&p.formats.length))continue
+ for(const item of packs.get(pack)){
+   if((item[3]==='checkpoint'&&p.formats.length)||p[item[3]]||(item[3]==='nativeImage'&&p.formats.length))continue
    files.push(await describe(item,root,signal))
  }
  const total=files.reduce((n,f)=>n+f.size-f.offset,0)

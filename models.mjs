@@ -44,7 +44,6 @@ async function doctor(command,run=exec) {
 
 async function inspect({gpu,media,models,host,spill},files=variants) {
   if (!gpu?.ok) return {status:unavailable('ไม่พบ GPU NVIDIA ที่ใช้ CUDA ได้ ตรวจไดรเวอร์ก่อนสร้างวิดีโอ')}
-  if (files===variants&&(!media?.ffmpeg||media.ffprobe===false)) return {status:unavailable('ต้องมี FFmpeg และ ffprobe ใน PATH')}
   const target = targetFor(gpu.cc)
   const detected = new Set(models.checkpoints.map(c=>c.name))
   const formats = ['int8','int4','nvfp4'].filter(f =>

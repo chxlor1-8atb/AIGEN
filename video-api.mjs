@@ -175,11 +175,11 @@ export async function videoRequest(req,res) {
         engines=capabilities()
         const before=await engines
         if(req.headers['x-aigen-scan']!=='1'){
-          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report)
+          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report,req.headers['x-aigen-pack'])
           if(limit!==undefined)engines=capabilities()
         }
         const status=await engines
-        report({profile:status.ref||{telaIssue:status.telaIssue}})
+        report({profile:status.ref||{telaIssue:status.telaIssue},status})
       }catch(e){
         report({error:e.code==='ENOSPC'?'พื้นที่จัดเก็บไม่พอ':e.code?'ตรวจสิทธิ์โฟลเดอร์โมเดลและการเชื่อมต่อ · '+e.code:
           e.message==='fetch failed'?'ติดต่อ Hugging Face ไม่สำเร็จ ลองใหม่เพื่อดาวน์โหลดต่อ':e.message})
