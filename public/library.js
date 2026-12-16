@@ -16,7 +16,7 @@ function inventory(){
  }
  if(pack==='wan'){
    $('device').textContent='ComfyUI ในเครื่อง'
-   $('inventory').textContent='Wan 2.2 TI2V 5B FP16 · UMT5 XXL · Wan VAE ลงใน COMFYUI_MODELS หรือ ComfyUI/models ในโฮม กรุณาตรวจ ComfyUI ก่อนหากใช้โฟลเดอร์ย่อย'
+   $('inventory').textContent='Wan 2.2 TI2V 5B FP16 · UMT5 XXL · Wan VAE ลงใน COMFYUI_MODELS หรือ ComfyUI/models ในโฮม ค้นหาไฟล์ในโฟลเดอร์ย่อยด้วย ยกเว้นลิงก์และ junction'
    $('go').href='/index.html'
    $('go').textContent='เปิดภาพและคลิป'
    return

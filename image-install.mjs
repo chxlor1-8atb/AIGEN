@@ -3,7 +3,7 @@ import {homedir} from 'node:os'
 import {join,isAbsolute} from 'node:path'
 import {createHash} from 'node:crypto'
 import {createReadStream,createWriteStream} from 'node:fs'
-import {mkdir,lstat,statfs,link,unlink} from 'node:fs/promises'
+import {opendir,mkdir,lstat,statfs,link,unlink} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {imageCheckpoint,variants,refVariants} from './models.mjs'
 
@@ -28,6 +28,24 @@ const packs=new Map([
 ])
 async function entry(path){
  try{return await lstat(path)}catch(e){if(e.code!=='ENOENT')throw e}
+}
+// Match ComfyUI's nested model directories without walking junctions.
+async function hasWanFile(folder,names,signal){
+ const pending=[folder]
+ const allowed=new Set(names.map(n=>n.toLowerCase()))
+ while(pending.length){
+   signal.throwIfAborted()
+   const current=pending.pop()
+   if(!(await entry(current))?.isDirectory())continue
+   for await(const item of await opendir(current)){
+     signal.throwIfAborted()
+     if(item.isSymbolicLink())continue
+     const path=join(current,item.name)
+     if(item.isDirectory())pending.push(path)
+     else if(item.isFile()&&allowed.has(item.name.toLowerCase())&&(await entry(path))?.size>0)return true
+   }
+ }
+ return false
 }
 async function describe([repo,dir,name,remote],root,signal,metadata=new Map()){
  const path=dir==='assets'?remote:repo.startsWith('ostris/')?name:(repo.startsWith('Comfy-Org/Wan_')?'split_files/':'')+dir+'/'+name
@@ -124,12 +142,7 @@ export async function installImages(status,limit,signal,report,pack='image',sour
    if(wan){
      const names=[item[2]]
      if(item[1]==='text_encoders')names.push('umt5_xxl_fp16.safetensors')
-     let found=false
-     for(const name of names){
-       const existing=await entry(join(root,item[1],name))
-       if(existing?.isFile()&&existing.size>0)found=true
-     }
-     if(found)continue
+     if(await hasWanFile(join(root,item[1]),names,signal))continue
    }
    files.push(await describe(item,root,signal,metadata))
  }
