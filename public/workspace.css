@@ -1,0 +1,113 @@
+/* AIGEN editing surfaces */
+:root{
+ color-scheme:dark;--ink:#eef1f3;--muted:#adb6c0;--base:#101316;
+ --surface:#191d21;--edge:#343b42;--well:#101417;--accent:#ffaf70;
+ --mono:Consolas,"Liberation Mono",monospace
+}
+body{background:var(--base);color:var(--ink);font:15px/1.6 "Segoe UI",Tahoma,system-ui,sans-serif}
+::selection{background:#84451c;color:white}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.mast{padding:0 max(3vw,(100vw - 1440px)/2);gap:32px;min-height:60px;background:#15191c;border-color:var(--edge)}
+.mast strong,.pages,.cutbar,#jump,.scrub{display:flex;align-items:center}
+.mast strong{gap:10px;font-size:17px;letter-spacing:2.5px}
+.mast svg,.mast a[aria-current],.cutbar a:hover,#idea,#expand,#number,#count,.carry small,#sourceHint,#queueStatus,#promptSave,.plan b,a.inline,#credits a{color:var(--accent)}
+.pages,.cutbar{overflow-x:auto;scrollbar-width:thin}
+.pages a,.cutbar a{border:0;background:none;border-radius:0;white-space:nowrap;color:var(--muted);padding:17px 16px}
+.pages a[aria-current]{box-shadow:inset 0 -2px var(--accent);font-weight:600}
+.mast small{max-width:34%;overflow-wrap:anywhere}
+main[class]{width:94%;max-width:1440px;padding:26px 0 90px}
+main.view-index{grid-template-columns:clamp(365px,32%,460px) minmax(0,1fr);gap:24px}
+main.view-credits{display:block;max-width:820px}
+.view-credits a{display:inline;padding:0;border:none;background:none;color:var(--accent);text-decoration:underline}
+.view-credits p{overflow-wrap:anywhere}
+section,#seriesDialog,#timingDialog,#notice{background:var(--surface);border:1px solid var(--edge);border-radius:9px;color:var(--ink)}
+section{padding:clamp(16px,1.65vw,26px);min-width:0}
+.heading{align-items:center;margin-bottom:18px}
+.heading small{font-size:13px;color:var(--muted)}
+h1,h2,h3,b{line-height:1.45}
+h1{font-size:clamp(22px,2vw,30px)}
+small{color:var(--muted);line-height:1.65}
+label{font-size:14px;color:#dce1e6;margin:14px 0 6px}
+button,a,select,textarea,input,nav{border-radius:6px}
+button,a,select,textarea,input:not([type=checkbox]){border-color:#414952;background:#262c31;padding:8px 12px}
+textarea,select,input:not([type=checkbox]){background:var(--well);min-width:0}
+textarea{line-height:1.65}
+textarea:focus,select:focus,input:focus{border-color:var(--accent)}
+button:enabled:hover,a:hover,nav button:hover{border-color:#929da8;background:#323a42;color:white}
+button:enabled:active{transform:translateY(1px)}
+.primary,#create,button.primary:hover,#create:enabled:hover{background:var(--accent);color:#241609;border-color:transparent}
+.primary:enabled:hover,#create:enabled:hover{filter:brightness(1.1)}
+#actions{background:transparent}
+#actions #create:disabled,#create:disabled{background:#343b42;color:#bbc1c8;opacity:1}
+nav,.plan,.carry,.state,#jobs article{border-radius:6px;background:var(--well)}
+.active,nav button.active,#episodes button.active{color:#ffd4b1;background:#422e22;box-shadow:inset 0 0 0 1px #e19960}
+#convert{color:var(--accent);border-color:#80593d}
+#stage{background:#090b0d;border:1px solid var(--edge);border-radius:8px}
+#historyList{gap:6px;padding:5px}
+#historyList button{border-radius:4px}
+#jobs article{position:static;border-left:3px solid var(--edge)}
+#jobs article[data-state=done]{border-color:#8adbc3}
+progress,#jobs progress,input[type=checkbox]{accent-color:var(--accent)}
+#timeline .activePart{background:var(--accent)}
+.cutbar{position:sticky;top:0;z-index:2;background:var(--base);border-block:1px solid var(--edge);margin-bottom:18px}
+.cutbar a{padding:11px 15px;font-weight:600}
+.cutbar a:first-child{padding-left:4px}
+#cutTime,#shotPosition,#episodes button{font:14px/1.5 var(--mono);font-variant-numeric:tabular-nums}
+#cutTime{white-space:pre;margin-left:auto;color:var(--accent);padding:0 6px 0 20px}
+.columns{grid-template-columns:clamp(304px,28%,390px) minmax(0,1fr);gap:20px}
+.view-series section,#queue{scroll-margin-top:62px}
+.view-series section:target{border-color:#a46c43}
+#jump{gap:8px;margin-top:10px}
+#jump button{flex:none}
+#episodes button{padding:10px 0}
+#episodes .reviewed{background:#192f29}
+.carry{border-left:3px solid var(--accent)}
+#episode .bar:first-child,#board>.bar:first-child,#render>.bar:first-child,#queue>.bar:first-child{padding-bottom:14px;border-bottom:1px solid var(--edge)}
+#shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
+#shots label{grid-row:1;color:var(--accent)}
+#shots textarea{height:154px}
+.scrub{gap:16px;margin:18px 0 8px;padding:10px 14px;border-block:1px solid var(--edge)}
+#shotPosition{white-space:nowrap;color:#ffca9f}
+#scrubber{accent-color:var(--accent);cursor:pointer;height:30px;padding:0;margin:0;background:repeating-linear-gradient(90deg,#525a63 0 1px,transparent 1px 12px) left bottom/100% 5px no-repeat}
+#notice{z-index:5;box-shadow:0 8px 24px #0007}
+#notice:has(progress[hidden]){top:auto;bottom:20px}
+#timingDialog::backdrop,#seriesDialog::backdrop{background:#050708bf}
+.row>*,.pair>*,.settings>*,.heading>*,.view-h3>div{min-width:0}
+@media(max-width:1050px){
+ .mast{gap:14px}.mast small{max-width:26%}
+ #shots{display:block}#shots textarea{height:96px}
+ .settings{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:850px){
+ main[class]{display:block;padding-top:14px}
+ .mast{padding:12px 3% 0;gap:8px;justify-content:space-between}
+ .mast small,.mast #status{display:block;max-width:58%;text-align:right;font-size:12px}
+ .pages{order:3;width:100%}
+ .pages a,.cutbar a{padding:10px 12px}
+ .columns,.heading{grid-template-columns:minmax(0,1fr)}
+ .columns{gap:0}
+ .cutbar{margin-bottom:12px}
+ .view-series .row,.bar{flex-wrap:wrap}
+ #cutTime{display:none}
+ #notice,#notice:has(progress[hidden]){bottom:65px}
+}
+@media(max-width:540px){
+ .pages a,.cutbar a{font-size:13px;padding:10px 8px}
+ .pair,.settings{grid-template-columns:minmax(0,1fr);gap:4px}
+ .view-h3 .pair{grid-template-columns:minmax(0,1fr)}
+ .heading button{padding:9px;font-size:13px}
+ section{padding:14px}
+ .scrub{padding-inline:0;gap:8px}
+ .row button{flex-basis:auto}
+ .view-index nav button{font-size:12px;padding:10px 3px}
+}
+.view-index nav button{padding:9px 3px}
+.view-index nav button:not(.active){background:transparent}
+#jumpNumber{flex:1;width:0}
+#direction{min-height:90px}
+#episodes button:focus-visible{outline-offset:1px}
+@media(max-width:850px){
+ .view-series .heading .row{gap:6px}
+ .view-series .heading .row button{flex:auto}
+ .mast .pages{justify-content:space-between}
+}

@@ -5,18 +5,26 @@
 <title>AIGEN · สตูดิโอสร้างวิดีโอซีรีส์</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/series.css">
-<header><strong><i>✦</i> AIGEN</strong><a href="#queue">คิวซีรีส์</a><a href="/index.html">สตูดิโอภาพ</a><a href="/h3.html">MiniMax H3</a><a href="/credits.html">เครดิต</a><small id="stored">บันทึกในเบราว์เซอร์</small></header>
-<main>
+<link rel="stylesheet" href="/workspace.css">
+<header class="mast">
+ <strong><svg width="29" height="29" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M0 29 14 3h6L6 29zm10 0 11-20 11 20h-7l-4-8-4 8z"/></svg>AIGEN</strong>
+ <div class="pages" role="navigation" aria-label="พื้นที่ทำงาน"><a href="/series.html" aria-current="page">ซีรีส์</a><a href="/index.html">ภาพและคลิป</a><a href="/h3.html">MiniMax H3</a><a href="/credits.html">เครดิต</a></div><small id="stored">บันทึกในเบราว์เซอร์</small></header>
+<main class="view-series">
 <div class="heading">
- <div><small>สตูดิโอสร้างวิดีโอซีรีส์ · สตอรีบอร์ด</small><h1 id="name"></h1></div>
+ <div><small>โครงการซีรีส์</small><h1 id="name"></h1></div>
  <div class="row"><button id="newSeries" class="primary">+ สร้างซีรีส์</button><button id="backup">บันทึก JSON</button><button id="restore">นำเข้า</button><input hidden type="file" id="json" accept=".json"></div>
+</div>
+<div class="cutbar" role="navigation" aria-label="ขั้นตอนการผลิต">
+ <a href="#plan">แผนตอน</a><a href="#episode">บท</a><a href="#board">สตอรีบอร์ด</a><a href="#render">เรนเดอร์</a><a href="#queue">คิวงาน</a><a href="#models">เอนจิน</a>
+ <output id="cutTime"></output>
 </div>
 <div class="columns">
 <aside>
- <section>
+ <section id="plan">
   <div class="bar"><b>แผนตอน</b><small id="count"></small></div>
   <progress id="done" aria-label="จำนวนตอนที่ตรวจแล้ว"></progress>
   <label for="arcList">ช่วงเรื่อง</label><select id="arcList"></select>
+  <form id="jump"><input id="jumpNumber" aria-label="หมายเลขตอน" type="number" min="1" required placeholder="เลขตอน"><button>ไปที่ตอน</button></form>
   <div id="episodes"></div>
   <div class="bar"><small>✓ อนุมัติแล้ว</small><button id="append">+ เพิ่มตอน</button></div>
   <button id="resume" class="full">ไปตอนที่รอตรวจ</button>
@@ -63,7 +71,7 @@
  </section>
 </aside>
 <div class="editor">
- <section>
+ <section id="episode">
   <div class="bar">
    <div><small id="number"></small><h2 id="arcTitle"></h2></div>
    <div class="row"><button id="prev" aria-label="ตอนก่อน">←</button><button id="next" aria-label="ตอนถัดไป">→</button></div>
@@ -96,7 +104,7 @@
   <details><summary id="inventory"></summary><p id="items"></p></details>
   <div id="conflicts" role="alert"></div>
  </section>
- <section>
+ <section id="board">
   <div class="bar"><b>สตอรีบอร์ด · 3 ช่วง</b><button id="draft" disabled>ร่างด้วย AI</button></div>
   <small id="aiHint"></small>
   <fieldset id="shots">
@@ -106,6 +114,7 @@
   </fieldset>
   <small>ช่องว่างใช้ข้อความสีเทาอัตโนมัติ ตรวจใบหน้า ชุด ระดับพลัง และปมก่อนอนุมัติ</small>
   <div class="bar bottom"><b>ไทม์ไลน์ช็อต</b><button id="breakdown" disabled>AI เขียนรายช็อต</button></div>
+  <div class="scrub"><output id="shotPosition"></output><input type="range" id="scrubber" aria-label="เลื่อนเลือกช็อต" min="1" step="1"></div>
   <small id="detailsCount"></small><select aria-label="ไทม์ไลน์ช็อต" id="shotList"></select>
   <textarea id="direction" maxlength="180" placeholder="เพิ่มรายละเอียดการเคลื่อนไหวหรือมุมกล้องเฉพาะช็อต"></textarea>
   <div id="unmatched" hidden>
@@ -118,7 +127,7 @@
   <div class="bar bottom"><button id="exportShots">ช็อต JSON</button><button id="srt">ไทม์ไลน์ SRT</button><button id="approve" class="primary">อนุมัติตอนนี้</button></div>
   <small id="review"></small>
  </section>
- <section>
+ <section id="render">
   <div class="bar"><b>เรนเดอร์ตอนนี้</b><a href="/h3.html">MiniMax H3</a></div>
   <div class="pair">
    <div><label for="ratio">สัดส่วน</label><select id="ratio"><option>16:9</option><option>1:1</option><option>9:16</option></select></div>
@@ -176,7 +185,7 @@
  </section>
  <section id="queue">
   <div class="bar"><b>คิวเรนเดอร์</b><button id="refreshJobs">รีเฟรช</button></div>
-  <small>คิวทำทีละตอน ปิดแท็บได้เมื่อเพิ่มงานแล้ว หากเซิร์ฟเวอร์เริ่มใหม่ ให้กดทำต่อจากชุดล่าสุดที่ตรวจผ่าน</small>
+  <small>คิวทำทีละตอน ปิดหน้าต่างได้เมื่อเพิ่มงานแล้ว หากเซิร์ฟเวอร์เริ่มใหม่ ให้กดทำต่อจากชุดล่าสุดที่ตรวจผ่าน</small>
   <div class="plan">
    <label class="check"><input id="pipeline" type="checkbox" disabled> โหมด 5 ขั้น · ประหยัด VRAM (ทดลอง)</label>
    <small>ชุดแนะนำ · Qwen 2.5 7B → Tela H3 → CosyVoice 3 และ LatentSync → SPAN บน CPU</small>

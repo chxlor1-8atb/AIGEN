@@ -7,17 +7,17 @@
  const ui=wrap.attachShadow({mode:'open'})
  ui.innerHTML=`<style>
  :host{font:14px/1.5 system-ui;color:#eeeaf9}
- button{cursor:pointer;background:#332e47;color:inherit;border:1px solid #655988;border-radius:10px;font:inherit;padding:8px 12px}
- button:hover{background:#50416d}button:disabled{opacity:.5;cursor:default}
+ button{cursor:pointer;background:#262c31;color:inherit;border:1px solid #414952;border-radius:6px;font:inherit;padding:8px 12px}
+ button:hover{background:#39424b}button:disabled{opacity:.5;cursor:default}
  #open{position:fixed;bottom:12px;right:12px;z-index:1000;box-shadow:0 3px 16px #0006}
  #open.warn{color:#ffd1c2;background:#532a31;border-color:#e58b83}
- dialog{width:min(560px,90vw);background:#181721;color:inherit;border:1px solid #554968;border-radius:18px;padding:18px;box-sizing:border-box}
+ dialog{width:min(560px,90vw);background:#191d21;color:inherit;border:1px solid #414952;border-radius:9px;padding:18px;box-sizing:border-box}
  dialog::backdrop{background:#05040bb0}
  header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
  strong{font-size:18px;margin-right:auto}small{display:block;color:#c0bbcf;margin:10px 0}
- #list{max-height:46vh;overflow:auto}article{background:#242230;padding:12px;margin:6px 0;border-radius:10px;overflow-wrap:anywhere}
+ #list{max-height:46vh;overflow:auto}article{background:#101417;padding:12px;margin:6px 0;border-radius:6px;overflow-wrap:anywhere}
  b{color:#ffa899}footer{margin-top:12px}#clear{margin-left:auto}textarea{width:95%}
- @media(max-width:720px){#open{bottom:auto;top:4px;right:4px;font-size:12px;padding:5px}}
+ @media(max-width:720px){#open{bottom:8px;right:4px;font-size:12px;padding:5px}}
  </style><button id="open" aria-live="polite" aria-haspopup="dialog"></button>
  <dialog aria-labelledby="title"><header><strong id="title">บันทึกข้อผิดพลาด</strong><button id="close">ปิด</button></header>
  <small>เก็บ 50 รายการล่าสุดในแท็บนี้ · ไม่มีพรอมต์ ภาพ หรือคีย์ API</small>

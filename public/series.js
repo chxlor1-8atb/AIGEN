@@ -67,6 +67,7 @@ function download(name,value){
 
 function navigation(){
   const {episodes,approved}=project
+  $('jumpNumber').max=episodes.length
   $('count').textContent=approved+' / '+episodes.length
   $('done').max=episodes.length
   $('done').value=approved
@@ -82,6 +83,8 @@ function navigation(){
     button.textContent=(i<approved?'✓ ':'')+(i+1)
     button.classList.toggle('active',i===index)
     button.classList.toggle('reviewed',i<approved)
+    button.setAttribute('aria-label','ตอน '+(i+1)+(i<approved?' อนุมัติแล้ว':''))
+    if(i===index)button.setAttribute('aria-current','true')
     button.onclick=()=>openEpisode(i)
     $('episodes').append(button)
   }
@@ -90,8 +93,26 @@ function navigation(){
   $('append').disabled=episodes.length>=500
   $('resume').disabled=approved===episodes.length
 }
+$('jump').onsubmit=async event=>{
+  event.preventDefault()
+  const target=$('jumpNumber').valueAsNumber-1
+  await openEpisode(target)
+  if(index===target){
+    $('jump').reset()
+    $('episode').scrollIntoView()
+  }
+}
+$('scrubber').oninput=()=>{
+  $('shotList').selectedIndex=$('scrubber').valueAsNumber-1
+  showShot()
+}
 function showShot(){
   const k=$('shotList').selectedIndex
+  const size=schedule.shots.length
+  $('scrubber').max=size
+  $('scrubber').disabled=size<=1
+  $('scrubber').value=k+1
+  $('shotPosition').textContent='ช็อต '+(k+1)+' / '+size
   $('direction').value=shotDirection(ep(),k)||''
   showUnmatched()
   $('prompts').textContent=shotText(project,index).prompt(schedule.shots[k],k)
@@ -100,6 +121,7 @@ function timeline(){
   schedule=duration()
   const {seconds,shots}=schedule
   const total=project.episodes.reduce((n,e)=>n+e.seconds,0)
+  $('cutTime').textContent='EP '+String(index+1).padStart(2,'0')+'  /  '+timecode(seconds)
   $('timingInfo').textContent=timecode(seconds)+' · '+shots.length+' ช็อต · ทั้งเรื่อง '+timecode(total)
   showPicture()
   showWindows()
