@@ -36,9 +36,9 @@ export function previewTiming(episode,seconds,cadence){
     const direction=shotDirection(episode,from)
     ids[to]=id
     matched.add(from)
-    if(direction?.trim()){
-      directions[id]=direction
-      if(from!==to||old.shots[from].start!==plan.shots[to].start)moves.push({from,to,direction})
+    if(hasShotData(episode,from)){
+      if(direction?.trim())directions[id]=direction
+      if(from!==to||old.shots[from].start!==plan.shots[to].start)moves.push({from,to,direction:direction||'ตัวละครหรือเสียง'})
     }
   }
 
@@ -66,10 +66,10 @@ export function previewTiming(episode,seconds,cadence){
   const detached=[]
   const listed=new Set(unmatched.map(entry=>entry.id))
   const positions=new Map(episode.shotTiming?.ids.map((id,i)=>[id,i]))
-  for(const [key,direction] of Object.entries(episode.directions)){
-    const id=Number(key)
+  for(const id of authoredIds(episode)){
+    const direction=episode.directions[id]||''
     const index=episode.shotTiming?positions.get(id)??-1:id
-    if(!direction.trim()||matched.has(index)||listed.has(id))continue
+    if(matched.has(index)||listed.has(id))continue
     const shot=old.shots[index]
     detached.push({id,direction,number:index>=0?index+1:id+1,part:shot?.part??null,start:shot?.start??null})
     next=Math.max(next,id+1)
@@ -82,4 +82,33 @@ export function previewTiming(episode,seconds,cadence){
 export function shotSeed(base,id){
   // Preserve existing seeds for legacy shots. New IDs use the upper range.
   return id<3000?base+id:1100000000+(id%900000000+base*8191)%900000000
+}
+
+// Move references, never duplicate the direction, voice, or portrait data.
+export function moveShot(episode,count,from,to){
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=count||to>=count||from===to)return
+  if(!episode.shotTiming){
+    const ids=Array.from({length:count},(_,i)=>i)
+    const unmatched=[]
+    let next=count
+    for(const id of authoredIds(episode)){
+      if(id<count)continue
+      const direction=episode.directions[id]||''
+      unmatched.push({id,number:id+1,part:null,start:null,direction})
+      delete episode.directions[id]
+      next=Math.max(next,id+1)
+    }
+    episode.shotTiming={ids,next,unmatched}
+  }
+  const ids=episode.shotTiming.ids
+  ids.splice(to,0,ids.splice(from,1)[0])
+}
+
+function authoredIds(episode){
+  return new Set([episode.directions,episode.speech,episode.castIds].flatMap(map=>Object.keys(map||{}).map(Number)))
+}
+
+export function hasShotData(episode,index){
+  const id=shotId(episode,index)
+  return !!episode.directions[id]?.trim()||episode.castIds?.[id]!=null||!!episode.speech?.[id]
 }

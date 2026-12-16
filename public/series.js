@@ -1,7 +1,7 @@
 import {splitBook} from './manuscript.js'
 import {initContinuity} from './continuity.js'
 import {openSeries} from './storage.js'
-import {shotId,shotDirection,setShotDirection,previewTiming} from './shot-timing.js'
+import {shotId,shotDirection,hasShotData,moveShot,setShotDirection,previewTiming} from './shot-timing.js'
 import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
 import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {engineSummary,fillFormats,readEvents} from './models.js'
@@ -488,16 +488,21 @@ function showUnmatched(){
   select.replaceChildren(...entries.map(entry=>new Option(describeDetached(entry),entry.id)))
   if(entries.some(entry=>String(entry.id)===prior))select.value=prior
   $('unmatched').hidden=!entries.length
-  $('detachedText').textContent=entries[select.selectedIndex]?.direction??''
-  $('attachDirection').disabled=locked()||!entries.length||!!shotDirection(ep(),$('shotList').selectedIndex)?.trim()
+  const entry=entries[select.selectedIndex]
+  $('detachedText').textContent=entry?[entry.direction,project.cast?.[ep().castIds?.[entry.id]]?.name,ep().speech?.[entry.id]&&'บทพากย์'].filter(Boolean).join(' · '):''
+  $('attachDirection').disabled=locked()||!entries.length||hasShotData(ep(),$('shotList').selectedIndex)
 }
 $('detached').onchange=showUnmatched
 $('attachDirection').onclick=()=>{
   const k=$('shotList').selectedIndex
   const unmatched=ep().shotTiming.unmatched
   const selected=$('detached').selectedIndex
-  if(locked()||selected<0||shotDirection(ep(),k)?.trim())return
-  setShotDirection(ep(),k,unmatched[selected].direction)
+  if(locked()||selected<0||hasShotData(ep(),k))return
+  const entry=unmatched[selected]
+  const old=shotId(ep(),k)
+  delete ep().directions[old]
+  ep().shotTiming.ids[k]=entry.id
+  setShotDirection(ep(),k,entry.direction)
   unmatched.splice(selected,1)
   showShot()
   record()
@@ -529,7 +534,7 @@ function describeTiming(changes,skipped,seconds,cadence){
       }
       for(const entry of preview.detached){
         const item=document.createElement('li')
-        item.textContent='รอจับคู่ · '+describeDetached(entry)+' · '+entry.direction
+        item.textContent='รอจับคู่ · '+describeDetached(entry)+' · '+(entry.direction||'ตัวละครหรือเสียง')
         list.append(item)
       }
       details.append(list)
