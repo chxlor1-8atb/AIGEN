@@ -9,6 +9,7 @@ import {selectedTela,telaCommand} from './tela-engine.mjs'
 const exec=promisify(execFile)
 const localModels=locateModels()
 if(localModels)process.env.TELA_MODELS=localModels
+export const imageCheckpoint='minimax_h3_image_pruned_int8_convrot.safetensors'
 export const variants = {
   int8: {file:'minimax_h3_fl2va_pruned_int8_convrot.safetensors',dit:'int8'},
   int4: {file:'minimax-h3-fl2va-int4.safetensors',dit:'w4a8',metadata:'tela_w4a4_v1'},
@@ -56,7 +57,7 @@ async function inspect({gpu,media,models,host,spill},files=variants) {
   const family=files===variants?'FL2VA':'Ref2VA'
   const missing=[!formats.length&&'MiniMax-H3 '+family,!textEncoder&&'Qwen3-VL text encoder',!videoVae&&'Video VAE'].filter(Boolean)
   const telaIssue = !media?.ffmpeg||media.ffprobe===false?'ต้องมี FFmpeg และ ffprobe สำหรับวิดีโอ':assets && formats.length ? '' : 'ยังขาด '+missing.join(', ')
-  const status = {formats,target,textEncoder,videoVae,audioVae,imageVae,gpu:gpu.name,telaIssue,canConvert:false,
+  const status = {nativeImage:detected.has(imageCheckpoint),formats,target,textEncoder,videoVae,audioVae,imageVae,gpu:gpu.name,telaIssue,canConvert:false,
     spillFreeMiB:spill?.free_bytes>0?Math.floor(spill.free_bytes/1048576):null,spillWritable:spill?.writable,driver:gpu.driver_version,compute:gpu.cc,vramFreeMiB:gpu.vram_free_mb,vramTotalMiB:gpu.vram_total_mb,ramAvailableMiB:host?.ram_avail_mb}
   if (!target) return {status:{...status,reason:'GPU นี้อยู่นอกรุ่นที่รองรับการแปลงอัตโนมัติ'}}
   if (formats.includes(target)) return {status:{...status,reason:'พบไฟล์ '+target.toUpperCase()+' แล้ว'}}

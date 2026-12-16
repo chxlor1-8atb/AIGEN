@@ -2,7 +2,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {join} from 'node:path'
 import {writeFile} from 'node:fs/promises'
-import {refVariants,variants} from './models.mjs'
+import {imageCheckpoint,refVariants,variants} from './models.mjs'
 import {telaCommand} from './tela-engine.mjs'
 import {execute,finishEpisode} from './render.mjs'
 import {longTake} from './public/plan.js'
@@ -76,7 +76,7 @@ export async function h3Options(form,status){
   const profile=mode==='fl'?status:status.ref
   const image=['still','fixStill'].includes(mode),fix=mode?.startsWith('fix')
   const audio=form.get('audio')==='1'
-  if (!modes.includes(mode) || !profile?.formats.includes(format) || !profile.textEncoder ||
+  if (!modes.includes(mode) || !(mode==='still'&&format==='native'?profile?.nativeImage:profile?.formats.includes(format)) || !profile.textEncoder ||
       !(image?profile.imageVae:profile.videoVae) ||
       !Number.isInteger(seed)||seed<0||seed>2e9||!['auto','8gb','12gb','14gb'].includes(budget)||
       ![0,1,2].includes(ratio) || (audio && (image||fix||!profile.audioVae||!status.audioExport))) throw Error()
@@ -106,7 +106,8 @@ async function media(path,signal) {
 }
 
 export async function renderH3({dir,mode,format,budget,seed,prompt,source,mask,plan,size,ratio,audio,output,signal,report}){
-  const variant=(mode==='fl'?variants:refVariants)[format]
+  const native=mode==='still'&&format==='native'
+  const variant=native?{file:imageCheckpoint,dit:'int8'}:(mode==='fl'?variants:refVariants)[format]
   const still=output==='image.png',ext=mode==='fixVideo'?'.mp4':'.png'
   const input=join(dir,'input'+ext),region=join(dir,'region'+ext)
   const path=join(dir,'prompt.txt')
@@ -114,7 +115,7 @@ export async function renderH3({dir,mode,format,budget,seed,prompt,source,mask,p
   if(source)await writeFile(input,source)
   if(mask)await writeFile(region,mask)
   const args=['render','--checkpoint',variant.file,'--quant','dit='+variant.dit,'--quant','text=int8',
-    '--lora','none','--sampler','euler','--steps',still?'25':'30','--shift',still?'3/3':'6/3','--cfg','1.0',
+    '--lora','none',...(native?[]:['--sampler','euler','--steps',still?'25':'30','--shift',still?'3/3':'6/3','--cfg','1.0']),
     '--preview','off','--seed',String(seed),'--prompt','@'+path,'-o',join(dir,output)]
   if (budget!=='auto')args.push('--vram-budget',budget)
   if(still)args.push('--frames','1','--image-vae','auto','--audio','none')

@@ -1,3 +1,4 @@
+import {installImages} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {pipelineStatus} from './pipeline.mjs'
 import {mkdtemp,rm,stat,writeFile} from 'node:fs/promises'
@@ -146,12 +147,13 @@ export async function videoRequest(req,res) {
     finally { await discard(dir) }
     return
   }
+  const manage=req.url==='/api/image-models'
   const ref=req.url==='/api/convert-ref'
   const convert=ref||req.url==='/api/convert'
   const prompt=req.url==='/api/h3-prompt'&&writer
   const draft=req.url==='/api/draft' && writer
   const release=req.url==='/api/release-writer' && writer
-  if (req.method !== 'POST' || !(convert || prompt || draft || release || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
+  if (req.method !== 'POST' || !(manage || convert || prompt || draft || release || req.url==='/api/video')) return fail(404,'ไม่พบไฟล์วิดีโอ')
   if (busy || pending.size >= 3) return fail(409,'เครื่องกำลังประมวลผลงานอื่นอยู่ ลองอีกครั้งเมื่อเสร็จ')
   if (Number(req.headers['content-length']) > limits) return fail(413,'ไฟล์ภาพใหญ่เกินไป')
   busy = true
@@ -163,6 +165,27 @@ export async function videoRequest(req,res) {
   }
   try {
     if ((convert||prompt||draft) && req.headers['content-type']!=='application/json') return fail(400,'Invalid request')
+    if(manage){
+      const limit=req.headers['x-aigen-bytes']
+      if(limit!==undefined&&!/^\d{1,12}$/.test(limit))return fail(400,'Invalid size')
+      res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
+      heartbeat=setInterval(()=>report({}),15000)
+      try{
+        report({label:'ตรวจเครื่องและรายการไฟล์'})
+        engines=capabilities()
+        const before=await engines
+        if(req.headers['x-aigen-scan']!=='1'){
+          await installImages(before,limit===undefined?null:Number(limit),controller.signal,report)
+          if(limit!==undefined)engines=capabilities()
+        }
+        const status=await engines
+        report({profile:status.ref||{telaIssue:status.telaIssue}})
+      }catch(e){
+        report({error:e.code==='ENOSPC'?'พื้นที่จัดเก็บไม่พอ':e.code?'ตรวจสิทธิ์โฟลเดอร์โมเดลและการเชื่อมต่อ · '+e.code:
+          e.message==='fetch failed'?'ติดต่อ Hugging Face ไม่สำเร็จ ลองใหม่เพื่อดาวน์โหลดต่อ':e.message})
+      }
+      return
+    }
     if(release){
       await releaseWriter().catch(()=>{})
       res.writeHead(204).end()
@@ -214,7 +237,7 @@ export async function videoRequest(req,res) {
         const latest=await modelStatus()
         const info=options.mode&&options.mode!=='fl'?latest.ref:latest
         const still=options.output==='image.png'
-        if(!info?.formats.includes(options.format)||!info.textEncoder||
+        if(!(still&&options.format==='native'?info?.nativeImage:info?.formats.includes(options.format))||!info.textEncoder||
            !(still?info.imageVae:info.videoVae)||((board?.picture.audio||options.audio)&&!info.audioVae))
           return report({code:'MODEL',error:latest.telaIssue||'ตรวจโมเดลและ VAE ที่เลือกก่อนเริ่มงาน'})
         if(options.budget==='auto'&&Number.isFinite(info.vramFreeMiB)&&!process.env.TELA_VRAM_BUDGET&&!board)

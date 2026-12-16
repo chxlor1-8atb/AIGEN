@@ -10,12 +10,64 @@ let localIssue='กำลังตรวจโมเดล กรุณารอ
 function useLocal(){return mode!==2&&!useTela()&&$('engine').value==='local'}
 function configureStill(data){
  const p=data.ref
- localFormat=p?.formats?.find(f=>f===p.target)||p?.formats?.[0]
- const missing=[!localFormat&&'H3 Ref2VA',!p?.textEncoder&&'Qwen3-VL INT8',!p?.imageVae&&'Image VAE'].filter(Boolean)
+ localFormat=p?.nativeImage?'native':p?.formats?.find(f=>f===p.target)||p?.formats?.[0]
+ const missing=[!localFormat&&'H3-Image หรือ Ref2VA',!p?.textEncoder&&'Qwen3-VL INT8',!p?.imageVae&&'Image VAE'].filter(Boolean)
  localIssue=!p||p.textEncoder===undefined?p?.telaIssue||data.telaIssue||'ตรวจ Tela ไม่สำเร็จ':
    missing.length?'ยังขาด '+missing.join(' · '):''
- $('localInfo').textContent=localIssue||'พบโมเดล '+localFormat.toUpperCase()+' · '+p.gpu
+ $('localInfo').textContent=localIssue||'พบโมเดล '+(localFormat==='native'?'H3-Image INT8':'Ref2VA '+localFormat.toUpperCase())+' · '+p.gpu+' · VRAM ว่าง '+p.vramFreeMiB+' MiB'
 }
+let plannedBytes=null
+const gb=n=>(n/1e9).toFixed(2)+' GB'
+async function manageModels(scan){
+ if(current)return
+ const job=current=new AbortController()
+ const label=$('installInfo'),progress=$('installProgress')
+ const headers={}
+ if(scan)headers['x-aigen-scan']='1'
+ else if(plannedBytes!==null)headers['x-aigen-bytes']=String(plannedBytes)
+ plannedBytes=null
+ const controls=[...document.querySelectorAll('section button:not(#stopInstall),section select')].filter(c=>!c.disabled)
+ controls.forEach(c=>c.disabled=true)
+ $('stopInstall').hidden=false
+ label.textContent='กำลังตรวจไฟล์…'
+ let plan=false,finished=false
+ try{
+   const response=await fetch('/api/image-models',{method:'POST',headers,signal:job.signal})
+   await readEvents(response,e=>{
+     if(e.label){
+       progress.hidden=!e.size
+       label.textContent=e.label
+       if(e.size){
+         progress.max=e.size
+         progress.value=e.bytes
+         label.textContent+=' · '+gb(e.bytes)+' / '+gb(e.size)
+       }
+     }
+     if(e.plan){
+       plan=true
+       label.textContent=e.plan.join(' · ')+' — ต้องโหลด '+gb(e.total)+' · ว่าง '+gb(e.free)+(e.space?'':' · พื้นที่ไม่พอ')
+       if(e.space)plannedBytes=e.total
+     }
+     if(e.profile){
+       finished=true
+       configureStill({ref:e.profile})
+       if(!plan)label.textContent=localIssue||'พร้อมสร้างภาพ กด Ctrl + Enter'
+     }
+   })
+   if(!finished)throw Error('การเชื่อมต่อขาด กดตรวจอีกครั้ง')
+ }catch(e){
+   label.textContent=job.signal.aborted?'หยุดแล้ว กดดูขนาดเพื่อต่อจากไฟล์เดิม':e.message
+   if(!job.signal.aborted)window.aigenError?.('ดาวน์โหลดโมเดล',e)
+ }finally{
+   current=null
+   controls.forEach(c=>c.disabled=false)
+   progress.hidden=$('stopInstall').hidden=true
+   $('installLocal').textContent=plannedBytes===null?'ดูขนาดก่อนติดตั้ง':'ยืนยันดาวน์โหลด '+gb(plannedBytes)
+ }
+}
+$('checkLocal').onclick=()=>manageModels(true)
+$('installLocal').onclick=()=>manageModels(false)
+$('stopInstall').onclick=()=>current?.abort()
 async function localImage(text,signal){
  if(localIssue)throw Error(localIssue)
  if(text.startsWith('@')||/[|\0]/.test(text))throw Error('ใช้คำอธิบายภาพเดียวโดยไม่ใส่ | หรือขึ้นต้นด้วย @')

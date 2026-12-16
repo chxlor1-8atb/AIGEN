@@ -31,7 +31,7 @@ export const server=createServer(async(req,res)=>{
   if(licenses.has(path))return send(200,'text/plain; charset=utf-8',await readFile(new URL('.'+path,import.meta.url)))
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
   if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,machine:await machine,pipeline:await pipelineStatus(),...await engines}))
-  if(['/api/convert','/api/convert-ref','/api/h3-prompt','/api/draft','/api/release-writer','/api/video','/api/jobs'].includes(path)||path.startsWith('/api/jobs/')||path.startsWith('/api/video/')||path.startsWith('/api/source/'))return await videoRequest(req,res)
+  if(['/api/image-models','/api/convert','/api/convert-ref','/api/h3-prompt','/api/draft','/api/release-writer','/api/video','/api/jobs'].includes(path)||path.startsWith('/api/jobs/')||path.startsWith('/api/video/')||path.startsWith('/api/source/'))return await videoRequest(req,res)
   if(path!=='/api/image'||!key)return send(404,'text/plain','Unavailable')
   if(req.method!=='POST'||req.headers['content-type']!=='application/json'||req.headers['sec-fetch-site']!=='same-origin')return send(403,'text/plain','Forbidden')
   let body=''
