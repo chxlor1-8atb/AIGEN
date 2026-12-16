@@ -90,13 +90,13 @@ async function readOptions(req) {
     }
     if(!['tela','wan','identity'].includes(generator))throw Error()
     if(generator==='identity'){
-      if(req.url!=='/api/jobs'||!image||audio||pipeline||sourceId||!status.ref||status.ref.telaIssue)throw Error()
+      if(req.url!=='/api/jobs'||!image||audio||sourceId||!status.ref||status.ref.telaIssue)throw Error()
       format=recommendedFormat(status.ref)
       if(!format)throw Error()
       batch=1
     }
     if(generator==='wan'){
-      if(req.url!=='/api/jobs'||audio||pipeline||sourceId||!status.mp4)throw Error()
+      if(req.url!=='/api/jobs'||audio||sourceId||!status.mp4)throw Error()
       batch=1
       format='wan-5b'
     }

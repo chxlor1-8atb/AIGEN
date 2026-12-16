@@ -552,7 +552,7 @@ function queueUnavailable(){
   $('identityHint').hidden=!identity
   if(identity){
     const issue=!project.reference?'เพิ่มภาพอ้างอิงตัวละครก่อนเข้าคิว':status.ref?.telaIssue??'ต้องติดตั้ง Tela และ Ref2VA'
-    $('identityHint').textContent=issue||'ใช้ภาพตัวละครเดิมทุกช็อต และใช้เฟรมก่อนหน้าเป็นภาพเสริมเมื่อมี · ไม่มีเสียง · เลือกรุ่น Ref2VA อัตโนมัติ'
+    $('identityHint').textContent=issue||'ใช้ภาพตัวละครเดิมทุกช็อต และใช้เฟรมก่อนหน้าเป็นภาพเสริมเมื่อมี · เลือกรุ่น Ref2VA อัตโนมัติ'
     return !!issue
   }
   return $('generator').value==='wan'?!status.mp4:!!status.telaIssue
@@ -562,8 +562,10 @@ function showPicture(){
   const wan=$('generator').value==='wan'
   $('wanQueue').hidden=!wan
   const solo=wan||$('generator').value==='identity'
-  if(solo)$('pipeline').checked=false
-  $('pipeline').disabled=solo||!status.pipeline?.configured||!status.audioExport||!!status.telaIssue
+  const issue=wan?'':solo?status.ref?.telaIssue:status.telaIssue
+  $('pipeline').disabled=!status.pipeline?.configured||!status.audioExport||!!issue
+  if($('pipeline').disabled)$('pipeline').checked=false
+  $('pipelineHint').textContent=status.pipeline?.issue||issue||(!status.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':'ใช้เสียงจีนและขยับปากแทนเสียงจากเอนจินวิดีโอ')
   const batch=$('batch')
   const single=solo||$('audio').checked||$('pipeline').checked
   if(single&&!batch.disabled){
@@ -582,7 +584,7 @@ function showPicture(){
   const {width,height}=episodeSize(ratio,resolution)
   const {seconds,outputFrames,outputFps}=schedule
   $('estimate').textContent='MP4 · '+width+' × '+height+' · '+timecode(seconds)+' · '+outputFps+' fps · '+
-    outputFrames.toLocaleString('en-US')+' เฟรม · '+($('audio').checked?'สร้างเสียง':'ไม่มีเสียง')
+    outputFrames.toLocaleString('en-US')+' เฟรม · '+($('pipeline').checked?'เสียงพากย์จีน':!solo&&$('audio').checked?'สร้างเสียง':'ไม่มีเสียง')
   $('sizeHint').textContent=!status.upscale?'ตัวเลือกอัปสเกลต้องใช้ FFmpeg ที่มี scale และ setsar':
     resolution==='native'?'ใช้ขนาดที่ Tela สร้าง ประหยัดที่สุด':
     resolution==='hd'?'แนะนำสำหรับเครื่องสเปกจำกัด · ขยายด้วย CPU หลังสร้างเฟรมกลาง':

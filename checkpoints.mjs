@@ -174,7 +174,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
       else if(input.image&&(!identity||job.previousId))await writeFile(join(work,'source.png'),input.image)
       await releaseWriter()
-      const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,inspect):await profile()
+      const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,profile):await profile()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
       const count=wan||identity||repair||picture.audio||board.pipeline?1:
@@ -190,7 +190,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       const shotSeeds=board.shotSeeds?.slice(start,end).map(seed=>(seed+seedOffset)%2000000001)
       const part={...board,seed:board.seed+start+seedOffset,shotSeeds,
         prompts:board.prompts.slice(start,end),schedule:{shots:group}}
-      const label=(board.pipeline?'3/5 · Tela · ':'')+'ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
+      const label=(board.pipeline?(wan?'3/5 · Wan · ':'3/5 · Tela · '):'')+'ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
       let promptHits=0
       const run=async()=>{
         promptHits=0
@@ -210,7 +210,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         // Preserve the safe ceiling even if a second application just took the GPU.
         await commit({adaptiveCap:lower,oomCount:(job.oomCount||0)+1})
         signal.throwIfAborted()
-        const fresh=board.pipeline?await waitForGpu(signal,inspect):await profile()
+        const fresh=board.pipeline?await waitForGpu(signal,profile):await profile()
         if(fresh.telaIssue||!fresh.formats.includes(format)||(picture.audio&&!fresh.audioVae))
           throw Error('โมเดลเดิมไม่พร้อม กรุณาตรวจ Tela ก่อนทำต่อ')
         ram=hostBudget(plan.ram,fresh)

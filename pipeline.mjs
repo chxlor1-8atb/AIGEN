@@ -5,6 +5,8 @@ import {createHash} from 'node:crypto'
 import {execute,checkSource} from './render.mjs'
 import {writer,releaseWriter} from './writer.mjs'
 import {episodeSize} from './public/plan.js'
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
 import {modelStatus} from './models.mjs'
 
 const configFile=new URL('./pipeline.local.json',import.meta.url)
@@ -98,9 +100,19 @@ async function runStage(python,stage,dir,args,signal,notify){
 export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
   const c=await config(!!input.image||!!job['scene.png']),{board,plan}=input
   const path=name=>join(dir,name)
+  // Python stages only need CUDA memory, not an installed FL2VA checkpoint.
+  const probe=async()=>{
+    try{
+      const {stdout}=await promisify(execFile)('nvidia-smi',['--query-gpu=memory.free','--format=csv,noheader,nounits','-i','0'],{windowsHide:true,timeout:2500,signal})
+      const free=Number(stdout.trim())
+      if(Number.isFinite(free))return {vramFreeMiB:free}
+    }catch{signal.throwIfAborted()}
+    const info=await modelStatus()
+    return {vramFreeMiB:info.vramFreeMiB}
+  }
   const run=async(stage,label,...args)=>{
     progress(label,undefined,stage)
-    if(stage!=='scale')await waitForGpu(signal)
+    if(stage!=='scale')await waitForGpu(signal,probe)
     try{await runStage(c[stage+'Python'],stage,dir,args,signal,msg=>progress(msg,undefined,stage))}
     catch(err){if(signal.aborted)throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
   }
@@ -116,7 +128,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   await releaseWriter()
   await save('dialogue.json',async file=>{
     progress('1/5 · เขียนบทจีนและไทย',undefined,'writer')
-    await waitForGpu(signal)
+    await waitForGpu(signal,probe)
     await writeFile(file,JSON.stringify(await script(board,signal)))
   })
   if(!input.image&&(job['scene.png']||c.generateImage)){
