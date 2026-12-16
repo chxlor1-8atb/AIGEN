@@ -8,11 +8,21 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.15) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.16) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 15** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 16** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+
+### สิ่งที่เพิ่มใน Preview 16
+
+**เลือกชุดโมเดล** ในหน้า **โมเดล** เลือก **ชุดซีรีส์** เพื่อเตรียม H3 FL2VA, Ref2VA, ตัวเข้ารหัสข้อความ, Video VAE และ Audio VAE หรือเลือก **ชุดซีรีส์และภาพ** เพื่อเพิ่ม Image VAE สำหรับ Ref2VA ทั้งสองชุดใช้ไฟล์ร่วมกัน ตรวจขนาดและพื้นที่ก่อนยืนยัน หากต้องการใช้ Wan อย่างเดียวให้เลือกชุด Wan ระบบค้นหาไฟล์ในโฟลเดอร์ย่อยด้วย ยกเว้นลิงก์และ junction
+
+**เตรียมระบบเขียนบท** เลือก Ollama ในตัวติดตั้ง Windows หากยังไม่มี ตัวเลือกนี้ดาวน์โหลดไฟล์ติดตั้งทางการ 0.40.22 ประมาณ 2.05 GB และติดตั้งเป็นโปรแกรมแยก การถอน AIGEN ไม่ถอน Ollama ให้เลือก Qwen ในหน้าโมเดลแล้วกดยืนยันเพื่อดาวน์โหลดหรือเลือกใช้รุ่นที่มีอยู่ ระบบให้ความสำคัญกับรุ่นที่เลือกไว้แล้ว
+
+**ตรวจไฟล์และซ่อม** เลือก **ตรวจและซ่อม · H3** หรือ **ตรวจและซ่อม · Wan** แล้วกด **ตรวจความสมบูรณ์** การตรวจอ่านไฟล์ในเครื่องและใช้ดัชนี `.aigen.json` ที่สร้างเมื่อดาวน์โหลดผ่านคลังตั้งแต่ Preview 16 เฉพาะไฟล์ในรายการมาตรฐาน ไฟล์ที่ติดตั้งเอง ไฟล์รุ่นเก่าที่ไม่มีดัชนี และไฟล์ที่แปลงเองจะไม่ถูกตรวจ
+
+เมื่อพบความเสียหาย ระบบเสนอจำนวนไบต์ที่จะโหลดจาก Hugging Face เป็นช่วงละ 16 MiB ต้องมีพื้นที่ว่างสำหรับไฟล์ใหม่ทั้งไฟล์และสำรองอีก 1 GiB ระบบจะตรวจ SHA-256 ก่อนแทนที่ หากคุณเปลี่ยนไฟล์เอง อย่ากดยืนยันซ่อมเพราะจะคืนไฟล์เป็นรุ่นเดิม การซ่อมต้องใช้ดัชนีที่เชื่อถือได้และแหล่งต้นทางที่ยังให้โหลดรุ่นนั้นแบบระบุช่วงได้
 
 ### สิ่งที่เพิ่มใน Preview 15
 
@@ -40,7 +50,7 @@
 ## คลิป Wan 2.2 5B และ RIFE ในเครื่อง
 
 1. ถ้าเลือก ComfyUI ในตัวติดตั้ง AIGEN จะเปิดให้เมื่อใช้งานที่พอร์ต 8199 หากใช้ชุดของคุณเองให้ตั้ง COMFYUI_MODELS และเปิด [ComfyUI](https://github.com/Comfy-Org/ComfyUI) บนเครื่องเดียวกับ AIGEN ที่ `127.0.0.1:8188` ใช้รุ่นที่มี Wan22ImageToVideoLatent, VAEDecodeTiled, CreateVideo และ SaveVideo
-2. เข้า **โมเดล → ตรวจ ComfyUI** หากยังขาดไฟล์ ให้เลือก **คลิปสั้น · Wan 2.2 5B** แล้วกดดูขนาดและยืนยันดาวน์โหลด ตัวจัดการใช้โฟลเดอร์ models ที่มีอยู่แล้วใน ComfyUI ใต้โฮม หรือกำหนด COMFYUI_MODELS เป็นพาธเต็มแล้วเปิด AIGEN ใหม่ ถ้ามีไฟล์ในโฟลเดอร์ย่อยอยู่แล้วให้ตรวจผ่าน ComfyUI ก่อนเพื่อเลี่ยงการโหลดซ้ำ
+2. เข้า **โมเดล → ตรวจ ComfyUI** หากยังขาดไฟล์ ให้เลือก **คลิปสั้น · Wan 2.2 5B** แล้วกดดูขนาดและยืนยันดาวน์โหลด ตัวจัดการใช้โฟลเดอร์ models ที่มีอยู่แล้วใน ComfyUI ใต้โฮม หรือกำหนด COMFYUI_MODELS เป็นพาธเต็มแล้วเปิด AIGEN ใหม่ ระบบค้นหาไฟล์ในโฟลเดอร์ย่อยด้วย
 3. เปิด **ภาพและคลิป** เลือกข้อความหรือภาพเป็นวิดีโอ เลือก **Wan 2.2 5B** สำหรับ 20 fps หรือ **Wan 2.2 5B + RIFE** สำหรับ 60 fps โหมดหลังต้องมี [ComfyUI-Frame-Interpolation](https://github.com/Fannovel16/ComfyUI-Frame-Interpolation) และ rife49.pth ซึ่งโหนดอาจดาวน์โหลดในครั้งแรก
 4. พิมพ์คำบรรยายหนึ่งช็อต เลือก 2 หรือ 4 วินาที แล้วกดสร้างวิดีโอ แนะนำเริ่มที่ 2 วินาที ไม่เปิด RIFE หากหน่วยความจำจำกัด
 
@@ -86,8 +96,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บได้ 12 งานต่อเครื่อง เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -103,13 +113,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.15) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.16) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.16/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 15 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 16 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 
