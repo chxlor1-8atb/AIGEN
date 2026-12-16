@@ -29,12 +29,15 @@ const packs=new Map([
 async function entry(path){
  try{return await lstat(path)}catch(e){if(e.code!=='ENOENT')throw e}
 }
-async function describe([repo,dir,name,remote],root,signal){
+async function describe([repo,dir,name,remote],root,signal,metadata=new Map()){
  const path=dir==='assets'?remote:repo.startsWith('ostris/')?name:(repo.startsWith('Comfy-Org/Wan_')?'split_files/':'')+dir+'/'+name
+ if(!metadata.has(repo)){
  const response=await fetch('https://huggingface.co/api/models/'+repo+'?blobs=true',
    {signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])})
  if(!response.ok)throw Error('Hugging Face '+response.status+' · '+repo)
- const {sha,siblings}=await response.json()
+ metadata.set(repo,await response.json())
+ }
+ const {sha,siblings}=metadata.get(repo)
  const file=siblings?.find(x=>x.rfilename===path)
  const digest=file?.lfs?.sha256,size=file?.size
  if(!/^[a-f0-9]{40}$/.test(sha)||!/^[a-f0-9]{64}$/.test(digest)||!Number.isSafeInteger(size)||size<1||size>60e9)
@@ -97,7 +100,8 @@ export async function installImages(status,limit,signal,report,pack='image',sour
    if(file.size>4*1024**3)throw Error('ไฟล์เสริมใหญ่เกิน 4 GiB')
    return transfer(root,[file],limit,signal,report)
  }
- if(!packs.has(pack))throw Error('ไม่พบชุดโมเดล')
+ const selected=pack==='series'?['fl','ref','audio']:pack==='studio'?['fl','ref','audio','image']:[pack]
+ if(selected.some(key=>!packs.has(key)))throw Error('ไม่พบชุดโมเดล')
  const p=pack==='fl'?status:status.ref
  const wan=pack==='wan'
  if(!wan&&!p?.gpu)throw Error(p?.telaIssue||status.telaIssue||'ตรวจ Tela และ CUDA ก่อนติดตั้ง')
@@ -105,8 +109,18 @@ export async function installImages(status,limit,signal,report,pack='image',sour
    process.env.TELA_MODELS||join(homedir(),'.tela','models')
  if(wan&&(!isAbsolute(root)||!(await entry(root))?.isDirectory()))
    throw Error('ไม่พบโฟลเดอร์ ComfyUI/models ในโฮม ให้ตั้ง COMFYUI_MODELS เป็นพาธเต็มของโฟลเดอร์ models แล้วเปิด AIGEN ใหม่')
- const files=[]
- for(const item of packs.get(pack)){
+ const files=[],needed=new Map(),metadata=new Map()
+ for(const key of selected){
+   const profile=key==='fl'?status:status.ref
+   for(const item of packs.get(key)){
+     const feature=item[3]
+     if(!wan&&(feature==='checkpoint'?profile?.formats?.length:
+       profile?.[feature]||(feature==='nativeImage'&&
+         (profile?.formats?.length||selected.includes('ref')))))continue
+     needed.set(item[1]+'/'+item[2],item)
+   }
+ }
+ for(const item of needed.values()){
    if(wan){
      const names=[item[2]]
      if(item[1]==='text_encoders')names.push('umt5_xxl_fp16.safetensors')
@@ -116,8 +130,8 @@ export async function installImages(status,limit,signal,report,pack='image',sour
        if(existing?.isFile()&&existing.size>0)found=true
      }
      if(found)continue
-   }else if((item[3]==='checkpoint'&&p.formats.length)||p[item[3]]||(item[3]==='nativeImage'&&p.formats.length))continue
-   files.push(await describe(item,root,signal))
+   }
+   files.push(await describe(item,root,signal,metadata))
  }
  return transfer(root,files,limit,signal,report)
 }

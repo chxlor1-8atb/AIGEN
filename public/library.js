@@ -23,7 +23,12 @@ function inventory(){
  }
  const p=pack==='fl'?status:status.ref||{}
  const image=pack==='image'
- const models=pack==='audio'?[['Audio VAE',p.audioVae]]:[
+ const bundle=pack==='series'||pack==='studio'
+ const models=bundle?[
+   ['FL2VA',status.formats?.length],['Ref2VA',p.formats?.length],
+   ['Qwen3-VL INT8',p.textEncoder],['Video VAE',p.videoVae],['Audio VAE',p.audioVae],
+   ...(pack==='studio'?[['Image VAE',p.imageVae]]:[])
+ ]:pack==='audio'?[['Audio VAE',p.audioVae]]:[
    [image?'H3-Image หรือ Ref2VA':pack==='fl'?'FL2VA':'Ref2VA',image&&p.nativeImage||p.formats?.length],
    ['Qwen3-VL INT8',p.textEncoder],
    [image?'Image VAE':'Video VAE',image?p.imageVae:p.videoVae]
@@ -37,8 +42,8 @@ function inventory(){
  }
  $('device').textContent=[engineSummary(status.telaEngine),p.gpu,p.gpu&&'VRAM ว่าง '+p.vramFreeMiB+' MiB',
    !image&&!status.mp4&&'ต้องเตรียม FFmpeg และ ffprobe',pack==='audio'&&'ใช้ร่วมกับ FL2VA หรือ Ref2VA ต้องมี AAC'].filter(Boolean).join(' · ')
- $('go').href=image?'/index.html':pack==='fl'?'/series.html':'/h3.html'
- $('go').textContent=image?'สร้างภาพ':pack==='fl'?'เปิดซีรีส์':'เปิด MiniMax H3'
+ $('go').href=image?'/index.html':bundle||pack==='fl'?'/series.html':'/h3.html'
+ $('go').textContent=image?'สร้างภาพ':bundle||pack==='fl'?'เปิดซีรีส์':'เปิด MiniMax H3'
 }
 function controls(){
  for(const el of document.querySelectorAll('main button,main select'))el.disabled=!!current
