@@ -91,3 +91,8 @@ header{flex-wrap:wrap;gap:12px}
 #timingDialog::backdrop{background:#100d19b8}
 #timingChanges{max-height:45vh;overflow:auto;margin-bottom:16px}
 #timingChanges li,#detachedText{overflow-wrap:anywhere}
+#castPanel{margin-top:18px;border-top:1px solid #ffffff20;padding-top:14px}
+#castPanel summary{cursor:pointer}
+#castCount{float:right;color:#c7adff}
+#castThumb{max-width:100%;max-height:180px;border-radius:8px;margin-top:12px}
+#castFields button{margin-top:12px}

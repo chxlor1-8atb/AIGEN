@@ -106,6 +106,76 @@ $('scrubber').oninput=()=>{
   $('shotList').selectedIndex=$('scrubber').valueAsNumber-1
   showShot()
 }
+const castKeys=['name','face','hair','outfit','body','history','relation']
+const castInput=key=>$('cast'+key[0].toUpperCase()+key.slice(1))
+let portrait=''
+function editCast(){
+  const entry=project.cast?.[Number($('castEdit').value)]
+  for(const key of castKeys)castInput(key).value=entry?.[key]||''
+  portrait=entry?.photo||''
+  $('castPhoto').value=''
+  $('castNotice').textContent=''
+  showPortrait()
+}
+function showPortrait(){
+  $('castThumb').hidden=$('castClear').hidden=!portrait
+  if(portrait)$('castThumb').src=portrait
+  else $('castThumb').removeAttribute('src')
+}
+function castMenu(selected=0){
+  const list=project.cast||[]
+  $('castCount').textContent=list.length+' / 6'
+  $('castFields').disabled=project.approved>0
+  const options=()=>list.map((c,i)=>new Option(c.name,i))
+  $('castEdit').replaceChildren(...options())
+  if(list.length<6&&!project.approved)$('castEdit').add(new Option('+ เพิ่มตัวละคร',list.length))
+  $('castEdit').selectedIndex=Math.min(selected,$('castEdit').options.length-1)
+  $('castShot').replaceChildren(new Option('เฉพาะตัวเอก',''),...options())
+  $('castShot').disabled=locked()||!list.length
+  editCast()
+}
+$('castEdit').onchange=editCast
+$('castClear').onclick=()=>{portrait='';$('castPhoto').value='';showPortrait()}
+$('castPhoto').onchange=async()=>{
+  const file=$('castPhoto').files[0]
+  if(!file)return
+  try{
+    const image=await createImageBitmap(file)
+    const scale=Math.min(1,512/Math.max(image.width,image.height))
+    const canvas=cover(image,Math.max(1,Math.round(image.width*scale)),Math.max(1,Math.round(image.height*scale)))
+    image.close()
+    if($('castPhoto').files[0]!==file)return
+    const data=canvas.toDataURL('image/jpeg',.85)
+    if(data.length>400000)throw Error()
+    portrait=data
+    showPortrait()
+  }catch{$('castNotice').textContent='อ่านภาพไม่ได้ กรุณาเลือกไฟล์ที่เล็กลง'}
+}
+$('castSave').onclick=async()=>{
+  if(project.approved)return
+  const slot=$('castEdit').selectedIndex
+  if(slot<0||slot>=6)return
+  const cast=(project.cast||[]).slice()
+  cast[slot]={...Object.fromEntries(castKeys.map(key=>[key,castInput(key).value.trim()])),photo:portrait}
+  try{validateProject({...project,cast})}
+  catch{$('castNotice').textContent='กรอกชื่อที่ไม่ซ้ำและหลีกเลี่ยงเครื่องหมาย |';return}
+  project.cast=cast
+  clearSource()
+  castMenu(slot)
+  showShot()
+  update()
+  $('castNotice').textContent='อัปเดตในเรื่องแล้ว เลือกตัวละครในช็อตที่ต้องการ'
+  await persist()
+}
+$('castShot').onchange=()=>{
+  if(locked())return
+  const episode=ep(),key=shotId(episode,$('shotList').selectedIndex)
+  episode.castIds??={}
+  if($('castShot').value==='')delete episode.castIds[key]
+  else episode.castIds[key]=Number($('castShot').value)
+  record(true)
+}
+
 function showShot(){
   const k=$('shotList').selectedIndex
   const size=schedule.shots.length
@@ -113,6 +183,7 @@ function showShot(){
   $('scrubber').disabled=size<=1
   $('scrubber').value=k+1
   $('shotPosition').textContent='ช็อต '+(k+1)+' / '+size
+  $('castShot').value=ep().castIds?.[shotId(ep(),k)]??''
   $('direction').value=shotDirection(ep(),k)||''
   showUnmatched()
   $('prompts').textContent=shotText(project,index).prompt(schedule.shots[k],k)
@@ -229,6 +300,7 @@ async function openEpisode(i){
   $('number').textContent='ตอนที่ '+(i+1)+(locked()?' · อนุมัติแล้ว':' · ร่าง')
   $('prior').textContent=i?endingFor(project.episodes[i-1]):'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
   $('canon').disabled=project.approved>0
+  castMenu()
   for(const k of ['timing','script','shots','direction'])$(k).disabled=locked()
   $('avatar').hidden=$('remove').hidden=!project.reference
   if(project.reference)$('avatar').src=project.reference

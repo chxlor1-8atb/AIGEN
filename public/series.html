@@ -45,6 +45,25 @@
     <small>ใช้เปิดตอนที่ไม่ได้ต่อจากเฟรมก่อนหน้า ภาพจะถูกครอปกลางและรวมใน JSON</small>
    </fieldset>
   </details>
+  <details id="castPanel">
+   <summary>ตัวละครร่วม <span id="castCount"></span></summary>
+   <small>เก็บได้ 6 คน ใช้ร่วมกันทั้งเรื่อง หลังอนุมัติตอนแรกให้ปลดล็อกตอนนั้นก่อนแก้โปรไฟล์</small>
+   <label for="castEdit">เลือกโปรไฟล์</label><select id="castEdit"></select>
+   <fieldset id="castFields">
+    <label for="castName">ชื่อ</label><input maxlength="40" id="castName">
+    <label for="castFace">ใบหน้าและจุดสังเกต</label><input id="castFace" maxlength="100">
+    <label for="castHair">ทรงผม</label><input id="castHair" maxlength="100">
+    <label for="castOutfit">เครื่องแต่งกาย</label><input id="castOutfit" maxlength="100">
+    <label for="castBody">รูปร่างและสัดส่วน</label><input id="castBody" maxlength="100">
+    <label for="castHistory">ภูมิหลัง</label><textarea id="castHistory" maxlength="100"></textarea>
+    <label for="castRelation">ความสัมพันธ์กับตัวเอก</label><input id="castRelation" maxlength="100">
+    <label for="castPhoto">ภาพอ้างอิงสำหรับ Ref2VA</label><input type="file" accept="image/jpeg,image/png,image/webp" id="castPhoto">
+    <button id="castClear" type="button">ล้างภาพ</button>
+    <button id="castSave" type="button">บันทึกตัวละคร</button>
+   </fieldset>
+   <img hidden id="castThumb" alt="ภาพตัวละครร่วม">
+   <small id="castNotice" role="status"></small>
+  </details>
  </section>
  <section id="models">
   <b>โมเดลในเครื่อง</b>
@@ -116,6 +135,9 @@
   <div class="bar bottom"><b>ไทม์ไลน์ช็อต</b><button id="breakdown" disabled>AI เขียนรายช็อต</button></div>
   <div class="scrub"><output id="shotPosition"></output><input type="range" id="scrubber" aria-label="เลื่อนเลือกช็อต" min="1" step="1"></div>
   <small id="detailsCount"></small><select aria-label="ไทม์ไลน์ช็อต" id="shotList"></select>
+  <label for="castShot">ตัวละครร่วมในช็อตนี้</label>
+  <select id="castShot"></select>
+  <small>เพิ่มโปรไฟล์ในส่วนตัวละครร่วม ภาพเสริมใช้กับคิว Ref2VA เท่านั้น</small>
   <textarea id="direction" maxlength="180" placeholder="เพิ่มรายละเอียดการเคลื่อนไหวหรือมุมกล้องเฉพาะช็อต"></textarea>
   <div id="unmatched" hidden>
    <label for="detached">คำกำกับที่รอจับคู่</label>
