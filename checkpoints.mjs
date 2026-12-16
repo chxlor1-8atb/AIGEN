@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {checkSource,execute,finishEpisode,renderTela} from './render.mjs'
 import {modelStatus} from './models.mjs'
 import {releaseWriter} from './writer.mjs'
-import {chooseBudget,fallbackBudget} from './memory.mjs'
+import {chooseBudget,fallbackBudget,hostBudget} from './memory.mjs'
 
 const ffmpeg=(args,signal)=>execute('ffmpeg',['-nostdin','-v','error','-threads','2',...args],signal,()=>{})
 const clean=path=>rm(path,{force:true,recursive:true,maxRetries:3})
@@ -118,6 +118,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       const info=board.pipeline?await waitForGpu(signal,inspect):await inspect()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
+      let ram=hostBudget(plan.ram,info)
       let budget=chooseBudget(input.budget,info)
       if(adaptiveCap&&(budget==='auto'||parseInt(budget)>parseInt(adaptiveCap)))budget=adaptiveCap
       const seedOffset=repair?job.version*5000000:0
@@ -128,7 +129,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       const run=async()=>{
         progress(label,budget,'tela')
         const report=e=>progress(label+' · '+e.label,budget)
-        await render({dir:work,plan,signal,report,image:start>0||!!input.image,lastFrame,
+        await render({dir:work,plan:{...plan,ram},signal,report,image:start>0||!!input.image,lastFrame,
           budget,format,board:part})
       }
       const started=performance.now()
@@ -142,6 +143,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         const fresh=board.pipeline?await waitForGpu(signal,inspect):await inspect()
         if(fresh.telaIssue||!fresh.formats.includes(format)||(picture.audio&&!fresh.audioVae))
           throw Error('โมเดลเดิมไม่พร้อม กรุณาตรวจ Tela ก่อนทำต่อ')
+        ram=hostBudget(plan.ram,fresh)
         const available=chooseBudget('adaptive',fresh)
         budget=adaptiveCap=parseInt(available)<parseInt(lower)?available:lower
         // Persist before retry so a pause or second OOM cannot lose the cap.
@@ -173,7 +175,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       const records=group.map((shot,k)=>({
         shot:start+k+1,revision:job.version+1,repair,frames:shot.frames,seed:shotSeeds?.[k]??part.seed+k,
         clip:hashes[start+k],promptHash:createHash('sha256').update(part.prompts[k]).digest('hex'),
-        inputHash:job.key,format,budget,span:plan.span,ram:plan.ram,tela:info.telaEngine?.version,
+        inputHash:job.key,format,budget,span:plan.span,ram,tela:info.telaEngine?.version,
         gpu:info.gpu,driver:info.driver,batchStart:start+1,batchSize:group.length,batchRenderMs:renderMs,
         time:new Date().toISOString()
       }))

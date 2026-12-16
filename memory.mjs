@@ -17,3 +17,14 @@ export function fallbackBudget(budget){
   const reduced=Math.max(3072,Math.floor(current*0.8/256)*256)
   if(reduced<current)return reduced+'mb'
 }
+
+// A lower host ceiling can move weights to the spill directory. Leave that
+// decision to Tela when the disk is unavailable or its free space is unknown.
+export function hostBudget(requested,info,env=process.env){
+  if(requested&&requested!=='auto')return requested
+  const free=info.ramAvailableMiB
+  if(env.TELA_RAM_BUDGET||!Number.isFinite(free)||free<6144||
+     !info.spillWritable||!(info.spillFreeMiB>=65536))return 'auto'
+  const reserve=Math.max(2048,Math.min(8192,Math.ceil(free/8)))
+  return Math.floor((free-reserve)/512)*512+'mb'
+}

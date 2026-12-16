@@ -105,7 +105,7 @@ async function media(path,signal) {
   return {size:v.width+'x'+v.height,frames:v.nb_frames,audio:streams.some(s=>s.codec_type==='audio')}
 }
 
-export async function renderH3({dir,mode,format,budget,seed,prompt,source,mask,plan,size,ratio,audio,output,signal,report}){
+export async function renderH3({dir,mode,format,budget,ram,seed,prompt,source,mask,plan,size,ratio,audio,output,signal,report}){
   const native=mode==='still'&&format==='native'
   const variant=native?{file:imageCheckpoint,dit:'int8'}:(mode==='fl'?variants:refVariants)[format]
   const still=output==='image.png',ext=mode==='fixVideo'?'.mp4':'.png'
@@ -117,6 +117,7 @@ export async function renderH3({dir,mode,format,budget,seed,prompt,source,mask,p
   const args=['render','--checkpoint',variant.file,'--quant','dit='+variant.dit,'--quant','text=int8',
     '--lora','none',...(native?[]:['--sampler','euler','--steps',still?'25':'30','--shift',still?'3/3':'6/3','--cfg','1.0']),
     '--preview','off','--seed',String(seed),'--prompt','@'+path,'-o',join(dir,output)]
+  if(ram&&ram!=='auto')args.push('--ram-budget',ram)
   if (budget!=='auto')args.push('--vram-budget',budget)
   if(still)args.push('--frames','1','--image-vae','auto','--audio','none')
   if(mode==='still')args.push('--size',size)

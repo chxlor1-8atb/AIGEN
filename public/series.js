@@ -787,6 +787,7 @@ function exportEpisode(reuse,queued=false){
       'ส่งออก '+seconds(metrics.finishMs)]
     if(memory?.budget&&memory.budget!=='auto')stats.push('งบ VRAM '+memory.budget)
     if(Number.isFinite(memory?.vram))stats.push('VRAM ว่างก่อนสร้าง '+memory.vram+' MiB')
+    if(memory?.ramLimit&&memory.ramLimit!=='auto')stats.push('งบ RAM '+memory.ramLimit)
     if(Number.isFinite(memory?.ram))stats.push('RAM ว่างก่อนสร้าง '+memory.ram+' MiB')
     $('metrics').textContent=stats.join(' · ')
     document.querySelector('video').src=movie
