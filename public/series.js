@@ -836,7 +836,20 @@ function renderBoard(i,queued,sourceId=null){
   const pipeline=queued&&$('pipeline').checked
   const generator=queued?$('generator').value:'tela'
   const audio=generator==='tela'&&!pipeline&&$('audio').checked
-  return {...boardFor(project,i),smoothing:$('smoothing').value,
+  let castRefs
+  const episode=project.episodes[i]
+  if(generator==='identity'&&episode.castIds){
+    const photos=[],slots=new Map()
+    const ids=episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>{
+      const slot=episode.castIds[shotId(episode,k)]
+      const photo=project.cast?.[slot]?.photo
+      if(!photo)return -1
+      if(!slots.has(slot))slots.set(slot,photos.push(photo)-1)
+      return slots.get(slot)
+    })
+    if(photos.length)castRefs={photos,ids}
+  }
+  return {...boardFor(project,i),castRefs,smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
     resolution:$('resolution').value,clarity:$('clarity').checked,audio,
     ...(pipeline?{pipeline:true}:{}),

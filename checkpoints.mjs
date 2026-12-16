@@ -188,7 +188,9 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       if(adaptiveCap&&(budget==='auto'||parseInt(budget)>parseInt(adaptiveCap)))budget=adaptiveCap
       const seedOffset=repair?job.version*5000000:0
       const shotSeeds=board.shotSeeds?.slice(start,end).map(seed=>(seed+seedOffset)%2000000001)
-      const part={...board,seed:board.seed+start+seedOffset,shotSeeds,
+      const role=identity&&board.castRefs?.photos[board.castRefs.ids[start]]
+      if(role)await writeFile(join(work,'support.jpg'),Buffer.from(role.split(',')[1],'base64'))
+      const part={...board,support:!!role,seed:board.seed+start+seedOffset,shotSeeds,
         prompts:board.prompts.slice(start,end),schedule:{shots:group}}
       const label=(board.pipeline?(wan?'3/5 · Wan · ':'3/5 · Tela · '):'')+'ช็อต '+(start+1)+(end>start+1?'–'+end:'')+' / '+shots.length
       let promptHits=0

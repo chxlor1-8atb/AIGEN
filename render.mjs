@@ -76,8 +76,9 @@ export async function renderTela({dir,plan,compactAttention=false,signal,report,
   const identity=board?.generator==='identity'
   if(identity){
     const guide='Preserve the face, hairstyle and costume of the main character in <Picture 1>. '
-    const continuity=image?'Continue the scene and action from <Picture 2>. ':''
-    await writeFile(join(dir,'prompt.txt'),guide+continuity+board.prompts[0])
+    const support=board.support?'Use <Picture 2> for the supporting character only. Keep the two identities distinct. ':''
+    const continuity=image?'Continue the scene and action from <Picture '+(board.support?3:2)+'>. ':''
+    await writeFile(join(dir,'prompt.txt'),guide+support+continuity+board.prompts[0])
     plan={...plan,frames:board.schedule.shots[0].frames}
   }else if (board) {
     const shots = board.prompts.map((prompt,i)=>({
@@ -94,6 +95,7 @@ export async function renderTela({dir,plan,compactAttention=false,signal,report,
   const args=telaArguments(dir,plan,image&&!identity,budget,format,!!board&&!identity,board?.picture?.audio,identity?refVariants:variants)
   if(identity){
     args.push('--seed',String(board.shotSeeds?.[0]??board.seed),'--ref',join(dir,'identity.png'))
+    if(board.support)args.push('--ref',join(dir,'support.jpg'))
     if(image)args.push('--ref',join(dir,'source.png'))
   }
   if(compactAttention)args.push('--qkv-chunk','2048')

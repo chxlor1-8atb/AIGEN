@@ -53,7 +53,7 @@ export function previewTiming(episode,seconds,cadence){
       const a=before[i],b=after[j]
       const overlap=Math.min(a.end,b.end)-Math.max(a.start,b.start)
       if(overlap>1e-9)candidates.push({
-        from:a.index,to:b.index,authored:Number(!!shotDirection(episode,a.index)?.trim()),
+        from:a.index,to:b.index,authored:Number(!!shotDirection(episode,a.index)?.trim()||episode.castIds?.[shotId(episode,a.index)]!=null),
         distance:Math.abs(a.start+a.end-b.start-b.end),overlap
       })
       if(a.end<=b.end)i++
