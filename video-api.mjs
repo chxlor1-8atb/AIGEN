@@ -60,11 +60,11 @@ async function readOptions(req) {
   const status = await engines
   const adaptive=budget==='adaptive'&&form.has('board')
   if ((!adaptive&&!['auto','8gb','12gb','14gb'].includes(budget))||!form.has('ratio')) throw Error()
-  const format = form.get('format') || 'int8'
+  let format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
     const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
-      span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
+      generator='tela',span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
@@ -86,16 +86,22 @@ async function readOptions(req) {
       if(!setup.configured||setup.imageIssue)throw Error()
       batch=1
     }
+    if(!['tela','wan'].includes(generator))throw Error()
+    if(generator==='wan'){
+      if(req.url!=='/api/jobs'||audio||pipeline||sourceId||!status.mp4)throw Error()
+      batch=1
+      format='wan-5b'
+    }
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
+    board={...(generator==='wan'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
   }
-  if (plan.engine === 'tela') {
+  if (plan.engine === 'tela' && board?.generator!=='wan') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
   } else if(plan.engine.startsWith('wan')){
     if(board||req.url!=='/api/video'||typeof text!=='string'||!text.trim()||text.length>1500)throw Error()
-  } else if (!status.mp4 || !image) throw Error()
+  } else if (board?.generator!=='wan'&&(!status.mp4 || !image)) throw Error()
   let png
   if (image) {
     png = Buffer.from(await image.arrayBuffer())

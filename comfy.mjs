@@ -42,7 +42,7 @@ export async function comfyStatus(){
    return {missing,rife:!!rife}
  }catch{return {missing:['เปิด ComfyUI ในเครื่องที่พอร์ต 8188'],rife:false}}
 }
-export async function renderWan({dir,plan,text,image,signal,report}){
+export async function renderWan({dir,plan,text,image,signal,report,seed=randomInt(2000000000),skip=0}){
  const {width,height,frames,fps,engine}=plan
  const {files:[unet,clip,vae],missing,rife,dynamic}=await inspect(signal)
  if(missing.length)throw Error('ComfyUI ยังขาด '+missing.join(', '))
@@ -69,7 +69,7 @@ export async function renderWan({dir,plan,text,image,signal,report}){
  const negative=node(6,'CLIPTextEncode',{clip:encoder,text:'blurry, static frame, watermark, distorted hands'})
  const latent_image=node(7,'Wan22ImageToVideoLatent',{vae:decoder,width,height,length:plan.sourceFrames,batch_size:1,start_image})
  const shifted=node(8,'ModelSamplingSD3',{model,shift:8})
- const samples=node(9,'KSampler',{model:shifted,positive,negative,latent_image,seed:randomInt(2000000000),
+ const samples=node(9,'KSampler',{model:shifted,positive,negative,latent_image,seed,
    steps:20,cfg:5,sampler_name:'uni_pc',scheduler:'simple',denoise:1})
  let images=node(10,'VAEDecodeTiled',{samples,vae:decoder,tile_size:256,overlap:64,temporal_size:32,temporal_overlap:4})
  if(interpolate){
@@ -79,7 +79,7 @@ export async function renderWan({dir,plan,text,image,signal,report}){
    }
    images=node(11,'RIFE VFI',args)
  }
- images=node(12,'ImageFromBatch',{image:images,batch_index:0,length:frames})
+ images=node(12,'ImageFromBatch',{image:images,batch_index:skip,length:frames})
  const video=node(13,'CreateVideo',{images,fps})
  node(14,'SaveVideo',{video,filename_prefix:tag,format:'mp4',...(dynamic?{'format.codec':'auto'}:{codec:'h264'})})
  report({label:'ส่งงาน Wan 2.2 5B เข้า ComfyUI'})

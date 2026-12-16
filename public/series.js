@@ -186,7 +186,8 @@ function update(textOnly=false){
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
   const ready=status.smoothModes?.includes($('smoothing').value)
-  $('enqueue').disabled=$('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  $('create').disabled=!!status.telaIssue||!!errors.length||!ready
+  $('enqueue').disabled=queueUnavailable()||!!errors.length||!ready
   showRange()
   $('reexport').disabled=!!errors.length||!ready
   $('videoHint').textContent=status.telaIssue||(!ready?'ต้องใช้ ffprobe และ FFmpeg พร้อม libx264, tpad และฟิลเตอร์เพิ่มเฟรม':'ระบบส่งเฟรมท้ายต่อไปยังช็อตถัดไป เปิดหน้านี้ไว้จนเสร็จ')
@@ -546,15 +547,23 @@ function showSource(){
 $('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
 $('span').onchange=()=>{clearSource();showWindows()}
 
+function queueUnavailable(){
+  return $('generator').value==='wan'?!status.mp4:!!status.telaIssue
+}
+$('generator').onchange=()=>{showPicture();update()}
 function showPicture(){
+  const wan=$('generator').value==='wan'
+  $('wanQueue').hidden=!wan
+  if(wan)$('pipeline').checked=false
+  $('pipeline').disabled=wan||!status.pipeline?.configured||!status.audioExport||!!status.telaIssue
   const batch=$('batch')
-  const single=$('audio').checked||$('pipeline').checked
+  const single=wan||$('audio').checked||$('pipeline').checked
   if(single&&!batch.disabled){
     batch.dataset.last=batch.value
     batch.value='1'
   }else if(!single&&batch.disabled)batch.value=batch.dataset.last||'auto'
   batch.disabled=single
-  $('batchHint').textContent=$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
+  $('batchHint').textContent=wan?'Wan · ครั้งละ 1 ช็อต':$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
   const ratio=$('ratio').selectedIndex
   const resolution=$('resolution').value
   const names={native:'ต้นฉบับ',hd:'HD',fullhd:'Full HD'}
@@ -743,12 +752,13 @@ $('create').onclick=()=>exportEpisode(false)
 $('reexport').onclick=()=>exportEpisode(true)
 function renderBoard(i,queued,sourceId=null){
   const pipeline=queued&&$('pipeline').checked
-  const audio=!pipeline&&$('audio').checked
+  const generator=queued?$('generator').value:'tela'
+  const audio=generator==='tela'&&!pipeline&&$('audio').checked
   return {...boardFor(project,i),smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
     resolution:$('resolution').value,clarity:$('clarity').checked,audio,
     ...(pipeline?{pipeline:true}:{}),
-    ...(queued?{series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
+    ...(queued?{generator,series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
 }
 async function openingPicture(ratio){
   if(!project.reference)return
@@ -821,7 +831,7 @@ function showRange(){
   const invalid=!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>project.episodes.length||count<1
   const info=$('rangeInfo')
   info.dataset.invalid=String(invalid||count>12)
-  $('enqueueRange').disabled=invalid||count>12||!!status.telaIssue||!status.smoothModes?.includes($('smoothing').value)
+  $('enqueueRange').disabled=invalid||count>12||queueUnavailable()||!status.smoothModes?.includes($('smoothing').value)
   if(invalid||count>12){
     info.textContent=invalid?'เลือกช่วงตอนตามลำดับในเรื่องนี้':'เลือกได้สูงสุด 12 ตอนต่อครั้ง'
     return

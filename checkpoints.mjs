@@ -1,3 +1,4 @@
+import {renderWan} from './comfy.mjs'
 import {preparePipeline,waitForGpu} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
 import {createReadStream} from 'node:fs'
@@ -46,6 +47,41 @@ export async function copyEnding(parentDir,parent,dir,signal){
   }finally{await clean(temp)}
 }
 
+// Render one storyboard shot as bounded 24 fps chunks. Reuse the last frame
+// for conditioning, excluding the repeated anchor from the next clip.
+async function wanShot({dir,plan,board,image,signal,report}){
+  const total=board.schedule.shots[0].frames
+  const seed=board.shotSeeds?.[0]??board.seed
+  const files=[]
+  let anchor=image?await readFile(join(dir,'source.png')):undefined
+  for(let offset=0;offset<total;offset+=80){
+    signal.throwIfAborted()
+    const frames=Math.min(80,total-offset)
+    const skip=anchor?1:0
+    const sourceFrames=Math.max(5,4*Math.ceil((frames+skip-1)/4)+1)
+    await renderWan({dir,plan:{...plan,frames,sourceFrames,fps:24,engine:'wan'},
+      signal,text:board.prompts[0],image:anchor,seed:(seed+offset)%2000000001,skip,
+      report:e=>report({label:'ช่วง '+(files.length+1)+' / '+Math.ceil(total/80)+' · '+e.label})})
+    const file='wan-'+files.length+'.mp4'
+    const path=join(dir,file)
+    await rename(join(dir,'video.mp4'),path)
+    const stream=await checkSource(path,frames,frames/24,false,signal)
+    if(Number(stream.nb_frames)!==frames||stream.width!==plan.width||stream.height!==plan.height)
+      throw Error('จำนวนเฟรมหรือขนาดจาก ComfyUI ไม่ตรงกับแผน')
+    files.push(file)
+    if(offset+frames<total){
+      const png=join(dir,'anchor-'+offset+'.png')
+      await frame(path,frames-1,png,signal)
+      anchor=await readFile(png)
+    }
+  }
+  const result=join(dir,'video.mp4')
+  if(files.length===1)return rename(join(dir,files[0]),result)
+  const list=join(dir,'wan.ffconcat')
+  await writeFile(list,files.map(name=>'file '+name).join('\n')+'\n')
+  await ffmpeg(['-f','concat','-safe','1','-i',list,'-map','0:v:0','-c:v','copy',result],signal)
+}
+
 // Each native shot starts with its own keyframe. Reject non-aligned groups
 // instead of re-encoding them or publishing an incorrect checkpoint.
 async function split(work,shots,plan,audio,signal){
@@ -70,6 +106,7 @@ async function split(work,shots,plan,audio,signal){
 
 export async function processEpisode({job,dir,input,signal,commit,progress},{render=renderTela,inspect=modelStatus}={}){
   const {board,plan,format}=input
+  const wan=board.generator==='wan'
   const {schedule,picture}=board
   const shots=schedule.shots
   const work=join(dir,'work')
@@ -118,14 +155,14 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
       else if(input.image)await writeFile(join(work,'source.png'),input.image)
       await releaseWriter()
-      const info=board.pipeline?await waitForGpu(signal,inspect):await inspect()
+      const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,inspect):await inspect()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
-      const count=repair||picture.audio||board.pipeline?1:
+      const count=wan||repair||picture.audio||board.pipeline?1:
         batch==='auto'?shotBatch(info,shots,start,adaptiveCap):batch
       const end=Math.min(start+count,shots.length)
       const group=shots.slice(start,end)
-      const lastFrame=repair&&end<shots.length
+      const lastFrame=!wan&&repair&&end<shots.length
       if(lastFrame)await frame(clip(end),0,join(work,'end.png'),signal)
       let ram=hostBudget(plan.ram,info)
       let budget=chooseBudget(input.budget,info)
@@ -138,12 +175,12 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       let promptHits=0
       const run=async()=>{
         promptHits=0
-        progress(label,budget,'tela')
+        progress(label,budget,wan?'wan':'tela')
         const report=e=>{
           if(e.promptHit)promptHits++
           progress(label+' · '+e.label,budget)
         }
-        await render({dir:work,plan:{...plan,ram},signal,report,image:start>0||!!input.image,lastFrame,
+        await (wan?wanShot:render)({dir:work,plan:{...plan,ram},signal,report,image:start>0||!!input.image,lastFrame,
           budget,format,compactAttention:!!adaptiveCap,board:part})
       }
       const started=performance.now()

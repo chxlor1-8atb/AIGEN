@@ -50,7 +50,7 @@ function card(item){
   if(item.promptHits)add('small','Tela ใช้แคชพรอมต์สะสม '+item.promptHits+' ครั้ง')
   if(item.oomCount)add('small','VRAM ไม่พอ '+item.oomCount+' ครั้ง · จำกัดการลองใหม่ที่ '+item.adaptiveCap+' · คงโมเดลและความละเอียดเดิม')
   if(item.resources){
-    const labels={prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
+    const labels={wan:'Wan 5B',prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
     const panel=add('details','')
     const summary=document.createElement('summary')
     summary.textContent='เวลาและหน่วยความจำแต่ละขั้น'
