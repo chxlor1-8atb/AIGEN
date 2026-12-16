@@ -1,12 +1,23 @@
 import {statfs} from 'node:fs/promises'
 import {execFile} from 'node:child_process'
-import {totalmem,freemem} from 'node:os'
+import {cpus,totalmem,freemem} from 'node:os'
 
 // Host-wide samples include other applications. Never substitute zero for unavailable telemetry.
 export function monitor(previous={},dir,onLowSpace){
   const stats=structuredClone(previous)
   let current,started=performance.now(),busy=false,closed=false,missing=false
-  let checking=false
+  let checking=false,lastCpu
+  const live={}
+  function cpuUsage(){
+    const totals=cpus().reduce((sum,{times})=>{
+      sum.idle+=times.idle
+      sum.all+=Object.values(times).reduce((a,b)=>a+b,0)
+      return sum
+    },{idle:0,all:0})
+    if(lastCpu&&totals.all>lastCpu.all)
+      live.cpu=Math.round(100*(1-(totals.idle-lastCpu.idle)/(totals.all-lastCpu.all)))
+    lastCpu=totals
+  }
   async function disk(row){
     if(!dir||checking)return
     checking=true
@@ -14,6 +25,7 @@ export function monitor(previous={},dir,onLowSpace){
       const {bavail,bsize}=await statfs(dir)
       if(closed)return
       const free=Math.floor(bavail*bsize/1048576)
+      live.disk=free
       row.minFreeMiB=Math.min(row.minFreeMiB??Infinity,free)
       if(free<1024)onLowSpace()
     }catch{}finally{checking=false}
@@ -21,16 +33,22 @@ export function monitor(previous={},dir,onLowSpace){
   function sample(){
     const row=current
     void disk(row)
-    row.ramMiB=Math.max(row.ramMiB||0,Math.round((totalmem()-freemem())/1048576))
+    cpuUsage()
+    live.ram=Math.round((totalmem()-freemem())/1048576)
+    live.total=Math.round(totalmem()/1048576)
+    row.ramMiB=Math.max(row.ramMiB||0,live.ram)
     if(busy||missing||closed)return
     busy=true
-    execFile('nvidia-smi',['--query-gpu=memory.used','--format=csv,noheader,nounits'],{timeout:2000,windowsHide:true},(err,out)=>{
+    execFile('nvidia-smi',['--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu','--format=csv,noheader,nounits'],{timeout:2000,windowsHide:true},(err,out)=>{
       busy=false
       if(err?.code==='ENOENT')missing=true
-      if(err||closed||current!==row)return
-      const values=out.trim().split(/\r?\n/)
-      if(values.length!==1||!/^\d+$/.test(values[0]))return
-      row.vramMiB=Math.max(row.vramMiB||0,Number(values[0]))
+      if(closed||current!==row)return
+      live.gpu=null
+      if(err||out.trim().includes('\n'))return
+      const [used,total,load,temp]=out.trim().split(/,\s*/).map(x=>/^\d+$/.test(x)?Number(x):null)
+      if(used==null)return
+      live.gpu={used,total,load,temp}
+      row.vramMiB=Math.max(row.vramMiB||0,used)
       row.samples++
     })
   }
@@ -48,7 +66,7 @@ export function monitor(previous={},dir,onLowSpace){
   stage('prepare')
   const timer=setInterval(sample,3000)
   timer.unref()
-  return {stage,snapshot(){record();return structuredClone(stats)},stop(){
+  return {stage,live:()=>structuredClone(live),snapshot(){record();return structuredClone(stats)},stop(){
     closed=true
     clearInterval(timer)
     return this.snapshot()

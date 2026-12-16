@@ -30,6 +30,17 @@ function releaseMedia(container){
   }
 }
 
+function showUsage(box,live){
+  const node=box.querySelector('[data-usage]')
+  if(!node||!live)return
+  const gib=n=>(n/1024).toFixed(1)
+  const g=live.gpu
+  node.textContent=['ทั้งเครื่อง',live.cpu!=null&&'CPU '+live.cpu+'%',
+    'RAM '+gib(live.ram)+' / '+gib(live.total)+' GiB',
+    g?.load!=null&&'GPU '+g.load+'%',g?.temp!=null&&g.temp+' °C',
+    g&&'VRAM '+gib(g.used)+(g.total?' / '+gib(g.total):'')+' GiB',
+    live.disk!=null&&'ดิสก์ว่าง '+gib(live.disk)+' GiB'].filter(Boolean).join(' · ')
+}
 function card(item){
   const {id,episode,seconds,status,version,done,total,format,batch}=item
   const box=document.createElement('article')
@@ -43,6 +54,10 @@ function card(item){
   }
   if(item.series)add('small',item.series+' · '+id.slice(0,6))
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
+  if(status==='running'){
+    add('small','').dataset.usage=''
+    showUsage(box,item.live)
+  }
   if(item.previousId)add('small',(item.hasOpening?'บันทึกภาพเปิดแล้ว':'ต่อภาพ')+' จากตอน '+(episode-1)+
     (item.previousVersion?' รุ่น '+item.previousVersion:''))
   add('small',(item.generator==='identity'?'Ref2VA · ':'')+format.toUpperCase()+' · '+done+' / '+total+ ' ช็อต · '+(batch==='auto'?'จัดชุดอัตโนมัติ':'ชุดละ '+batch)+
@@ -195,8 +210,8 @@ export async function refresh(){
         }
       }
       const prev=list.querySelector('[data-job="'+item.id+'"]')
-      const state=JSON.stringify(item)
-      if(prev?.dataset.state===state)continue
+      const state=JSON.stringify({...item,live:undefined})
+      if(prev?.dataset.state===state){showUsage(prev,item.live);continue}
       const next=card(item)
       next.dataset.state=state
       if(prev){releaseMedia(prev);prev.replaceWith(next)}
