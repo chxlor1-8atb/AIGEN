@@ -66,7 +66,28 @@ installed:
   DetailPrint "ติดตั้ง Tela เรียบร้อย"
 done:
 SectionEnd
+Section "FFmpeg + ffprobe (120 MB)"
+  SetOutPath "$INSTDIR"
+retry:
+  DetailPrint "กำลังติดตั้ง ffmpeg"
+  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" ffmpeg'
+  Pop $0
+  StrCmp $0 "0" done
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง ffmpeg ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
+done:
+SectionEnd
+Section /o "ComfyUI NVIDIA + RIFE (2.1 GB + Python packages)"
+  SetOutPath "$INSTDIR"
+retry:
+  DetailPrint "กำลังติดตั้ง comfy"
+  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" comfy'
+  Pop $0
+  StrCmp $0 "0" done
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง comfy ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
+done:
+SectionEnd
 Section "Uninstall"
+  RMDir /r "$INSTDIR\runtime\ffmpeg"
   RMDir /r "$INSTDIR\runtime\tela-0.5.22"
   Delete "$DESKTOP\AIGEN Studio.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio.lnk"

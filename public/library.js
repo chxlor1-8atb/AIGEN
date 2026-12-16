@@ -6,7 +6,7 @@ let current,status={},planned=null,ready=[],locked=false
 function inventory(){
  const pack=$('pack').value
  if(pack==='wan'){
-   $('device').textContent='ComfyUI · 127.0.0.1:8188'
+   $('device').textContent='ComfyUI ในเครื่อง'
    $('inventory').textContent='Wan 2.2 TI2V 5B FP16 · UMT5 XXL · Wan VAE ลงใน COMFYUI_MODELS หรือ ComfyUI/models ในโฮม กรุณาตรวจ ComfyUI ก่อนหากใช้โฟลเดอร์ย่อย'
    $('go').href='/index.html'
    $('go').textContent='เปิดภาพและคลิป'

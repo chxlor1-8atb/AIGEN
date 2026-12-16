@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(node) as src:
         for member, name in [('node.exe','node.exe'),('LICENSE','LICENSE.txt')]:
             (app / 'runtime' / name).write_bytes(src.read('node-v22.24.0-win-x64/'+member))
-    for name in ['install-tela.mjs','AIGEN.cmd','AIGEN.ico','START-HERE.txt']:
+    for name in ['install-extras.mjs','install-tela.mjs','AIGEN.cmd','AIGEN.ico','START-HERE.txt']:
         shutil.copy(here/name,app/name)
     files = subprocess.check_output(['git','ls-files','-z','--','*.mjs','public','examples','LICENSES','package.json','THIRD_PARTY.md','LOW-VRAM.md','pipeline.example.json','tools/stage.py'],cwd=root).decode().split('\0')
     for name in files:

@@ -1,3 +1,4 @@
+import './local-runtime.mjs'
 import {desktopRequest,reopen,startDesktop} from './desktop.mjs'
 const desktop=process.argv.includes('--desktop')
 import {execFile} from 'node:child_process'

@@ -5,7 +5,43 @@ import {createWriteStream} from 'node:fs'
 import {pipeline} from 'node:stream/promises'
 import {setTimeout as wait} from 'node:timers/promises'
 
-const local='http://127.0.0.1:8188'
+import {spawn} from 'node:child_process'
+import {managed,portable} from './local-runtime.mjs'
+
+const local=managed?'http://127.0.0.1:8199':'http://127.0.0.1:8188'
+let child,starting,idle,users=0
+function expire(){
+  clearTimeout(idle)
+  if(!users&&child)idle=setTimeout(()=>{if(!users)child?.kill()},45000).unref()
+}
+process.once('exit',()=>child?.kill())
+async function boot(){
+  if(!child){
+    const proc=spawn(join(portable,'python_embeded','python.exe'),[
+      '-s','ComfyUI/main.py','--windows-standalone-build','--listen','127.0.0.1','--port','8199',
+      '--lowvram','--disable-smart-memory','--cache-none','--disable-auto-launch'
+    ],{cwd:portable,windowsHide:true,stdio:'ignore'})
+    child=proc
+    proc.once('error',()=>{if(child===proc)child=null})
+    proc.once('close',()=>{if(child===proc)child=null})
+  }
+  for(let i=0;i<120;i++){
+    if(!child)throw Error('เปิด ComfyUI ที่ติดตั้งพร้อมแอปไม่ได้ ตรวจไดรเวอร์ NVIDIA และพอร์ต 8199')
+    try{await call('/system_stats',AbortSignal.timeout(1500));return}catch{}
+    await wait(1000)
+  }
+  throw Error('ComfyUI ยังไม่พร้อม กรุณาลองอีกครั้ง')
+}
+async function withComfy(fn){
+  if(!managed)return fn()
+  users++
+  clearTimeout(idle)
+  try{
+    starting??=boot().finally(()=>{starting=null})
+    await starting
+    return await fn()
+  }finally{users--;expire()}
+}
 const weights=[
  ['UNETLoader','unet_name',['wan2.2_ti2v_5B_fp16.safetensors']],
  ['CLIPLoader','clip_name',['umt5_xxl_fp8_e4m3fn_scaled.safetensors','umt5_xxl_fp16.safetensors']],
@@ -38,11 +74,15 @@ async function inspect(signal){
 }
 export async function comfyStatus(){
  try{
-   const {missing,rife}=await inspect(AbortSignal.timeout(5000))
+   const {missing,rife}=await withComfy(()=>inspect(AbortSignal.timeout(10000)))
    return {missing,rife:!!rife}
- }catch{return {missing:['เปิด ComfyUI ในเครื่องที่พอร์ต 8188'],rife:false}}
+ }catch{return {missing:[managed?'ตรวจ ComfyUI ที่ติดตั้งพร้อมแอปและพอร์ต 8199':'เปิด ComfyUI ในเครื่องที่พอร์ต 8188'],rife:false}}
 }
-export async function renderWan({dir,plan,text,image,signal,report,seed=randomInt(2000000000),skip=0}){
+export function renderWan(options){
+ options.report({label:'กำลังเตรียม ComfyUI ในเครื่อง'})
+ return withComfy(()=>runWan(options))
+}
+async function runWan({dir,plan,text,image,signal,report,seed=randomInt(2000000000),skip=0}){
  const {width,height,frames,fps,engine}=plan
  const {files:[unet,clip,vae],missing,rife,dynamic}=await inspect(signal)
  if(missing.length)throw Error('ComfyUI ยังขาด '+missing.join(', '))
