@@ -1,3 +1,4 @@
+import {blockIndex,maintain} from './model-integrity.mjs'
 import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
 import {join,isAbsolute} from 'node:path'
@@ -69,13 +70,14 @@ async function describe([repo,dir,name,remote],root,signal,metadata=new Map()){
 
 async function download(f,signal,report){
  const {part,dest,name,size,digest,url,offset}=f
+ const index=blockIndex()
  const hash=createHash('sha256')
  let bytes=0,last=0
  // Hash a previously saved prefix once, then continue from the network stream.
  if(offset){
    report({label:'ตรวจส่วนที่ดาวน์โหลดแล้ว · '+name})
    for await(const chunk of createReadStream(part,{signal,highWaterMark:1024*1024})){
-     hash.update(chunk)
+     hash.update(chunk);index.add(chunk)
      bytes+=chunk.length
    }
    if(bytes!==offset)throw Error('ไฟล์ดาวน์โหลดเปลี่ยนระหว่างตรวจ กรุณาลองใหม่')
@@ -91,7 +93,7 @@ async function download(f,signal,report){
        bytes+=chunk.length
        if(bytes>size)throw Error('ขนาดเกินกำหนด')
        if(Date.now()-last>500){report({label:name,bytes,size});last=Date.now()}
-       hash.update(chunk)
+       hash.update(chunk);index.add(chunk)
        yield chunk
      }
    },createWriteStream(part,{flags:offset?'a':'wx'}),{signal})
@@ -105,6 +107,7 @@ async function download(f,signal,report){
  }
  await link(part,dest)
  await unlink(part)
+ if(f.dir!=='assets')await index.save(f)
 }
 export async function installImages(status,limit,signal,report,pack='image',source=''){
  if(pack==='span'||pack==='lora'){
@@ -118,11 +121,13 @@ export async function installImages(status,limit,signal,report,pack='image',sour
    if(file.size>4*1024**3)throw Error('ไฟล์เสริมใหญ่เกิน 4 GiB')
    return transfer(root,[file],limit,signal,report)
  }
+ const repair=pack==='repair-h3'||pack==='repair-wan'
+ if(repair)pack=pack==='repair-h3'?'studio':'wan'
  const selected=pack==='series'?['fl','ref','audio']:pack==='studio'?['fl','ref','audio','image']:[pack]
  if(selected.some(key=>!packs.has(key)))throw Error('ไม่พบชุดโมเดล')
  const p=pack==='fl'?status:status.ref
  const wan=pack==='wan'
- if(!wan&&!p?.gpu)throw Error(p?.telaIssue||status.telaIssue||'ตรวจ Tela และ CUDA ก่อนติดตั้ง')
+ if(!repair&&!wan&&!p?.gpu)throw Error(p?.telaIssue||status.telaIssue||'ตรวจ Tela และ CUDA ก่อนติดตั้ง')
  const root=wan?(process.env.COMFYUI_MODELS||join(homedir(),'ComfyUI','models')):
    process.env.TELA_MODELS||join(homedir(),'.tela','models')
  if(wan&&(!isAbsolute(root)||!(await entry(root))?.isDirectory()))
@@ -132,12 +137,13 @@ export async function installImages(status,limit,signal,report,pack='image',sour
    const profile=key==='fl'?status:status.ref
    for(const item of packs.get(key)){
      const feature=item[3]
-     if(!wan&&(feature==='checkpoint'?profile?.formats?.length:
+     if(!repair&&!wan&&(feature==='checkpoint'?profile?.formats?.length:
        profile?.[feature]||(feature==='nativeImage'&&
          (profile?.formats?.length||selected.includes('ref')))))continue
      needed.set(item[1]+'/'+item[2],item)
    }
  }
+ if(repair)return maintain(root,needed.values(),limit,signal,report)
  for(const item of needed.values()){
    if(wan){
      const names=[item[2]]

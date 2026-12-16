@@ -7,6 +7,13 @@ function inventory(){
  const pack=$('pack').value
  const custom=['span','lora'].includes(pack)
  $('customLink').hidden=!custom
+ if(pack.startsWith('repair-')){
+   $('inventory').textContent='ตรวจเฉพาะไฟล์ที่ AIGEN เก็บดัชนีไว้ตั้งแต่ Preview 16 อ่านไฟล์เต็มบนดิสก์ก่อนเสนอซ่อม หากเปลี่ยนโมเดลเอง อย่ายืนยันซ่อมเพราะระบบจะคืนรุ่นที่ดาวน์โหลดไว้'
+   $('device').textContent='SHA-256 · ตรวจในเครื่อง · ช่วงละ 16 MiB'
+   $('go').href='/series.html'
+   $('go').textContent='เปิดซีรีส์'
+   return
+ }
  if(custom){
    $('inventory').textContent=pack==='span'?'ใช้ ONNX แบบ RGB NCHW float32 ขนาดไดนามิก x2 หรือ x4':'เลือก LoRA ที่ใช้กับ SDXL นามสกุล .safetensors'
    $('device').textContent='ใช้กับ Python ที่เลือกติดตั้งใน Windows Setup'
@@ -52,7 +59,8 @@ function controls(){
  $('cancel').disabled=false
  $('selectWriter').disabled=!!current||locked
  $('selectWriter').textContent=ready.includes($('choice').value)?'เลือกใช้โมเดลนี้':'ดาวน์โหลดและเลือกใช้'
- $('getPack').textContent=planned===null?'ดูขนาดก่อนติดตั้ง':'ยืนยันดาวน์โหลด '+gb(planned)
+ const repair=$('pack').value.startsWith('repair-')
+ $('getPack').textContent=repair?(planned===null?'ตรวจความสมบูรณ์':'ยืนยันซ่อมและแทนที่ไฟล์ · '+gb(planned)):planned===null?'ดูขนาดก่อนติดตั้ง':'ยืนยันดาวน์โหลด '+gb(planned)
 }
 async function run(action){
  if(current)return
@@ -83,10 +91,14 @@ async function run(action){
        if(e.size){$('meter').max=e.size;$('meter').value=e.bytes}
        message(e.label+(e.size?' · '+gb(e.bytes)+' / '+gb(e.size):''))
      }
+     if(e.verified){
+       quote=true
+       message(e.verified.length?'ตรวจครบ · '+e.verified.join(' · '):'ไม่พบดัชนีสำหรับชุดนี้ ไฟล์เดิมยังไม่ได้ตรวจ')
+     }
      if(e.plan){
        quote=true
        if(e.space)planned=e.total
-       message(e.plan.join(' · ')+' · ต้องโหลด '+gb(e.total)+' · ว่าง '+gb(e.free)+(e.space?'':' · พื้นที่ไม่พอ'))
+       message(e.plan.join(' · ')+' · ต้องโหลด '+gb(e.total)+(e.needed?' · พื้นที่ชั่วคราว '+gb(e.needed):'')+' · ว่าง '+gb(e.free)+(e.space?'':' · พื้นที่ไม่พอ'))
      }
      if(e.status){
        components().catch(()=>{})
