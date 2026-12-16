@@ -35,7 +35,7 @@ function card(item){
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
   if(item.previousId)add('small',(item.hasOpening?'บันทึกภาพเปิดแล้ว':'ต่อภาพ')+' จากตอน '+(episode-1)+
     (item.previousVersion?' รุ่น '+item.previousVersion:''))
-  add('small',format.toUpperCase()+' · '+done+' / '+total+' ช็อต · ชุดละ '+batch+
+  add('small',format.toUpperCase()+' · '+done+' / '+total+ ' ช็อต · '+(batch==='auto'?'จัดชุดอัตโนมัติ':'ชุดละ '+batch)+
     (item.budget?.endsWith('b')?' · VRAM '+item.budget:''))
   if(item.oomCount)add('small','VRAM ไม่พอ '+item.oomCount+' ครั้ง · จำกัดการลองใหม่ที่ '+item.adaptiveCap+' · คงโมเดลและความละเอียดเดิม')
   if(item.resources){

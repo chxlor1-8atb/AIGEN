@@ -6,7 +6,7 @@ import {join} from 'node:path'
 import {checkSource,execute,finishEpisode,renderTela} from './render.mjs'
 import {modelStatus} from './models.mjs'
 import {releaseWriter} from './writer.mjs'
-import {chooseBudget,fallbackBudget,hostBudget} from './memory.mjs'
+import {chooseBudget,fallbackBudget,hostBudget,shotBatch} from './memory.mjs'
 
 const ffmpeg=(args,signal)=>execute('ffmpeg',['-nostdin','-v','error','-threads','2',...args],signal,()=>{})
 const clean=path=>rm(path,{force:true,recursive:true,maxRetries:3})
@@ -105,19 +105,21 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
     while(repair||job.hashes.length<shots.length){
       signal.throwIfAborted()
       const start=repair?job.repair:job.hashes.length
-      const end=Math.min(start+(repair?1:batch),shots.length)
-      const group=shots.slice(start,end)
       await guardSpace(dir)
       await clean(work)
       await mkdir(work)
       if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
       else if(input.image)await writeFile(join(work,'source.png'),input.image)
-      const lastFrame=repair&&end<shots.length
-      if(lastFrame)await frame(clip(end),0,join(work,'end.png'),signal)
       await releaseWriter()
       const info=board.pipeline?await waitForGpu(signal,inspect):await inspect()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
+      const count=repair||picture.audio||board.pipeline?1:
+        batch==='auto'?shotBatch(info,shots,start,adaptiveCap):batch
+      const end=Math.min(start+count,shots.length)
+      const group=shots.slice(start,end)
+      const lastFrame=repair&&end<shots.length
+      if(lastFrame)await frame(clip(end),0,join(work,'end.png'),signal)
       let ram=hostBudget(plan.ram,info)
       let budget=chooseBudget(input.budget,info)
       if(adaptiveCap&&(budget==='auto'||parseInt(budget)>parseInt(adaptiveCap)))budget=adaptiveCap

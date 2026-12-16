@@ -71,7 +71,7 @@ async function readOptions(req) {
         prompts.some(p=>typeof p!=='string'||!p.trim()||p.length>1500||p.trimStart().startsWith('@')||p.includes('|'))) throw Error()
     if(typeof retain!=='boolean'||!['auto','16gb','24gb','32gb','48gb'].includes(ram)||
        (sourceId!==null&&(typeof sourceId!=='string'||!/^[a-f0-9-]{36}$/.test(sourceId))))throw Error()
-    if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6].includes(batch)))throw Error()
+    if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6,'auto'].includes(batch)))throw Error()
     if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||image))throw Error()
     if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
     if(pipeline!==undefined){

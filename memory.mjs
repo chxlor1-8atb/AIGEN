@@ -28,3 +28,19 @@ export function hostBudget(requested,info,env=process.env){
   const reserve=Math.max(2048,Math.min(8192,Math.ceil(free/8)))
   return Math.floor((free-reserve)/512)*512+'mb'
 }
+
+// Group sequential shots in a single Tela process. This does not run parallel
+// inference. Bound the amount of work lost on pause for long shots.
+export function shotBatch(info,shots,start,limited){
+  const {ramAvailableMiB:ram,vramFreeMiB:vram}=info
+  if(limited||!(ram>=8192&&vram>=4096))return 1
+  const max=ram>=16384&&vram>=6144?6:3
+  const cap=max===6?720:360
+  let frames=0,count=0
+  while(count<max&&start+count<shots.length){
+    frames+=shots[start+count].frames
+    if(frames>cap)break
+    count++
+  }
+  return Math.max(1,count)
+}

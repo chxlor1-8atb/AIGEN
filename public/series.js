@@ -552,7 +552,7 @@ function showPicture(){
   if(single&&!batch.disabled){
     batch.dataset.last=batch.value
     batch.value='1'
-  }else if(!single&&batch.disabled)batch.value=batch.dataset.last||'3'
+  }else if(!single&&batch.disabled)batch.value=batch.dataset.last||'auto'
   batch.disabled=single
   $('batchHint').textContent=$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
   const ratio=$('ratio').selectedIndex
@@ -748,7 +748,7 @@ function renderBoard(i,queued,sourceId=null){
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
     resolution:$('resolution').value,clarity:$('clarity').checked,audio,
     ...(pipeline?{pipeline:true}:{}),
-    ...(queued?{series:project.title,episode:i+1,batch:audio?1:Number($('batch').value)}:{})}
+    ...(queued?{series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
 }
 async function openingPicture(ratio){
   if(!project.reference)return
