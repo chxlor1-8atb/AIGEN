@@ -1,4 +1,5 @@
 """One local model per process. All model paths come from the operator."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -48,6 +49,36 @@ def image():
     result.images[0].save(root / "scene.png")
 
 
+def read_line(path, key, available):
+    import numpy as np
+    try:
+        with path.open("rb") as stream:
+            if stream.read(32) != key:
+                return None
+            digest = stream.read(32)
+            pcm = stream.read(available * 4 + 1)
+        if not pcm or len(pcm) % 4 or hashlib.sha256(pcm).digest() != digest:
+            return None
+        samples = np.frombuffer(pcm, dtype="<f4")
+        if np.isfinite(samples).all() and np.any(np.abs(samples) > 0.003):
+            return samples
+    except OSError:
+        pass
+    return None
+
+
+def save_line(path, key, samples):
+    temp = path.with_suffix(".tmp")
+    pcm = memoryview(samples.astype("<f4", copy=False)).cast("B")
+    with temp.open("wb") as stream:
+        stream.write(key)
+        stream.write(hashlib.sha256(pcm).digest())
+        stream.write(pcm)
+        stream.flush()
+        os.fsync(stream.fileno())
+    temp.replace(path)
+
+
 def voice():
     os.chdir(cfg["cosyRepo"])
     sys.path[:0] = [os.getcwd(), str(Path.cwd() / "third_party/Matcha-TTS")]
@@ -65,6 +96,12 @@ def voice():
     directions = board.get("dialogue", [{}] * len(lines))
     from collections import Counter
     usage = Counter(speakers)
+    cache = root / "voice-parts"
+    cache.mkdir(exist_ok=True)
+    references = {}
+    weights = Path(cfg["cosyModel"])
+    model_id = [str(weights.resolve()), sorted((f.name, f.stat().st_size, f.stat().st_mtime_ns)
+                for f in weights.iterdir() if f.is_file() and f.suffix in (".pt", ".onnx", ".yaml", ".safetensors"))]
     cached_slot = None
     cues = []
     with sf.SoundFile(root / "voice.wav", "w", samplerate=rate, channels=1, subtype="PCM_16") as wav:
@@ -72,43 +109,65 @@ def voice():
             text, reference = voices[slot] if voices else (cfg["voiceText"], cfg["voiceWav"])
             count = round((shot["start"] + shot["frames"]) * rate / 24) - wav.tell()
             tone = tones.get(direction.get("delivery"))
-            if tone:
-                instruction = f"You are a helpful assistant. 请用{tone}的语气说这句话。<|endofprompt|>"
-                samples = model.inference_instruct2(line["zh"], instruction, reference, stream=compact)
-            else:
-                prompt = "You are a helpful assistant.<|endofprompt|>" + text
-                kwargs = {}
-                if hasattr(model, "add_zero_shot_spk") and usage[slot] > 1:
-                    # Reuse a single conditioning entry. Never write embeddings to the model folder.
-                    key = "aigen_session_voice"
-                    if cached_slot != slot:
-                        model.add_zero_shot_spk(prompt, reference, key)
-                        cached_slot = slot
-                    kwargs["zero_shot_spk_id"] = key
-                samples = model.inference_zero_shot(line["zh"], prompt, reference, stream=compact, **kwargs)
             available = min(count, board["schedule"]["seconds"] * rate - wav.tell())
-            limit = int(available * 1.3)
-            # One CPU buffer per line. Do not retain the generator's GPU tensors.
-            buffer = torch.empty(limit, dtype=torch.float32)
-            used = 0
-            for sample in samples:
-                part = sample["tts_speech"].detach().flatten()
-                stop = used + part.numel()
-                if stop > limit:
-                    raise ValueError("Speech exceeds shot duration by more than 30%")
-                buffer[used:stop].copy_(part)
-                used = stop
-                del sample, part
-            speech = buffer[:used]
-            if used > available:
-                import torchaudio
-                speech = torchaudio.functional.phase_vocoder(torch.stft(speech, 512, return_complex=True),
-                         len(speech) / available, torch.linspace(0, torch.pi * 128, 257)[:, None])
-                speech = torch.istft(speech, 512, length=available)
+            if available <= 0:
+                raise ValueError("Invalid voice shot duration")
+            if slot not in references:
+                with open(reference, "rb") as ref:
+                    digest = hashlib.sha256()
+                    for chunk in iter(lambda: ref.read(65536), b""):
+                        digest.update(chunk)
+                    references[slot] = digest.hexdigest()
+            part_path = cache / f"{len(cues)}.pcm"
+            identity = [1, model_id, rate, available, slot, text, references[slot], line["zh"], tone]
+            signature = hashlib.sha256(json.dumps(identity).encode()).digest()
+            restored = read_line(part_path, signature, available)
+            cached = restored is not None
+            if cached:
+                speech = torch.from_numpy(restored.copy())
+                del restored
+            else:
+                if tone:
+                    instruction = f"You are a helpful assistant. 请用{tone}的语气说这句话。<|endofprompt|>"
+                    samples = model.inference_instruct2(line["zh"], instruction, reference, stream=compact)
+                else:
+                    prompt = "You are a helpful assistant.<|endofprompt|>" + text
+                    kwargs = {}
+                    if hasattr(model, "add_zero_shot_spk") and usage[slot] > 1:
+                        # Reuse a single conditioning entry. Never write embeddings to the model folder.
+                        key = "aigen_session_voice"
+                        if cached_slot != slot:
+                            model.add_zero_shot_spk(prompt, reference, key)
+                            cached_slot = slot
+                        kwargs["zero_shot_spk_id"] = key
+                    samples = model.inference_zero_shot(line["zh"], prompt, reference, stream=compact, **kwargs)
+                limit = int(available * 1.3)
+                # One CPU buffer per line. Do not retain the generator's GPU tensors.
+                buffer = torch.empty(limit, dtype=torch.float32)
+                used = 0
+                for sample in samples:
+                    part = sample["tts_speech"].detach().flatten()
+                    stop = used + part.numel()
+                    if stop > limit:
+                        raise ValueError("Speech exceeds shot duration by more than 30%")
+                    buffer[used:stop].copy_(part)
+                    used = stop
+                    del sample, part
+                speech = buffer[:used]
+                if used > available:
+                    import torchaudio
+                    speech = torchaudio.functional.phase_vocoder(torch.stft(speech, 512, return_complex=True),
+                             len(speech) / available, torch.linspace(0, torch.pi * 128, 257)[:, None])
+                    speech = torch.istft(speech, 512, length=available)
+                del buffer
+            if not torch.isfinite(speech).all():
+                raise ValueError("Invalid voice samples")
             start = wav.tell()
             active = torch.nonzero(speech.abs() > 0.003).flatten()
             if not active.numel():
                 raise ValueError("Voice synthesis returned silence")
+            if not cached:
+                save_line(part_path, signature, speech.contiguous().numpy())
             cues.append(dict(start=round((start + int(active[0])) * 1000 / rate),
                              end=round((start + int(active[-1]) + 1) * 1000 / rate),
                              zh=line["zh"], th=line["th"]))
@@ -116,7 +175,7 @@ def voice():
             padding = count - len(speech)
             if padding:
                 wav.write(torch.zeros(padding).numpy())
-            del buffer, speech, active
+            del speech, active
 
 
     (root / "cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")

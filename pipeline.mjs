@@ -190,6 +190,8 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
       await run('voice','4/5 · CosyVoice 3')
       await commit({cues:await hashFile(path('cues.json'),signal)})
     })
+    // Only discard temporary line audio after the completed WAV is committed.
+    await rm(path('voice-parts'),{recursive:true,force:true}).catch(()=>{})
     const parts=path('synced')
     await mkdir(parts,{recursive:true})
     const names=[]
