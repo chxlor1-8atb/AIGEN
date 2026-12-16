@@ -91,7 +91,7 @@ export async function draftShots(req,signal) {
     if (body.length>24000) throw Error('Context too long')
   }
   const {context,count=3,detail=false,more=false}=JSON.parse(body)
-  if(typeof more!=='boolean'||typeof detail!=='boolean'||(more&&!detail)||!Number.isInteger(count)||count<1||count>6||(!detail&&count!==3))throw Error('Invalid count')
+  if(typeof more!=='boolean'||typeof detail!=='boolean'||!Number.isInteger(count)||count<1||count>6||(!detail&&count!==3))throw Error('Invalid count')
   if (typeof context!=='string' || !context.trim() || context.length>10000) throw Error('Invalid context')
   const instructions = detail ? [
     'ขยายเหตุการณ์ตามลำดับ targets โดยอิง parts[beat-1] และการเคลื่อนไหวใน previous',

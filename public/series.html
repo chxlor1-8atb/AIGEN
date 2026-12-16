@@ -260,6 +260,8 @@
     <div><label for="fromEpisode">เริ่มตอนที่</label><input id="fromEpisode" type="number" min="1" required></div>
     <div><label for="toEpisode">ถึงตอนที่</label><input id="toEpisode" type="number" min="1" required></div>
    </div>
+   <button id="draftRange" type="button" disabled>ร่างบททั้งช่วงด้วย Ollama</button>
+   <small>เฉพาะตอนที่ยังว่างทั้งสามช่วง บันทึกทีละตอน เปิดหน้านี้ไว้ระหว่างร่าง</small>
    <label for="previousJob">ภาพเริ่มต้นของช่วงนี้</label>
    <select id="previousJob"><option value="">ใช้ภาพเปิดหรือบทของเรื่อง</option></select>
    <label class="check"><input type="checkbox" id="chainEpisodes" checked> ต่อภาพท้ายตอนเข้าตอนถัดไปในช่วงนี้</label>

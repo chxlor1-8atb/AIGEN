@@ -601,7 +601,7 @@ $('bookFile').onchange=async()=>{
   resetBook()
   $('newError').textContent=''
   if(!file)return
-  $('saveNew').disabled=true
+  $('bookFile').disabled=$('saveNew').disabled=true
   try{
     if(file.size>5*1024**2)throw Error('รองรับไฟล์สูงสุด 5 MiB')
     const data=await file.arrayBuffer()
@@ -614,7 +614,7 @@ $('bookFile').onchange=async()=>{
   }catch(err){
     $('bookFile').value=''
     $('newError').textContent=err instanceof TypeError?'อ่าน UTF-8 ไม่ได้':err.message
-  }finally{$('saveNew').disabled=false}
+  }finally{$('bookFile').disabled=$('saveNew').disabled=false}
 }
 $('newSeries').onclick=()=>{
   $('newError').textContent=''
@@ -1041,9 +1041,10 @@ function showRange(){
   const invalid=!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>project.episodes.length||count<1
   const info=$('rangeInfo')
   info.dataset.invalid=String(invalid||count>12)
+  $('draftRange').disabled=invalid||!status.writer||!library||firstLoadError
   $('enqueueRange').disabled=invalid||count>12||queueUnavailable()||!status.smoothModes?.includes($('smoothing').value)
   if(invalid||count>12){
-    info.textContent=invalid?'เลือกช่วงตอนตามลำดับในเรื่องนี้':'เลือกได้สูงสุด 12 ตอนต่อครั้ง'
+    info.textContent=invalid?'เลือกช่วงตอนตามลำดับในเรื่องนี้':'ร่างบทได้ทั้งช่วง แต่เข้าคิวเรนเดอร์ได้สูงสุด 12 ตอนต่อครั้ง'
     return
   }
   const duration=project.episodes.slice(start-1,end).reduce((total,e)=>total+e.seconds,0)
@@ -1071,6 +1072,55 @@ async function rangeEpisode(i,prepare){
   }finally{
     if(unloaded&&i!==index)library.release(e)
   }
+}
+$('draftRange').onclick=()=>{
+  const start=$('fromEpisode').valueAsNumber-1,end=$('toEpisode').valueAsNumber
+  const targets=[]
+  for(let i=Math.max(start,project.approved);i<end;i++){
+    if(!project.episodes[i].shots.some(s=>s.trim()))targets.push(i)
+  }
+  if(!targets.length)return feedback('ไม่มีตอนร่างที่ว่างทั้งสามช่วงในช่วงนี้')
+  if(!confirm('ร่างบทด้วย Ollama จำนวน '+targets.length+' ตอนและบันทึกทีละตอน ข้ามตอนที่มีบทหรืออนุมัติแล้ว เปิดหน้าต่างไว้จนเสร็จ'))return
+  job('กำลังเตรียมบทซีรีส์',async signal=>{
+    const problems=assess(project,end-1).errors
+    if(problems.length)throw Error(problems[0])
+    validateProject(project)
+    let saved=0
+    try{
+      for(const i of targets){
+        signal.throwIfAborted()
+        const episode=project.episodes[i]
+        const unload=!library.hasDetails(episode)
+        try{
+          if(unload)await library.load(episode,i)
+          feedback('ร่างตอน '+(i+1)+' · บันทึกแล้ว '+saved+' / '+targets.length)
+          const shots=await requestDraft(signal,{},3,saved+1<targets.length,context(project,i))
+          signal.throwIfAborted()
+          const candidate={...episode,shots}
+          const episodes=project.episodes.slice()
+          episodes[i]=candidate
+          const next={...project,episodes}
+          const plan=episodePlan(candidate.seconds,candidate.cadence)
+          if(shotText(next,i).invalid(plan.shots))throw Error('คำกำกับยาวเกินกำหนด')
+          await library.save(next,i)
+          project.episodes[i]=candidate
+          saved++
+          if(i===index){
+            clearSource()
+            for(let j=0;j<3;j++)$('s'+j).value=shots[j]
+            update()
+          }
+          $('progress').value=100*saved/targets.length
+        }catch(err){
+          throw Error('หยุดที่ตอน '+(i+1)+' · บันทึกแล้ว '+saved+' ตอน · '+err.message)
+        }finally{if(unload)library.release(project.episodes[i])}
+      }
+    }finally{
+      await fetch('/api/release-writer',{method:'POST'}).catch(()=>{})
+      showRange()
+    }
+    return 'บันทึกบทแล้ว '+saved+' ตอน ตรวจบทก่อนอนุมัติและเข้าคิว'
+  })
 }
 $('enqueueRange').onclick=()=>{
   showRange()
