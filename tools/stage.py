@@ -83,14 +83,23 @@ def scale():
         stream.options = {"preset": "veryfast", "crf": "15", "tune": "zerolatency"}
         stream.thread_count = 2
         result = np.empty((height,width,3), dtype=np.uint8)
+        # One contiguous NCHW buffer also serves smaller edge tiles.
+        scratch = np.empty(3 * 160 * 160, dtype=np.float32)
+        padded = None
         for frame in src.decode(video=0):
             rgb = frame.to_ndarray(format="rgb24")
             h, w = rgb.shape[:2]
-            padded = np.pad(rgb, ((16,16),(16,16),(0,0)), mode="reflect")
+            if padded is None or padded.shape[:2] != (h + 32, w + 32):
+                padded = np.empty((h + 32, w + 32, 3), dtype=np.uint8)
+            # BORDER_REFLECT_101 excludes the edge pixel, like numpy reflect.
+            cv2.copyMakeBorder(rgb, 16, 16, 16, 16, cv2.BORDER_REFLECT_101, dst=padded)
+            del rgb
             for y in range(0,h,128):
                 for x in range(0,w,128):
                     tile = padded[y:y+160,x:x+160]
-                    out = model.run(None, {key:tile.transpose(2,0,1)[None].astype(np.float32)/255})[0][0]
+                    data = scratch[:tile.size].reshape(1, 3, *tile.shape[:2])
+                    np.divide(tile.transpose(2,0,1), np.float32(255), out=data[0], dtype=np.float32)
+                    out = model.run(None, {key:data})[0][0]
                     factor = out.shape[1] // tile.shape[0]
                     if factor not in (2,4) or out.shape != (3,tile.shape[0]*factor,tile.shape[1]*factor):
                         raise ValueError("Expected RGB x2/x4 ONNX model")
@@ -98,7 +107,12 @@ def scale():
                     crop = out[:,margin:-margin,margin:-margin].transpose(1,2,0)
                     a,b = round(x*width/w),round(min(w,x+128)*width/w)
                     c,d = round(y*height/h),round(min(h,y+128)*height/h)
-                    result[c:d,a:b] = np.clip(cv2.resize(crop,(b-a,d-c),interpolation=cv2.INTER_AREA)*255,0,255)
+                    resized = cv2.resize(crop,(b-a,d-c),interpolation=cv2.INTER_AREA)
+                    del crop, out, tile
+                    resized *= 255
+                    np.clip(resized, 0, 255, out=resized)
+                    result[c:d,a:b] = resized
+                    del resized
             for packet in stream.encode(av.VideoFrame.from_ndarray(result, format="rgb24")):
                 dst.mux(packet)
         for packet in stream.encode():
