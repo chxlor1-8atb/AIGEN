@@ -120,6 +120,11 @@
     <label for="memoryKey">หัวข้อ</label><input id="memoryKey" list="pastKeys" maxlength="50"><datalist id="pastKeys"></datalist>
     <label for="memoryValue">สถานะเมื่อจบตอน</label><input id="memoryValue" maxlength="160">
     <button type="button" id="memorySave">บันทึกสถานะ</button>
+    <label for="requiredKey">สถานะที่ต้องตรงก่อนเริ่มตอน</label>
+    <select id="requiredKey"></select>
+    <button type="button" id="pinFact">ผูกสถานะนี้กับตอน</button>
+    <small>ถ้าแก้ตอนเก่าจนสถานะเปลี่ยน ระบบจะแจ้งเตือนก่อนอนุมัติและเรนเดอร์</small>
+    <div id="requirements"></div>
     <div id="memoryList"></div>
    </details>
    <div class="pair"><div><label for="gain">แต้มที่ได้</label><input id="gain" type="number" min="0" max="100"></div>

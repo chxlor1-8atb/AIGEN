@@ -108,6 +108,27 @@ $('scrubber').oninput=()=>{
 }
 function showMemory(){
   const before=memoryBefore(project,index)
+  const required=ep().requires||[]
+  const options=before.filter(c=>!required.some(item=>item.key===c.key))
+  $('requiredKey').replaceChildren(...options.map(c=>new Option(c.key+' · '+c.value,c.key)))
+  $('pinFact').disabled=!options.length||required.length>=12
+  $('requirements').replaceChildren()
+  for(const {key,value} of required){
+    const active=before.find(c=>c.key===key)
+    const row=document.createElement('p')
+    row.textContent=(active?.value===value?'✓ ':'⚠ ')+key+' · '+value+' '
+    const remove=document.createElement('button')
+    remove.type='button'
+    remove.textContent='เลิกผูก'
+    remove.onclick=()=>{
+      if(locked())return
+      ep().requires=required.filter(c=>c.key!==key)
+      showMemory()
+      record()
+    }
+    row.append(remove)
+    $('requirements').append(row)
+  }
   $('pastKeys').replaceChildren(...before.map(({key})=>new Option(key,key)))
   const changes=ep().memory||[]
   const box=$('memoryList')
@@ -132,6 +153,16 @@ function showMemory(){
   })
   for(const {key,value,episode} of before)row('จากตอน '+episode+' · '+key+' — '+value)
   if(!before.length&&!changes.length)row('ยังไม่มีข้อมูลข้ามตอน')
+}
+$('pinFact').onclick=()=>{
+  if(locked())return
+  const selected=memoryBefore(project,index).find(c=>c.key===$('requiredKey').value)
+  if(!selected)return
+  const required=ep().requires??=[]
+  if(required.length>=12||required.some(c=>c.key===selected.key))return
+  required.push({key:selected.key,value:selected.value})
+  showMemory()
+  record()
 }
 $('memorySave').onclick=()=>{
   if(locked())return

@@ -53,7 +53,8 @@ export function originalSeries({title,hero,place,event,count,seconds}){
     }))})
 }
 
-export function assess(project,index){
+export function assess(project,index,visit){
+  const memory=new Map()
   let points=0,level=1
   const items=new Set()
   const errors=[]
@@ -62,7 +63,17 @@ export function assess(project,index){
   for(let i=0;i<=index;i++){
     const e=project.episodes[i]
     if(i===index) before=snapshot()
+    const start=errors.length
     const problem=msg=>errors.push('ตอน '+(i+1)+' · '+msg)
+    for(const {key,value} of e.requires||[]){
+      const active=memory.get(key)
+      if(active?.value!==value)problem(key+' ต้องเป็น “'+value+'” แต่'+
+        (active?'ตอน '+active.episode+' ระบุ “'+active.value+'”':'ยังไม่มีสถานะนี้'))
+    }
+    for(const {key,value} of e.memory||[]){
+      if(value)memory.set(key,{value,episode:i+1})
+      else memory.delete(key)
+    }
     if(!e.arc.trim()||!e.event.trim()||!e.place.trim())problem('กรอกภาค สถานที่ และเหตุการณ์')
     if(e.use.trim()&&!items.has(e.use.trim()))problem('ยังไม่มี '+e.use.trim()+' ให้ใช้งาน')
     if(e.receive.trim()&&items.has(e.receive.trim()))problem('ได้รับของซ้ำ '+e.receive.trim())
@@ -76,6 +87,7 @@ export function assess(project,index){
         level++
       }
     }
+    visit?.({episode:i+1,points,level,errors:errors.slice(start)})
   }
   return {before,after:snapshot(),errors}
 }
@@ -115,7 +127,9 @@ export function context(p,i){
   const slots=e.shotTiming?e.shotTiming.ids.map(id=>e.castIds?.[id]):Object.values(e.castIds||{})
   const roles=[...new Set(slots)].map(slot=>p.cast?.[slot]).filter(Boolean)
   const focus=[e.event,e.place,e.arc,e.fact,...roles.map(c=>c.name)].join(' ')
-  const memory=memoryBefore(p,i).sort((a,b)=>Number(focus.includes(b.key))-Number(focus.includes(a.key))).slice(0,12)
+  const required=new Set(e.requires?.map(c=>c.key))
+  const memory=memoryBefore(p,i).sort((a,b)=>Number(required.has(b.key))-Number(required.has(a.key))||
+    Number(focus.includes(b.key))-Number(focus.includes(a.key))).slice(0,12)
   const cast=roles.map(({name,history,relation})=>({name,history,relation}))
   return {...(memory.length?{memoryBefore:memory}:{}),...(e.memory?.length?{updatesAtEnd:e.memory}:{}),
     ...(cast.length?{cast}:{}),title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
@@ -207,6 +221,9 @@ export function validateProject(p) {
        (c.photo&&!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(c.photo)))||
      new Set(p.cast.map(c=>c.name.trim())).size!==p.cast.length))throw Error('ตรวจชื่อและข้อมูลตัวละครร่วม')
   for(const ep of p.episodes){
+    if(ep.requires!==undefined&&(!Array.isArray(ep.requires)||ep.requires.length>12||
+      ep.requires.some(c=>!c||!valid(c.key,50)||!c.key.trim()||!valid(c.value,160)||!c.value.trim())||
+      new Set(ep.requires.map(c=>c.key)).size!==ep.requires.length))throw Error('ตรวจเงื่อนไขก่อนเริ่มตอน')
     if(ep.memory!==undefined&&(!Array.isArray(ep.memory)||ep.memory.length>12||
       ep.memory.some(c=>!c||!valid(c.key,50)||!c.key.trim()||!valid(c.value,160))||
       new Set(ep.memory.map(c=>c.key)).size!==ep.memory.length))throw Error('ตรวจบันทึกข้ามตอน')
