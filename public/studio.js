@@ -7,7 +7,7 @@ const make=tag=>document.createElement(tag)
 let mode=0,tone=0,ratio=0
 let current
 let localIssue='กำลังตรวจโมเดล กรุณารอสักครู่',localFormat
-function useLocal(){return mode!==2&&!useTela()&&$('engine').value==='local'}
+function useLocal(){return mode!==2&&!useTela()&&['local','sdxl'].includes($('engine').value)}
 function configureStill(data){
  const p=data.ref
  localFormat=p?.nativeImage?'native':p?.formats?.find(f=>f===p.target)||p?.formats?.[0]
@@ -69,18 +69,19 @@ $('checkLocal').onclick=()=>manageModels(true)
 $('installLocal').onclick=()=>manageModels(false)
 $('stopInstall').onclick=()=>current?.abort()
 async function localImage(text,signal){
- if(localIssue)throw Error(localIssue)
+ const sdxl=$('engine').value==='sdxl'
+ if(!sdxl&&localIssue)throw Error(localIssue)
  if(text.startsWith('@')||/[|\0]/.test(text))throw Error('ใช้คำอธิบายภาพเดียวโดยไม่ใส่ | หรือขึ้นต้นด้วย @')
  const body=new FormData()
  const seed=crypto.getRandomValues(new Uint32Array(1))[0]%2000000000
- for(const [key,value] of Object.entries({mode:'still',format:localFormat,budget:'auto',seed,ratio,detail:'studio',text}))body.set(key,value)
+ for(const [key,value] of Object.entries({mode:sdxl?'sdxl':'still',format:localFormat||'',budget:'auto',seed,ratio,detail:'studio',text}))body.set(key,value)
  let file
  const response=await fetch('/api/video',{method:'POST',body,signal})
  await readEvents(response,event=>{
    if(event.label)$('phase').textContent=event.label
    if(event.file)file=event.file
  })
- if(!file)throw Error('ไม่ได้รับไฟล์ PNG จาก Tela')
+ if(!file)throw Error('ไม่ได้รับไฟล์ PNG จากเอนจิน')
  const png=await fetch(file,{signal})
  if(!png.ok||!png.headers.get('content-type')?.startsWith('image/png'))throw Error('อ่านผลภาพจาก Tela ไม่สำเร็จ')
  return png.blob()
@@ -110,10 +111,12 @@ function refresh(){
  $('textMode').hidden=mode===2&&!ai
  $('stillEngine').hidden=ai
  $('motion').hidden=!mode
- $('localPanel').hidden=!useLocal()
+ const sdxl=$('engine').value==='sdxl'
+ $('sdxlTip').hidden=!useLocal()||!sdxl
+ $('localPanel').hidden=!useLocal()||sdxl
  $('palette').hidden=useLocal()||mode===2||ai||$('engine').selectedIndex===1
  $('hint').hidden=!ai&&$('engine').selectedIndex===1
- $('hint').textContent=useLocal()?'ส่งข้อความตรงไปยัง Tela ในเครื่อง ไม่มีการส่งไป OpenAI':ai ? 'บอกทิศทางการเคลื่อนไหวของตัวแบบและกล้อง ใช้ || แบ่งคำสั่งตามช่วงได้' :
+ $('hint').textContent=useLocal()?'ประมวลผลด้วยโมเดลในเครื่อง ไม่มีการส่งไป OpenAI':ai ? 'บอกทิศทางการเคลื่อนไหวของตัวแบบและกล้อง ใช้ || แบ่งคำสั่งตามช่วงได้' :
   'ข้อความกำหนดรูปทรงภูเขา ลองใส่คำว่า ทะเล ดาว หรือ หิมะ'
  updatePlan(ratio)
  $('create').textContent=mode?'✦　สร้างวิดีโอ':'✦　สร้างภาพ'

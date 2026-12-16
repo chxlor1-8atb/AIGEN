@@ -158,3 +158,20 @@ export async function componentStatus(){
   }
   return result
 }
+
+export async function standaloneImage(dir,options,signal,report){
+  const missing=(await componentStatus())['SDXL + Donghua LoRA']
+  if(missing.length)throw Error('ตั้งค่า pipeline.local.json ให้ครบ · '+missing.join(', '))
+  const cfg=JSON.parse((await readFile(configFile,'utf8')).replace(/^\uFEFF/,''))
+  const [width,height]=[[1152,648],[1024,1024],[648,1152]][options.ratio]
+  await writeFile(join(dir,'input.json'),JSON.stringify({
+    plan:{width,height},board:{prompts:[options.prompt],seed:options.seed}
+  }))
+  try{
+    report({label:'กำลังสร้างภาพด้วย SDXL และ LoRA ในเครื่อง'})
+    await execute(cfg.imagePython,[driver,'image',dir],signal,()=>{})
+    await rename(join(dir,'scene.png'),join(dir,'image.png'))
+  }finally{
+    await rm(join(dir,'input.json'),{force:true})
+  }
+}

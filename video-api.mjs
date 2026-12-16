@@ -1,6 +1,6 @@
 import {installImages} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
-import {pipelineStatus} from './pipeline.mjs'
+import {pipelineStatus,standaloneImage} from './pipeline.mjs'
 import {mkdtemp,rm,stat,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
@@ -44,6 +44,11 @@ async function readOptions(req) {
   const form = await new Response(Buffer.concat(parts),{headers}).formData()
   if (form.has('mode')){
     if(req.url==='/api/jobs')throw Error()
+    if(form.get('mode')==='sdxl'){
+      const prompt=form.get('text'),seed=Number(form.get('seed')),ratio=Number(form.get('ratio'))
+      if(typeof prompt!=='string'||!prompt.trim()||prompt.length>1500||!Number.isInteger(seed)||seed<0||seed>2e9||![0,1,2].includes(ratio))throw Error()
+      return {mode:'sdxl',prompt,seed,ratio,output:'image.png'}
+    }
     return h3Options(form,await engines)
   }
   const ratio = Number(form.get('ratio'))
@@ -233,7 +238,13 @@ export async function videoRequest(req,res) {
     dir = await mkdtemp(join(tmpdir(),'aigen-'))
     const signal=controller.signal
     const started=performance.now()
-    if(board?.sourceId){
+    if(options.mode==='sdxl'){
+      try{await standaloneImage(dir,options,signal,report)}
+      catch(err){
+        if(!signal.aborted)report({code:errorCode(err),error:err.code==='GPU_OOM'?'VRAM ไม่พอสำหรับ SDXL':err.message.startsWith('ตั้งค่า')?err.message:'ตรวจ Python, PyTorch, diffusers และไฟล์ SDXL กับ LoRA ในเครื่อง'})
+        return
+      }
+    }else if(board?.sourceId){
       const found=await originals.attach(board.sourceId,options,dir).catch(()=>false)
       if(!found)return report({error:'ต้นฉบับหมดอายุหรือข้อมูลการสร้างเปลี่ยนไป กรุณาสร้างตอนใหม่'})
     }else{

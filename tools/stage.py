@@ -16,7 +16,11 @@ board, plan = data["board"], data["plan"]
 def image():
     import torch
     from diffusers import StableDiffusionXLPipeline
-    model = StableDiffusionXLPipeline.from_pretrained(cfg["sdxl"], torch_dtype=torch.float16, local_files_only=True)
+    source = Path(cfg["sdxl"])
+    if source.is_file() and source.suffix.lower() != ".safetensors":
+        raise ValueError("Use a local SDXL Diffusers folder or safetensors checkpoint")
+    load = StableDiffusionXLPipeline.from_single_file if source.is_file() else StableDiffusionXLPipeline.from_pretrained
+    model = load(str(source), torch_dtype=torch.float16, local_files_only=True)
     model.load_lora_weights(cfg["lora"], local_files_only=True)
     model.enable_sequential_cpu_offload()
     model.enable_vae_tiling()
