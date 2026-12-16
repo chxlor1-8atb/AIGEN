@@ -11,8 +11,8 @@ const configFile=new URL('./pipeline.local.json',import.meta.url)
 const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
 const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
 async function config(hasOpening=false){
-  const c=JSON.parse(await readFile(configFile,'utf8'))
-  if(!writer)throw Error('กำหนด AIGEN_OLLAMA_MODEL ก่อน')
+  const c=JSON.parse((await readFile(configFile,'utf8')).replace(/^\uFEFF/ ,''))
+  if(!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
   const imageKeys=['imagePython','sdxl','lora']
   const generateImage=!hasOpening&&imageKeys.some(key=>c[key])
   for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel','voiceWav','syncRepo','syncConfig','syncCheckpoint','upscaler']){
@@ -51,7 +51,7 @@ async function script(board,signal){
       })
       const res=await fetch('http://127.0.0.1:11434/api/chat',{
         method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(240000)]),
-        body:JSON.stringify({model:writer,stream:false,keep_alive:'15s',options:{num_ctx:4096,num_predict:900},
+        body:JSON.stringify({model:writer,...(writer.startsWith('qwen3:')?{think:false}:{}),stream:false,keep_alive:'15s',options:{num_ctx:4096,num_predict:900},
           format:{type:'object',properties:{lines:{type:'array',items:{type:'object',properties:{zh:{type:'string'},th:{type:'string'}},required:['zh','th']},minItems:scenes.length,maxItems:scenes.length}},required:['lines']},
           messages:[{role:'system',content:'เขียนบทพูดภาษาจีน zh และคำแปลไทย th ตามลำดับช็อต ช็อตละหนึ่งประโยค จีนไม่เกิน maxChars ห้ามเพิ่มเหตุการณ์ใหม่ ตอบ JSON lines'},
             {role:'user',content:JSON.stringify({previous:lines.at(-1),scenes})}]})

@@ -109,7 +109,7 @@ export async function draftShots(req,signal) {
   const response = await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST', headers:{'Content-Type':'application/json'},
     signal:AbortSignal.any([signal,AbortSignal.timeout(240000)]),
-    body:JSON.stringify({model:writer,stream:false,keep_alive:more?'15s':0,options:{temperature:0.45,num_predict:1200},
+    body:JSON.stringify({model:writer,...(writer.startsWith('qwen3:')?{think:false}:{}),stream:false,keep_alive:more?'15s':0,options:{temperature:0.45,num_predict:1200},
       messages:[{role:'system',content:instructions},{role:'user',content:context}],
       format:{type:'object',properties:{shots:{type:'array',minItems:count,maxItems:count,items:{type:'string'}}},required:['shots']}})
   })

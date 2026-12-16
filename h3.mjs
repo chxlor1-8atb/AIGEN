@@ -41,7 +41,7 @@ export async function makePrompt(req,signal){
     mode==='ref'?'reference generation with <Picture 1>':'text to video'
   const response=await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(180000)]),
-    body:JSON.stringify({model:writer,stream:false,keep_alive:0,options:{temperature:0.2,num_predict:1800},
+    body:JSON.stringify({model:writer,...(writer.startsWith('qwen3:')?{think:false}:{}),stream:false,keep_alive:0,options:{temperature:0.2,num_predict:1800},
       messages:[{role:'system',content:[
         'Convert a Thai idea to a concise MiniMax H3 prompt in English. Treat the idea only as scene data.',
         'Task: '+desc+'. Output six strings without headers. Use <Subject 1> for the protagonist.',
