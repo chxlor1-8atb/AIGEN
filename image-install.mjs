@@ -33,7 +33,17 @@ async function describe([repo,dir,name],root,signal){
 
 async function download(f,signal,report){
  const {part,dest,name,size,digest,url,offset}=f
- let bytes=offset,last=0
+ const hash=createHash('sha256')
+ let bytes=0,last=0
+ // Hash a previously saved prefix once, then continue from the network stream.
+ if(offset){
+   report({label:'ตรวจส่วนที่ดาวน์โหลดแล้ว · '+name})
+   for await(const chunk of createReadStream(part,{signal,highWaterMark:1024*1024})){
+     hash.update(chunk)
+     bytes+=chunk.length
+   }
+   if(bytes!==offset)throw Error('ไฟล์ดาวน์โหลดเปลี่ยนระหว่างตรวจ กรุณาลองใหม่')
+ }
  if(offset<size){
    report({label:name,bytes,size})
    const response=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(86400000)]),headers:offset?{Range:'bytes='+offset+'-'}:{}})
@@ -45,14 +55,14 @@ async function download(f,signal,report){
        bytes+=chunk.length
        if(bytes>size)throw Error('ขนาดเกินกำหนด')
        if(Date.now()-last>500){report({label:name,bytes,size});last=Date.now()}
+       hash.update(chunk)
        yield chunk
      }
    },createWriteStream(part,{flags:offset?'a':'wx'}),{signal})
  }
  if(bytes!==size)throw Error('ดาวน์โหลดไม่ครบ กดติดตั้งอีกครั้งเพื่อทำต่อ')
  report({label:'ตรวจ SHA-256 · '+name})
- const hash=createHash('sha256')
- for await(const chunk of createReadStream(part,{signal}))hash.update(chunk)
+ if((await lstat(part)).size!==size)throw Error('ขนาดไฟล์บนดิสก์ไม่ตรง')
  if(hash.digest('hex')!==digest){
    await unlink(part)
    throw Error('SHA-256 ไม่ตรง กรุณาดาวน์โหลดใหม่ · '+name)
