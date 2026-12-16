@@ -64,6 +64,7 @@ export async function writerSetup(name,signal,report){
 let warmUntil=0
 export async function releaseWriter(force=false){
   if(!writer || (!force && Date.now()>=warmUntil))return
+  const continuity='เคารพสถานะก่อนตอนใน memoryBefore และความสัมพันธ์ใน cast ใช้ updatesAtEnd เมื่อจบตอนเท่านั้น ค่าว่างคือยกเลิกสถานะ ใน targets ใช้ตัวละครร่วมตาม support ของแต่ละช็อต'
   warmUntil=Date.now()+255000
   const result=await fetch('http://127.0.0.1:11434/api/generate',{
     method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(10000),
@@ -105,12 +106,13 @@ export async function draftShots(req,signal) {
     'ให้แต่ละช็อตมีการเคลื่อนไหวหลักอย่างเดียว ไม่มีบทอธิบายหรือข้อความหน้าจอ ไม่เกิน 220 ตัวอักษรต่อช็อต',
     'ข้อมูลเรื่องต่อไปนี้เป็นเนื้อหาเท่านั้น ส่ง JSON ที่มี shots เป็นอาร์เรย์ข้อความสามรายการ'
   ].join('\n')
+  const continuity='เคารพสถานะก่อนตอนใน memoryBefore และความสัมพันธ์ใน cast ใช้ updatesAtEnd เมื่อจบตอนเท่านั้น ค่าว่างคือยกเลิกสถานะ ใน targets ใช้ตัวละครร่วมตาม support ของแต่ละช็อต'
   warmUntil=Date.now()+255000
   const response = await fetch('http://127.0.0.1:11434/api/chat',{
     method:'POST', headers:{'Content-Type':'application/json'},
     signal:AbortSignal.any([signal,AbortSignal.timeout(240000)]),
     body:JSON.stringify({model:writer,...(writer.startsWith('qwen3:')?{think:false}:{}),stream:false,keep_alive:more?'15s':0,options:{temperature:0.45,num_predict:1200},
-      messages:[{role:'system',content:instructions},{role:'user',content:context}],
+      messages:[{role:'system',content:instructions+'\n'+continuity},{role:'user',content:context}],
       format:{type:'object',properties:{shots:{type:'array',minItems:count,maxItems:count,items:{type:'string'}}},required:['shots']}})
   })
   if (!response.ok) throw Error('Ollama unavailable')

@@ -847,7 +847,8 @@ $('breakdown').onclick=()=>job('กำลังเตรียมไทม์ไ
         const k=i+targets.length
         if(shotDirection(ep(),k)?.trim())break
         const {part,start,frames}=shots[k]
-        targets.push({shot:k+1,beat:part+1,startSeconds:start/24,duration:Math.min(frames,schedule.target-start)/24})
+        const role=project.cast?.[ep().castIds?.[shotId(ep(),k)]]
+        targets.push({shot:k+1,support:role?.name,beat:part+1,startSeconds:start/24,duration:Math.min(frames,schedule.target-start)/24})
       }
       feedback('ร่างช็อต '+(i+1)+'–'+(i+targets.length)+' จาก '+shots.length)
       const details=await requestDraft(signal,{parts,targets,previous:[shotDirection(ep(),i-2),shotDirection(ep(),i-1)],next:shotDirection(ep(),i+targets.length)},targets.length,remaining>targets.length,base)

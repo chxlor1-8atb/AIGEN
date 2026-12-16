@@ -137,7 +137,7 @@ export function writerContext(base,extra={}){
   const {before,after,milestones,...scene}=current
   const focus=JSON.stringify(scene)
   const items=before.items.filter(item=>item===base.uses.trim()||focus.includes(item))
-  const compact={...scene,inventoryFiltered:true,
+  const compact={...scene,memoryBefore:scene.memoryBefore?.slice(),inventoryFiltered:true,
     before:{...before,items},after:{...after,items:base.reward.trim()?[...items,base.reward.trim()]:items},
     milestones:milestones.slice()}
   let text=JSON.stringify(compact)
