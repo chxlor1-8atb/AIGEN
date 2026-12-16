@@ -41,7 +41,7 @@ function configure(){
   $('audio').disabled=!(p.audioVae&&status.audioExport)
   if($('audio').disabled)$('audio').checked=false
   $('audioHint').textContent=$('audio').disabled?'ต้องใช้ Audio VAE และ FFmpeg พร้อม AAC':'เปิดสำหรับบทพูดและเสียงบรรยากาศ'
-  $('writer').textContent=status.writer?'ใช้ Ollama ในเครื่องและเก็บบทพูดไทยตามที่กรอก':'ตั้ง AIGEN_OLLAMA_MODEL เพื่อเปิดการแปลง หรือวางพรอมต์เอง'
+  $('writer').textContent=status.writer?'ใช้ Ollama ในเครื่องและเก็บบทพูดไทยตามที่กรอก':'เลือก Qwen3 ในหน้าโมเดลเพื่อเปิดการแปลง หรือวางพรอมต์เอง'
   update()
 }
 function update(){

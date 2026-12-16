@@ -1,0 +1,114 @@
+import {readEvents,engineSummary} from './models.js'
+const $=id=>document.getElementById(id)
+const gb=n=>(n/1e9).toFixed(2)+' GB'
+const message=text=>$('message').textContent=text
+let current,status={},planned=null,ready=[],locked=false
+function inventory(){
+ const pack=$('pack').value
+ const p=pack==='fl'?status:status.ref||{}
+ const image=pack==='image'
+ const models=pack==='audio'?[['Audio VAE',p.audioVae]]:[
+   [image?'H3-Image หรือ Ref2VA':pack==='fl'?'FL2VA':'Ref2VA',image&&p.nativeImage||p.formats?.length],
+   ['Qwen3-VL INT8',p.textEncoder],
+   [image?'Image VAE':'Video VAE',image?p.imageVae:p.videoVae]
+ ]
+ const box=$('inventory')
+ box.replaceChildren()
+ for(const [name,ok] of models){
+   const row=document.createElement('div')
+   row.textContent=name+' · '+(!p.gpu?'ยังตรวจไม่ได้':ok?'พบแล้ว':'ยังขาด')
+   box.append(row)
+ }
+ $('device').textContent=[engineSummary(status.telaEngine),p.gpu,p.gpu&&'VRAM ว่าง '+p.vramFreeMiB+' MiB',
+   !image&&!status.mp4&&'ต้องเตรียม FFmpeg และ ffprobe',pack==='audio'&&'ใช้ร่วมกับ FL2VA หรือ Ref2VA ต้องมี AAC'].filter(Boolean).join(' · ')
+ $('go').href=image?'/index.html':pack==='fl'?'/series.html':'/h3.html'
+ $('go').textContent=image?'สร้างภาพ':pack==='fl'?'เปิดซีรีส์':'เปิด MiniMax H3'
+}
+function controls(){
+ for(const el of document.querySelectorAll('main button,main select'))el.disabled=!!current
+ $('cancel').hidden=!current
+ $('cancel').disabled=false
+ $('selectWriter').disabled=!!current||locked
+ $('selectWriter').textContent=ready.includes($('choice').value)?'เลือกใช้โมเดลนี้':'ดาวน์โหลดและเลือกใช้'
+ $('getPack').textContent=planned===null?'ดูขนาดก่อนติดตั้ง':'ยืนยันดาวน์โหลด '+gb(planned)
+}
+async function run(action){
+ if(current)return
+ const writer=action==='writer'||action==='select'
+ const headers={}
+ if(writer){
+   if(action==='select'){
+     const name=$('choice').value
+     if(!ready.includes(name)&&!confirm('ให้ Ollama ดาวน์โหลด '+name+' และใช้เขียนบทหรือไม่? ใช้พื้นที่หลาย GB'))return
+     headers['X-Aigen-Writer']=name
+   }
+ }else{
+   headers['X-Aigen-Pack']=$('pack').value
+   if(action==='scan')headers['X-Aigen-Scan']='1'
+   else if(planned!==null)headers['X-Aigen-Bytes']=String(planned)
+   planned=null
+ }
+ const job=current=new AbortController()
+ controls()
+ message('กำลังติดต่อ '+(writer?'Ollama':'Tela')+'…')
+ let finished=false,quote=false
+ try{
+   const res=await fetch(writer?'/api/writer-models':'/api/image-models',{method:'POST',headers,signal:job.signal})
+   await readEvents(res,e=>{
+     if(e.label){
+       $('meter').hidden=!e.size
+       if(e.size){$('meter').max=e.size;$('meter').value=e.bytes}
+       message(e.label+(e.size?' · '+gb(e.bytes)+' / '+gb(e.size):''))
+     }
+     if(e.plan){
+       quote=true
+       if(e.space)planned=e.total
+       message(e.plan.join(' · ')+' · ต้องโหลด '+gb(e.total)+' · ว่าง '+gb(e.free)+(e.space?'':' · พื้นที่ไม่พอ'))
+     }
+     if(e.status){
+       status=e.status
+       inventory()
+       if(!quote)message('ตรวจไฟล์แล้ว ดูรายการด้านบน')
+       finished=true
+     }
+     if(e.ready){
+       ready=e.ready
+       locked=e.locked
+       if(ready.includes(e.selected))$('choice').value=e.selected
+       $('writerState').textContent=(locked?'กำหนดผ่าน AIGEN_OLLAMA_MODEL · ':'')+(e.selected||'ยังไม่ได้เลือก')+' · ติดตั้งแล้ว '+(ready.join(', ')||'ไม่มี Qwen3 ในรายการ')
+       message('อ่านรายการ Ollama แล้ว')
+       finished=true
+     }
+   })
+   if(!finished)throw Error('การเชื่อมต่อขาด ลองตรวจอีกครั้ง')
+ }catch(e){
+   const text=job.signal.aborted?'หยุดแล้ว':e.message
+   message(text)
+   if(writer)$('writerState').textContent=text
+   if(!job.signal.aborted)window.aigenError?.('คลังโมเดล',e)
+ }finally{
+   current=null
+   $('meter').hidden=true
+   controls()
+ }
+}
+$('pack').onchange=()=>{planned=null;inventory();controls();message('กดดูขนาดเพื่อตรวจไฟล์ที่ขาด')}
+$('choice').onchange=controls
+$('cancel').onclick=()=>current?.abort()
+$('getPack').onclick=()=>run('pack')
+$('selectWriter').onclick=()=>run('select')
+$('rescan').onclick=()=>run('writer')
+async function components(){
+ const data=await fetch('/api/components').then(r=>r.json())
+ $('extras').replaceChildren()
+ for(const [name,missing] of Object.entries(data)){
+   const row=document.createElement('p')
+   row.textContent=name+' · '+(missing.length?'ตรวจ '+missing.join(', '):'พบพาธครบ')
+   $('extras').append(row)
+ }
+}
+$('scan').onclick=()=>{components().catch(()=>{$('extras').textContent='อ่านรายการไม่ได้'});run('scan')}
+controls()
+await Promise.all([components().catch(()=>{$('extras').textContent='อ่านรายการไม่ได้'}),
+ fetch('/api/status').then(r=>r.json()).then(data=>{status=data;inventory()}).catch(()=>message('ติดต่อ AIGEN ไม่สำเร็จ'))])
+if(!current)await run('writer')

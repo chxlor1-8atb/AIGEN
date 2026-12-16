@@ -654,7 +654,7 @@ function configure(data){
   $('convert').disabled=!data.canConvert
   $('convert').textContent=data.target?'แปลง INT8 เป็น '+data.target.toUpperCase():'แปลงตาม GPU'
   $('reason').textContent=data.reason||(data.canConvert?'เก็บต้นฉบับไว้ เลือกโมเดลหลังแปลงได้':'ใช้โฟลเดอร์ models ของ AIGEN หรือกำหนด TELA_MODELS แล้วเปิดใหม่')
-  $('aiHint').textContent=data.writer?'Ollama ในเครื่องจะร่าง 3 ช่วงจากข้อมูลเรื่องและตอนก่อน ให้ตรวจแก้ก่อนอนุมัติ':'แก้ไขเองได้ หรือกำหนด AIGEN_OLLAMA_MODEL เพื่อร่างด้วย AI ในเครื่อง'
+  $('aiHint').textContent=data.writer?'Ollama ในเครื่องจะร่าง 3 ช่วงจากข้อมูลเรื่องและตอนก่อน ให้ตรวจแก้ก่อนอนุมัติ':'แก้ไขเองได้ หรือเลือก Qwen3 ในหน้าโมเดลเพื่อร่างด้วย AI ในเครื่อง'
   update()
 }
 $('stop').onclick=()=>{

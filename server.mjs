@@ -2,7 +2,7 @@ import {desktopRequest,reopen,startDesktop} from './desktop.mjs'
 const desktop=process.argv.includes('--desktop')
 import {execFile} from 'node:child_process'
 import {totalmem,arch} from 'node:os'
-import {pipelineStatus} from './pipeline.mjs'
+import {componentStatus,pipelineStatus} from './pipeline.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import {busy,engines,videoRequest,closeVideoFiles} from './video-api.mjs'
@@ -10,6 +10,8 @@ import {writer} from './writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
 types.set('/workspace.css','text/css')
+types.set('/library.html','text/html')
+types.set('/library.js','text/javascript')
 types.set('/errors.js','text/javascript')
 types.set('/screening.js','text/javascript')
 types.set('/credits.html','text/html')
@@ -30,6 +32,7 @@ export const server=createServer(async(req,res)=>{
   }
   if(licenses.has(path))return send(200,'text/plain; charset=utf-8',await readFile(new URL('.'+path,import.meta.url)))
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
+  if(path==='/api/components')return send(200,'application/json',JSON.stringify(await componentStatus()))
   if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,machine:await machine,pipeline:await pipelineStatus(),...await engines}))
   if(['/api/image-models','/api/writer-models','/api/convert','/api/convert-ref','/api/h3-prompt','/api/draft','/api/release-writer','/api/video','/api/jobs'].includes(path)||path.startsWith('/api/jobs/')||path.startsWith('/api/video/')||path.startsWith('/api/source/'))return await videoRequest(req,res)
   if(path!=='/api/image'||!key)return send(404,'text/plain','Unavailable')

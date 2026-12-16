@@ -137,3 +137,24 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
     // The final encoder consumes scaled.mp4 and the original PCM track directly.
   }
 }
+
+export async function componentStatus(){
+  const groups={
+    'SDXL + Donghua LoRA':['imagePython','sdxl','lora'],
+    'CosyVoice 3':['voicePython','cosyRepo','cosyModel','voiceWav','voiceText'],
+    'LatentSync':['syncPython','syncRepo','syncConfig','syncCheckpoint'],
+    'SPAN ONNX':['scalePython','upscaler']
+  }
+  const c=await readFile(configFile,'utf8').then(text=>JSON.parse(text.replace(/^\uFEFF/,''))).catch(()=>null)
+  const result={}
+  for(const [name,keys] of Object.entries(groups)){
+    const missing=[]
+    for(const key of keys){
+      const value=c?.[key]
+      if(typeof value!=='string'||!value.trim()||(key!=='voiceText'&&
+        (!isAbsolute(value)||!await stat(value).catch(()=>null))))missing.push(key)
+    }
+    result[name]=missing
+  }
+  return result
+}

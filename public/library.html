@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="th"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คลังโมเดล · AIGEN Studio</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="studio.css">
+<link rel="stylesheet" href="/workspace.css">
+<header class="mast">
+ <strong><svg width="29" height="29" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M0 29 14 3h6L6 29zm10 0 11-20 11 20h-7l-4-8-4 8z"/></svg>AIGEN</strong>
+ <div class="pages" role="navigation" aria-label="พื้นที่ทำงาน"><a href="/series.html">ซีรีส์</a><a href="/index.html">ภาพและคลิป</a><a href="/h3.html">MiniMax H3</a><a href="/library.html" aria-current="page">โมเดล</a><a href="/credits.html">เครดิต</a></div></header>
+<main class="view-h3">
+ <section>
+  <h1>คลังโมเดลในเครื่อง</h1>
+  <small id="device">กำลังอ่านสถานะเครื่อง…</small>
+  <label for="pack">งานที่ต้องการทำ</label>
+  <select id="pack">
+   <option value="fl">ซีรีส์ · H3 FL2VA</option>
+   <option value="ref">วิดีโอจากภาพอ้างอิง · H3 Ref2VA</option>
+   <option value="audio">เสียงในวิดีโอ H3 · Audio VAE</option>
+   <option value="image">ภาพนิ่ง · H3-Image</option>
+  </select>
+  <div class="plan" id="inventory"></div>
+  <p><button id="scan">ตรวจไฟล์ใหม่</button> <button id="getPack">ดูขนาดก่อนติดตั้ง</button></p>
+  <small>ดาวน์โหลดไฟล์ที่ขาดจาก Hugging Face โดยใช้ไฟล์เดิมของ Tela หรือ ComfyUI ก่อน ไม่ส่งพรอมต์ หากหยุดให้เลือกชุดเดิมแล้วกดดูขนาดอีกครั้ง</small>
+  <div class="plan" style="overflow-wrap:anywhere">
+    <div id="message" role="status">เลือกชุดเพื่อดูรายละเอียด</div>
+    <progress hidden id="meter"></progress>
+    <button hidden id="cancel">หยุด</button>
+  </div>
+  <p><a id="go" href="/series.html">เปิดซีรีส์</a></p>
+ </section>
+ <div>
+  <section>
+   <h2>เขียนบทและแปลงพรอมต์</h2>
+   <small id="writerState">กำลังตรวจ Ollama…</small>
+   <label for="choice">โมเดลภาษาใน Ollama</label>
+   <select id="choice"><option value="qwen3:4b">Qwen3 4B · ประหยัดหน่วยความจำ</option><option value="qwen3:8b">Qwen3 8B</option></select>
+   <p><button id="selectWriter">เลือกใช้โมเดลนี้</button> <button id="rescan">ตรวจ Ollama</button></p>
+   <small>ต้องติดตั้งและเปิด Ollama ก่อน การเลือกจะใช้กับงานใหม่ทั้งโปรแกรม</small>
+  </section>
+  <section style="margin-top:16px">
+   <h2>เครื่องมือสำหรับคิว 5 ขั้น</h2>
+   <small>ตรวจเฉพาะพาธใน pipeline.local.json ต้องติดตั้งเครื่องมือและไฟล์เหล่านี้แยก</small>
+   <div id="extras"></div>
+  </section>
+ </div>
+</main>
+<script src="/errors.js"></script>
+<script type="module" src="/library.js"></script>
