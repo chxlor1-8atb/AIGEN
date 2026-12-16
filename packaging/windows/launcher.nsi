@@ -5,9 +5,9 @@ AutoCloseWindow true
 Name "AIGEN Studio"
 Icon "setup-files\AIGEN.ico"
 OutFile "setup-files\AIGEN.exe"
-VIProductVersion "0.1.0.16"
+VIProductVersion "0.1.0.17"
 VIAddVersionKey "FileDescription" "AIGEN Studio"
-VIAddVersionKey "FileVersion" "0.1.0.16"
+VIAddVersionKey "FileVersion" "0.1.0.17"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio"
 Section
   SetOutPath "$EXEDIR"
