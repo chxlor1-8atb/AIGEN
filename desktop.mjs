@@ -29,6 +29,22 @@ export function desktopRequest(req,res){
 }
 
 async function openWindow(){
+  const native=join(process.cwd(),'runtime','AigenWindow.exe')
+  if(!process.argv.includes('--browser')&&existsSync(native)){
+    const launched=await new Promise(resolve=>{
+      const child=spawn(native,[],{stdio:'ignore',detached:true})
+      child.once('error',()=>resolve(false))
+      child.once('spawn',()=>{
+        child.once('exit',code=>{if(code===20)void openBrowser()})
+        resolve(true)
+      })
+    })
+    if(launched)return true
+  }
+  return openBrowser()
+}
+
+async function openBrowser(){
   for(const browser of ['Microsoft/Edge/Application/msedge.exe','Google/Chrome/Application/chrome.exe']){
     for(const root of [process.env['ProgramFiles(x86)'],process.env.ProgramFiles,process.env.LOCALAPPDATA]){
       if(!root)continue

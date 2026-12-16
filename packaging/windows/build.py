@@ -10,10 +10,24 @@ node = Path(sys.argv[1])
 digest = lambda file: hashlib.sha256(file.read_bytes()).hexdigest()
 if digest(node) != "4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366":
     raise SystemExit("Expected official node-v22.24.0-win-x64.zip")
+sdk=Path(sys.argv[2])
+if digest(sdk) != '5ea526bbd728adda0da4d31219267e96460494a427e4894c4e09d9f320f4b9aa':
+    raise SystemExit('Expected Microsoft.Web.WebView2 1.0.3537.50 nupkg')
 with tempfile.TemporaryDirectory() as tmp:
     folder = Path(tmp)
     app = folder / "setup-files"
     (app / "runtime").mkdir(parents=True)
+    runtime=app / 'runtime'
+    refs=['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll']
+    with zipfile.ZipFile(sdk) as package:
+        for name in refs:
+            (runtime/name).write_bytes(package.read('lib/net462/'+name))
+        (runtime/'WebView2Loader.dll').write_bytes(package.read('build/native/x64/WebView2Loader.dll'))
+        for name in ['LICENSE.txt','NOTICE.txt']:
+            (runtime/('WebView2-'+name)).write_bytes(package.read(name))
+    subprocess.run(['mcs','-target:winexe','-platform:x64','-optimize+','-r:System.Windows.Forms',
+        '-r:System.Drawing',*['-r:'+str(runtime/name) for name in refs],
+        '-win32icon:'+str(here/'AIGEN.ico'),'-out:'+str(runtime/'AigenWindow.exe'),str(here/'AigenWindow.cs')],check=True)
     with zipfile.ZipFile(node) as src:
         for member, name in [('node.exe','node.exe'),('LICENSE','LICENSE.txt')]:
             (app / 'runtime' / name).write_bytes(src.read('node-v22.24.0-win-x64/'+member))
@@ -27,6 +41,7 @@ with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(root/name,app/name)
     shutil.copy(here/'launcher.nsi',folder)
     subprocess.run(['makensis','-V2','launcher.nsi'],cwd=folder,check=True)
+    subprocess.run(['makensis','-V2','-DBROWSER','launcher.nsi'],cwd=folder,check=True)
     shutil.copy(here/'setup.nsi',folder)
     paths = sorted(app.rglob('*'))
     with (folder/'remove.nsh').open('w',encoding='utf-8') as manifest:

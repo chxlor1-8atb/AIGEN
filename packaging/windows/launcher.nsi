@@ -4,14 +4,20 @@ SilentInstall silent
 AutoCloseWindow true
 Name "AIGEN Studio"
 Icon "setup-files\AIGEN.ico"
+!ifdef BROWSER
+OutFile "setup-files\AIGEN-Browser.exe"
+!define MODE "--desktop --browser"
+!else
 OutFile "setup-files\AIGEN.exe"
+!define MODE "--desktop"
+!endif
 VIProductVersion "0.1.0.20"
 VIAddVersionKey "FileDescription" "AIGEN Studio"
 VIAddVersionKey "FileVersion" "0.1.0.20"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio"
 Section
   SetOutPath "$EXEDIR"
-  nsExec::Exec '"$EXEDIR\runtime\node.exe" "$EXEDIR\server.mjs" --desktop'
+  nsExec::Exec '"$EXEDIR\runtime\node.exe" "$EXEDIR\server.mjs" ${MODE}'
   Pop $0
   StrCmp $0 "0" done
   StrCmp $0 "2" browser

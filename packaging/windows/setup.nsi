@@ -14,7 +14,7 @@ SetCompressorDictSize 32
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
 !define MUI_FINISHPAGE_RUN_TEXT "เปิด AIGEN Studio"
-!define MUI_FINISHPAGE_TEXT "เปิด AIGEN Studio จากทางลัดบนเดสก์ท็อปหรือเมนู Start ได้เลย ใช้ Microsoft Edge หรือ Google Chrome เพื่อแสดงหน้าต่างแอป"
+!define MUI_FINISHPAGE_TEXT "เปิด AIGEN Studio จากทางลัดบนเดสก์ท็อปหรือเมนู Start ได้เลย ใช้ WebView2 โปรเจกต์เดิมให้เปิด AIGEN Studio - Browser เพื่อสำรอง JSON ก่อนนำเข้า"
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
@@ -43,6 +43,7 @@ Section "AIGEN Studio"
   SetOutPath "$INSTDIR"
   File /r "setup-files\*.*"
   SetOutPath "$INSTDIR"
+  CreateShortcut "$SMPROGRAMS\AIGEN Studio - Browser.lnk" "$INSTDIR\AIGEN-Browser.exe" "" "$INSTDIR\AIGEN.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
@@ -139,6 +140,7 @@ Section "Uninstall"
   RMDir /r "$INSTDIR\runtime\ffmpeg"
   RMDir /r "$INSTDIR\runtime\tela-0.5.22"
   Delete "$DESKTOP\AIGEN Studio.lnk"
+  Delete "$SMPROGRAMS\AIGEN Studio - Browser.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio.lnk"
   DeleteRegKey HKCU "${REGKEY}"
   !include "remove.nsh"
