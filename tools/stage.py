@@ -8,7 +8,19 @@ import traceback
 
 stage, folder, *args = sys.argv[1:]
 root = Path(folder).resolve()
-cfg = json.loads((Path(__file__).resolve().parents[1] / "pipeline.local.json").read_text(encoding="utf-8-sig"))
+app = Path(__file__).resolve().parents[1]
+cfg = {}
+for name in ("image", "voice", "sync", "scale", "reference"):
+    settings = app / "runtime" / name / "settings.json"
+    if settings.exists():
+        cfg.update(json.loads(settings.read_text(encoding="utf-8-sig")))
+for key, name in (("lora", "style.safetensors"), ("upscaler", "span.onnx")):
+    asset = app / "runtime" / "assets" / name
+    if asset.is_file():
+        cfg[key] = str(asset)
+custom = app / "pipeline.local.json"
+if custom.exists():
+    cfg.update(json.loads(custom.read_text(encoding="utf-8-sig")))
 data = json.loads((root / "input.json").read_text(encoding="utf-8"))
 board, plan = data["board"], data["plan"]
 
@@ -20,8 +32,10 @@ def image():
     if source.is_file() and source.suffix.lower() != ".safetensors":
         raise ValueError("Use a local SDXL Diffusers folder or safetensors checkpoint")
     load = StableDiffusionXLPipeline.from_single_file if source.is_file() else StableDiffusionXLPipeline.from_pretrained
-    model = load(str(source), torch_dtype=torch.float16, local_files_only=True)
-    model.load_lora_weights(cfg["lora"], local_files_only=True)
+    options = {"variant": "fp16"} if (source / "unet/diffusion_pytorch_model.fp16.safetensors").exists() else {}
+    model = load(str(source), torch_dtype=torch.float16, local_files_only=True, **options)
+    if cfg.get("lora"):
+        model.load_lora_weights(cfg["lora"], local_files_only=True)
     model.enable_sequential_cpu_offload()
     model.enable_vae_tiling()
     result = model(prompt="3D Donghua, " + board["prompts"][0], width=plan["width"], height=plan["height"],

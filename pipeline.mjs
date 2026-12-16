@@ -10,10 +10,25 @@ import {modelStatus} from './models.mjs'
 const configFile=new URL('./pipeline.local.json',import.meta.url)
 const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
 const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
+async function stageConfig(){
+  const config={}
+  for(const name of ['image','voice','sync','scale','reference']){
+    const file=new URL('./runtime/'+name+'/settings.json',import.meta.url)
+    const data=await readFile(file,'utf8').catch(err=>{if(err.code!=='ENOENT')throw err})
+    if(data)Object.assign(config,JSON.parse(data))
+  }
+  for(const [key,name] of [['lora','style.safetensors'],['upscaler','span.onnx']]){
+    const file=fileURLToPath(new URL('./runtime/assets/'+name,import.meta.url))
+    if(await stat(file).catch(()=>null))config[key]=file
+  }
+  const custom=await readFile(configFile,'utf8').catch(err=>{if(err.code!=='ENOENT')throw err})
+  if(custom)Object.assign(config,JSON.parse(custom.replace(/^\uFEFF/,'')))
+  return config
+}
 async function config(hasOpening=false){
-  const c=JSON.parse((await readFile(configFile,'utf8')).replace(/^\uFEFF/ ,''))
+  const c=await stageConfig()
   if(!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
-  const imageKeys=['imagePython','sdxl','lora']
+  const imageKeys=['imagePython','sdxl']
   const generateImage=!hasOpening&&imageKeys.some(key=>c[key])
   for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel','voiceWav','syncRepo','syncConfig','syncCheckpoint','upscaler']){
     if(!isAbsolute(c[key]||'')||!await stat(c[key]).catch(()=>null))throw Error('ตรวจพาธ '+key+' ใน pipeline.local.json')
@@ -140,12 +155,13 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
 
 export async function componentStatus(){
   const groups={
-    'SDXL + Donghua LoRA':['imagePython','sdxl','lora'],
+    'SDXL':['imagePython','sdxl'],
+    'Donghua LoRA (เสริม)':['lora'],
     'CosyVoice 3':['voicePython','cosyRepo','cosyModel','voiceWav','voiceText'],
     'LatentSync':['syncPython','syncRepo','syncConfig','syncCheckpoint'],
     'SPAN ONNX':['scalePython','upscaler']
   }
-  const c=await readFile(configFile,'utf8').then(text=>JSON.parse(text.replace(/^\uFEFF/,''))).catch(()=>null)
+  const c=await stageConfig().catch(()=>null)
   const result={}
   for(const [name,keys] of Object.entries(groups)){
     const missing=[]
@@ -160,15 +176,15 @@ export async function componentStatus(){
 }
 
 export async function standaloneImage(dir,options,signal,report){
-  const missing=(await componentStatus())['SDXL + Donghua LoRA']
+  const missing=(await componentStatus()).SDXL
   if(missing.length)throw Error('ตั้งค่า pipeline.local.json ให้ครบ · '+missing.join(', '))
-  const cfg=JSON.parse((await readFile(configFile,'utf8')).replace(/^\uFEFF/,''))
+  const cfg=await stageConfig()
   const [width,height]=[[1152,648],[1024,1024],[648,1152]][options.ratio]
   await writeFile(join(dir,'input.json'),JSON.stringify({
     plan:{width,height},board:{prompts:[options.prompt],seed:options.seed}
   }))
   try{
-    report({label:'กำลังสร้างภาพด้วย SDXL และ LoRA ในเครื่อง'})
+    report({label:cfg.lora?'กำลังสร้างภาพด้วย SDXL และ LoRA ในเครื่อง':'กำลังสร้างภาพด้วย SDXL ในเครื่อง'})
     await execute(cfg.imagePython,[driver,'image',dir],signal,()=>{})
     await rename(join(dir,'scene.png'),join(dir,'image.png'))
   }finally{
