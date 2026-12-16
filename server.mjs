@@ -1,9 +1,11 @@
+import {desktopRequest,reopen,startDesktop} from './desktop.mjs'
+const desktop=process.argv.includes('--desktop')
 import {execFile} from 'node:child_process'
 import {totalmem,arch} from 'node:os'
 import {pipelineStatus} from './pipeline.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {engines,videoRequest,closeVideoFiles} from './video-api.mjs'
+import {busy,engines,videoRequest,closeVideoFiles} from './video-api.mjs'
 import {writer} from './writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
@@ -20,6 +22,11 @@ export const server=createServer(async(req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
  const path=req.url==='/'?'/series.html':req.url
  try{
+  if(desktop&&desktopRequest(req,res))return
+  if(desktop&&types.get(path)==='text/html'){
+    const html=await readFile(new URL('./public'+path,import.meta.url),'utf8')
+    return send(200,'text/html; charset=utf-8',html+'<script>window.desktopSession=new EventSource("/api/desktop/window")</script>')
+  }
   if(licenses.has(path))return send(200,'text/plain; charset=utf-8',await readFile(new URL('.'+path,import.meta.url)))
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
   if(path==='/api/status')return send(200,'application/json',JSON.stringify({enabled:!!key,writer:!!writer,machine:await machine,pipeline:await pipelineStatus(),...await engines}))
@@ -44,9 +51,11 @@ export const server=createServer(async(req,res)=>{
  }catch{send(502,'text/plain','Request failed')}
 })
 server.once('error',err=>{
+  if(desktop&&err.code==='EADDRINUSE')return reopen()
   console.error(err.code==='EADDRINUSE'?'Port 3000 is in use. If AIGEN is already running, open http://127.0.0.1:3000/':err.message)
   process.exitCode=1
 })
+if(desktop)server.once('listening',()=>startDesktop(server,()=>busy,closeVideoFiles))
 server.listen(3000,'127.0.0.1')
 
 function shutdown(){

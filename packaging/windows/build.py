@@ -25,6 +25,8 @@ with tempfile.TemporaryDirectory() as tmp:
         if name.startswith(('vendor/','test/')): continue
         (app/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copy(root/name,app/name)
+    shutil.copy(here/'launcher.nsi',folder)
+    subprocess.run(['makensis','-V2','launcher.nsi'],cwd=folder,check=True)
     shutil.copy(here/'setup.nsi',folder)
     paths = sorted(app.rglob('*'))
     with (folder/'remove.nsh').open('w',encoding='utf-8') as manifest:

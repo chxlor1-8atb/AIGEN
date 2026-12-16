@@ -19,7 +19,7 @@ const originals=sourceCache({maxMiB:Number(process.env.AIGEN_SOURCE_MIB??1024)})
 const episodes=episodeFiles()
 const limits = 18 * 1024 * 1024
 export let engines = capabilities()
-let busy = false
+export let busy = false
 const pending = new Map()
 const queue=createQueue({
   acquire(){
