@@ -1130,7 +1130,7 @@ function showRange(){
   const duration=project.episodes.slice(start-1,end).reduce((total,e)=>total+e.seconds,0)
   const drafts=Math.max(0,end-Math.max(start-1,project.approved))
   const estimate=rangeEstimate(duration)
-  info.textContent=count+' ตอน · รวม '+timecode(duration)+' นาที · ร่าง '+drafts+' ตอน · ใช้คิวแล้ว '+savedJobs.length+' / 12'+
+  info.textContent=count+' ตอน · รวม '+timecode(duration)+' นาที · ร่าง '+drafts+' ตอน · ใช้คิวแล้ว '+savedJobs.filter(j=>j.status!=='done').length+' / 12'+
     ($('enqueueRange').disabled?' · ดูสิ่งที่ยังขาดในส่วนโมเดลและการเรนเดอร์':' · '+estimate)
 }
 $('fromEpisode').oninput=()=>{showPrevious();showRange()}
@@ -1226,10 +1226,10 @@ function enqueueEpisodes(auto){
   job('กำลังเตรียมคิวซีรีส์',async signal=>{
     if(globalFields.some(k=>!String(project[k]).trim()))throw Error('กรอกข้อมูลตัวละครและกฎของเรื่องก่อน')
     const jobs=await queueItems(signal)
-    const free=12-jobs.length
+    const free=12-jobs.filter(j=>j.status!=='done').length
     const possible=auto?new Set(jobs.filter(j=>j.series===project.title&&j.seriesSeed===project.seed&&
       j.episode>=start&&j.episode<=end&&j.ratio===ratio).map(j=>j.episode)).size:0
-    if(count>free+possible)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือดาวน์โหลดแล้วลบงานเก่าก่อน')
+    if(count>free+possible)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือรอให้งานในคิวเสร็จ')
     if(targets.length)await draftEmpty(targets,end,signal)
     let number=start,sent=0,reused=0,previousId=firstParent
     try{

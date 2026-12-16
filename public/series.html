@@ -313,6 +313,10 @@
    <button id="enqueueRange" class="full" disabled>เพิ่มช่วงตอนเข้าคิว</button>
   </div>
   <small>คิวเก็บพรอมต์ ภาพเปิด คลิปย่อย และ MP4 ไว้บนเครื่องเซิร์ฟเวอร์จนกว่าจะลบงาน การแก้สตอรีบอร์ดภายหลังจะไม่เปลี่ยนงานในคิว</small>
+  <div class="pair">
+   <button id="archiveNewer" type="button" disabled>งานเสร็จที่ใหม่กว่า</button>
+   <button id="archiveOlder" type="button" disabled>งานเสร็จที่เก่ากว่า</button>
+  </div>
   <small id="queueStatus" role="status"></small>
   <details id="cost" hidden><summary>ต้นทุนเวลาต่อนาทีที่อนุมัติ</summary><p id="costRows"></p><small>เฉพาะงานในคิวที่มีสถิติ รวมงานลองและซ่อม นับตอนที่อนุมัติซ้ำเพียงครั้งเดียว การลบงานจะเปลี่ยนยอด</small></details>
   <details id="trend" hidden><summary>ทรัพยากรหลังจบงานในคิว</summary><small>ค่าทั้งเครื่อง ณ จุดสิ้นสุดล่าสุดของแต่ละงาน หน่วย MiB · ขีดหมายถึงไม่มีข้อมูล</small><p id="trendRows"></p></details>

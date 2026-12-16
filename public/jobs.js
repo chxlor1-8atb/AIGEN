@@ -183,17 +183,25 @@ function card(item){
   return box
 }
 
+let archivePage=0
 export async function refresh(){
   const current=++sequence
   clearTimeout(timer)
   if(document.hidden)return
   try{
-    const items=await request()
+    const all=await request()
     if(current!==sequence)return
-    onChange?.(items)
+    onChange?.(all)
+    const pending=all.filter(j=>j.status!=='done')
+    const archive=all.filter(j=>j.status==='done').reverse()
+    const pages=Math.ceil(archive.length/12)
+    archivePage=Math.max(0,Math.min(archivePage,pages-1))
+    $('archiveNewer').disabled=archivePage===0
+    $('archiveOlder').disabled=archivePage+1>=pages
+    const items=pending.concat(archive.slice(archivePage*12,archivePage*12+12))
     compare(items)
-    renderCosts(items)
-    const runs=items.filter(j=>j.end).sort((a,b)=>a.end.time-b.end.time)
+    renderCosts(all)
+    const runs=all.filter(j=>j.end).slice(-24).sort((a,b)=>a.end.time-b.end.time)
     $('trend').hidden=!runs.length
     $('trendRows').textContent=runs.map(j=>{
       const e=j.end
@@ -202,7 +210,8 @@ export async function refresh(){
         ' · ดิสก์ว่าง '+(e.diskFreeMiB??'—')+' MiB · ไฟล์เปิด '+(e.openFiles??'—')
     }).join('\n')
     const list=$('jobs')
-    $('queueStatus').textContent=items.length?'เก็บไว้ '+items.length+' งาน · ดาวน์โหลดก่อนลบ':'ยังไม่มีงานในคิว'
+    $('queueStatus').textContent='ยังไม่เสร็จ '+pending.length+' / 12 · คลังงานเสร็จ '+archive.length+
+      (pages?' งาน · หน้า '+(archivePage+1)+' / '+pages:'')+' · ไฟล์ยังอยู่บนดิสก์'
     for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job)){releaseMedia(node);node.remove()}
     for(const item of items){
       if(item.status==='failed'){
@@ -225,6 +234,10 @@ export async function refresh(){
       if(prev){releaseMedia(prev);prev.replaceWith(next)}
       else list.append(next)
     }
+    items.forEach((item,i)=>{
+      const node=list.querySelector('[data-job="'+item.id+'"]')
+      if(node&&node!==list.children[i])list.insertBefore(node,list.children[i]||null)
+    })
     if(items.some(j=>['queued','running'].includes(j.status)))timer=setTimeout(refresh,2000)
   }catch(err){
     if(current!==sequence)return
@@ -244,6 +257,8 @@ export async function enqueue(options,update=true){
 }
 export function initQueue(listener){
   onChange=listener
+  $('archiveNewer').onclick=()=>{archivePage--;refresh()}
+  $('archiveOlder').onclick=()=>{archivePage++;refresh()}
   $('refreshJobs').onclick=refresh
   document.addEventListener('visibilitychange',refresh)
   refresh()

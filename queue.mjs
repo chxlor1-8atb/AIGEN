@@ -171,6 +171,11 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       kick()
     }
   }
+  function checkCapacity(owner){
+    let pending=0
+    for(const j of jobs.values())if(j.owner===owner&&j.status!=='done')pending++
+    if(pending>=12)throw failure('มีงานที่ยังไม่เสร็จครบ 12 งานแล้ว รอให้เสร็จหรือจัดการงานที่พักไว้',429)
+  }
   async function add(owner,options){
     const {image,music,reuseDone,...input}=options
     if(music)input.musicDigest=digest(music)
@@ -195,7 +200,10 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
           (!previousId||(parentOf(j)?.status==='done'&&j.previousVersion===parentOf(j).version)))
         if(done)return details(done)
       }
-      if(jobs.size>=12)throw failure('เก็บได้ 12 งาน ดาวน์โหลดแล้วลบงานที่ไม่ใช้ก่อน')
+      checkCapacity(owner)
+      const disk=await statfs(root)
+      if(disk.bavail*disk.bsize<1024**3+Buffer.byteLength(text)+(image?.length||0)+(music?.length||0))
+        throw failure('พื้นที่คิวเหลือน้อย ต้องเหลืออย่างน้อย 1 GiB หลังบันทึกข้อมูลตอน',507)
       const id=randomUUID(),dir=folder(id),created=Date.now()
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
@@ -245,6 +253,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false,resources:{},
           previousMs:(job.previousMs||0)+Object.values(job.resources||{}).reduce((n,r)=>n+r.ms,0)}}
       else throw failure('สถานะงานหรือหมายเลขช็อตไม่ถูกต้อง')
+      if(job.status==='done'&&patch.status==='queued')checkCapacity(owner)
       await save(folder(id),{...job,...patch})
       Object.assign(job,patch)
       kick()
