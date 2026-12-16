@@ -7,7 +7,7 @@ import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
 import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {engineSummary,fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
-import {initQueue,enqueue,refresh,queueItems} from './jobs.js'
+import {initQueue,enqueue,refresh,pendingJobs} from './jobs.js'
 
 const $=id=>document.getElementById(id)
 const key='aigen.series.v1'
@@ -1115,23 +1115,25 @@ function showRange(){
   const count=end-start+1
   const invalid=!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>project.episodes.length||count<1
   const info=$('rangeInfo')
-  info.dataset.invalid=String(invalid||count>12)
+  info.dataset.invalid=String(invalid)
   $('draftRange').disabled=invalid||!status.writer||!library||firstLoadError
-  $('enqueueRange').disabled=invalid||count>12||queueUnavailable()||!status.smoothModes?.includes($('smoothing').value)
-  const missing=invalid||count>12?0:emptyScripts(start-1,end).length
+  const unavailable=invalid||queueUnavailable()||!status.smoothModes?.includes($('smoothing').value)
+  $('enqueueRange').disabled=unavailable||count>12
+  const missing=invalid?0:emptyScripts(start-1,end).length
   const needWriter=missing&&(!status.writer||!library||firstLoadError)
-  $('autoSeries').disabled=$('enqueueRange').disabled||!!needWriter
-  $('autoHint').textContent=invalid||count>12?'':needWriter?'ต้องเปิด Ollama และพื้นที่บันทึกบทก่อน หรือกรอกบทเอง':
+  $('autoSeries').disabled=unavailable||!!needWriter
+  $('autoHint').textContent=invalid?'':needWriter?'ต้องเปิด Ollama และพื้นที่บันทึกบทก่อน หรือกรอกบทเอง':
     'ร่างเพิ่ม '+missing+' ตอน · คงบทเดิมไว้ · ใช้งานเดิมในคิวเมื่อข้อมูลตรงกัน'
-  if(invalid||count>12){
-    info.textContent=invalid?'เลือกช่วงตอนตามลำดับในเรื่องนี้':'ร่างบทได้ทั้งช่วง แต่เข้าคิวเรนเดอร์ได้สูงสุด 12 ตอนต่อครั้ง'
+  if(invalid){
+    info.textContent='เลือกช่วงตอนตามลำดับในเรื่องนี้'
     return
   }
   const duration=project.episodes.slice(start-1,end).reduce((total,e)=>total+e.seconds,0)
   const drafts=Math.max(0,end-Math.max(start-1,project.approved))
   const estimate=rangeEstimate(duration)
   info.textContent=count+' ตอน · รวม '+timecode(duration)+' นาที · ร่าง '+drafts+' ตอน · ใช้คิวแล้ว '+savedJobs.filter(j=>j.status!=='done').length+' / 12'+
-    ($('enqueueRange').disabled?' · ดูสิ่งที่ยังขาดในส่วนโมเดลและการเรนเดอร์':' · '+estimate)
+    (count>12?' · ใช้ปุ่มสร้างซีรีส์เพื่อทยอยส่ง เปิดหน้านี้ไว้จนส่งครบ':'')+
+    (unavailable?' · ดูสิ่งที่ยังขาดในส่วนโมเดลและการเรนเดอร์':' · '+estimate)
 }
 $('fromEpisode').oninput=()=>{showPrevious();showRange()}
 $('toEpisode').oninput=showRange
@@ -1210,6 +1212,31 @@ async function draftEmpty(targets,end,signal){
 }
 $('enqueueRange').onclick=()=>enqueueEpisodes(false)
 $('autoSeries').onclick=()=>enqueueEpisodes(true)
+async function admitEpisode(options,number,end){
+  const {signal,reuseDone}=options
+  while(true){
+    signal.throwIfAborted()
+    try{return await enqueue(options,false)}
+    catch(err){
+      if(!reuseDone||err.code!=='HTTP_429')throw err
+    }
+    // Wait outside the worker. Keep only the next board in memory.
+    while(true){
+      signal.throwIfAborted()
+      const pending=await pendingJobs(signal)
+      const stopped=pending.find(j=>j.status==='failed'||j.status==='paused')
+      if(stopped)throw Error('ตรวจงานที่หยุดอยู่ตอน '+stopped.episode+' ก่อนส่งต่อ')
+      if(pending.length<12)break
+      feedback('รอช่องคิวสำหรับตอน '+number+' / '+end+' · เปิดหน้านี้ไว้ · ยกเลิกเพื่อหยุดส่งเพิ่ม')
+      await new Promise((resolve,reject)=>{
+        const stop=()=>{clearTimeout(timer);reject(signal.reason)}
+        const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve()},5000)
+        signal.addEventListener('abort',stop,{once:true})
+        if(signal.aborted)stop()
+      })
+    }
+  }
+}
 function enqueueEpisodes(auto){
   showRange()
   if($(auto?'autoSeries':'enqueueRange').disabled)return
@@ -1225,11 +1252,8 @@ function enqueueEpisodes(auto){
   if(!confirm(summary))return
   job('กำลังเตรียมคิวซีรีส์',async signal=>{
     if(globalFields.some(k=>!String(project[k]).trim()))throw Error('กรอกข้อมูลตัวละครและกฎของเรื่องก่อน')
-    const jobs=await queueItems(signal)
-    const free=12-jobs.filter(j=>j.status!=='done').length
-    const possible=auto?new Set(jobs.filter(j=>j.series===project.title&&j.seriesSeed===project.seed&&
-      j.episode>=start&&j.episode<=end&&j.ratio===ratio).map(j=>j.episode)).size:0
-    if(count>free+possible)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือรอให้งานในคิวเสร็จ')
+    const free=auto?0:12-(await pendingJobs(signal)).length
+    if(!auto&&count>free)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือรอให้งานในคิวเสร็จ')
     if(targets.length)await draftEmpty(targets,end,signal)
     let number=start,sent=0,reused=0,previousId=firstParent
     try{
@@ -1245,7 +1269,7 @@ function enqueueEpisodes(auto){
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await enqueue({reuseDone:auto,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},false)
+        const item=await admitEpisode({reuseDone:auto,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
         if(item.status==='done')reused++
         if(auto&&['paused','failed'].includes(item.status))throw Error('มีงานเดิมหยุดอยู่ ตรวจคิวแล้วกดทำต่อ')
         sent++

@@ -331,6 +331,14 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
   async function request(req,res,readOptions){
     const reply=(code,value)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value))
     try{
+      if(req.method==='GET'&&req.url==='/api/jobs/pending'){
+        const token=req.headers['x-aigen-queue']
+        if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
+        const owner=digest(token)
+        return reply(200,await change(()=>[...jobs.values()]
+          .filter(j=>j.owner===owner&&j.status!=='done')
+          .map(({episode,status})=>({episode,status}))))
+      }
       const [,api,jobsPath,id,action,...extra]=req.url.split('/')
       if(api!=='api'||jobsPath!=='jobs'||extra.length||(id!==undefined&&!uuid.test(id)))throw failure('ไม่พบงาน',404)
       if(action==='video'&&id&&['GET','HEAD'].includes(req.method))return await download(id,req,res)

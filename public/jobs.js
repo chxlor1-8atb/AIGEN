@@ -246,6 +246,7 @@ export async function refresh(){
   }
 }
 
+export const pendingJobs=signal=>request('/pending','GET',undefined,signal)
 export const queueItems=signal=>request('','GET',undefined,signal)
 export async function enqueue(options,update=true){
   const item=await request('','POST',await videoForm(options),options.signal)
