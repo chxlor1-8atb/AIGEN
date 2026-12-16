@@ -23,10 +23,10 @@ SetCompressorDictSize 32
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Thai"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIGENStudioPreview"
-VIProductVersion "0.1.0.6"
+VIProductVersion "0.1.0.7"
 VIAddVersionKey "ProductName" "AIGEN Studio"
 VIAddVersionKey "FileDescription" "AIGEN Studio Windows Setup"
-VIAddVersionKey "FileVersion" "0.1.0.6"
+VIAddVersionKey "FileVersion" "0.1.0.7"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -47,7 +47,7 @@ Section "AIGEN Studio"
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "AIGEN Studio (Preview)"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.6"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.7"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1

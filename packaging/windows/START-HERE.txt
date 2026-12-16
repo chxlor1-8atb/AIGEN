@@ -1,4 +1,4 @@
-﻿AIGEN Studio 0.1.0 Preview 6 • Windows 10/11 x64
+﻿AIGEN Studio 0.1.0 Preview 7 • Windows 10/11 x64
 
 1. ใช้ AIGEN-Setup.exe หรือแตกชุดพกพาแล้วเปิด AIGEN.exe
 2. เปิด AIGEN Studio ได้โดยตรง ต้องมี Microsoft Edge หรือ Google Chrome
@@ -12,7 +12,7 @@
 การสร้างวิดีโอ AI ต้องมี GPU NVIDIA ที่รองรับ CUDA, Tela, FFmpeg พร้อม ffprobe และโมเดล MiniMax H3 แยกต่างหาก
 ตัวติดตั้ง EXE ดาวน์โหลด Tela ให้ได้ในขั้นตอนเลือกส่วนประกอบ รุ่น ZIP ต้องมี Tela ใน PATH หรือกำหนด TELA_BIN
 ถ้าใช้ ComfyUI อยู่แล้ว ตั้ง COMFYUI_MODELS ให้ชี้ไปที่โฟลเดอร์โมเดล
-คู่มือและรายการไฟล์ https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.6/START-HERE.md
+คู่มือและรายการไฟล์ https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.7/START-HERE.md
 การสร้างเอนจินจากซอร์สใช้ชุด Source code ที่หน้า Releases เท่านั้น
 โหมด 5 ขั้นต้องเตรียม Python และโมเดลเพิ่ม ดู LOW-VRAM.md
 
