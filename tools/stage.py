@@ -54,6 +54,7 @@ def voice():
     import torch
     import soundfile as sf
     from cosyvoice.cli.cosyvoice import AutoModel
+    compact = "--compact" in args
     model = AutoModel(model_dir=cfg["cosyModel"], fp16=True)
     lines = json.loads((root / "dialogue.json").read_text(encoding="utf-8"))
     rate = model.sample_rate
@@ -73,7 +74,7 @@ def voice():
             tone = tones.get(direction.get("delivery"))
             if tone:
                 instruction = f"You are a helpful assistant. 请用{tone}的语气说这句话。<|endofprompt|>"
-                samples = model.inference_instruct2(line["zh"], instruction, reference, stream=False)
+                samples = model.inference_instruct2(line["zh"], instruction, reference, stream=compact)
             else:
                 prompt = "You are a helpful assistant.<|endofprompt|>" + text
                 kwargs = {}
@@ -84,12 +85,22 @@ def voice():
                         model.add_zero_shot_spk(prompt, reference, key)
                         cached_slot = slot
                     kwargs["zero_shot_spk_id"] = key
-                samples = model.inference_zero_shot(line["zh"], prompt, reference, stream=False, **kwargs)
-            speech = torch.cat([s["tts_speech"].detach().cpu().flatten() for s in samples])
+                samples = model.inference_zero_shot(line["zh"], prompt, reference, stream=compact, **kwargs)
             available = min(count, board["schedule"]["seconds"] * rate - wav.tell())
-            if len(speech) > available:
-                if len(speech) > available * 1.3:
+            limit = int(available * 1.3)
+            # One CPU buffer per line. Do not retain the generator's GPU tensors.
+            buffer = torch.empty(limit, dtype=torch.float32)
+            used = 0
+            for sample in samples:
+                part = sample["tts_speech"].detach().flatten()
+                stop = used + part.numel()
+                if stop > limit:
                     raise ValueError("Speech exceeds shot duration by more than 30%")
+                buffer[used:stop].copy_(part)
+                used = stop
+                del sample, part
+            speech = buffer[:used]
+            if used > available:
                 import torchaudio
                 speech = torchaudio.functional.phase_vocoder(torch.stft(speech, 512, return_complex=True),
                          len(speech) / available, torch.linspace(0, torch.pi * 128, 257)[:, None])
@@ -101,7 +112,11 @@ def voice():
             cues.append(dict(start=round((start + int(active[0])) * 1000 / rate),
                              end=round((start + int(active[-1]) + 1) * 1000 / rate),
                              zh=line["zh"], th=line["th"]))
-            wav.write(torch.nn.functional.pad(speech, (0, count-len(speech))).numpy())
+            wav.write(speech.numpy())
+            padding = count - len(speech)
+            if padding:
+                wav.write(torch.zeros(padding).numpy())
+            del buffer, speech, active
 
 
     (root / "cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")
@@ -110,11 +125,30 @@ def voice():
 def sync():
     os.chdir(cfg["syncRepo"])
     sys.path.insert(0, os.getcwd())
-    sys.argv = ["scripts.inference", "--unet_config_path", cfg["syncConfig"],
-                "--inference_ckpt_path", cfg["syncCheckpoint"], "--video_path", str(root / "sync-in.mp4"),
-                "--audio_path", str(root / "line.wav"), "--video_out_path", str(root / "sync-out.mp4"),
-                "--seed", str(board["seed"])]
-    runpy.run_module("scripts.inference", run_name="__main__")
+    # Only this subprocess sees the adapter. Keep the checkpoint's temporal
+    # window, seed, guidance and resolution intact on a low-memory retry.
+    if "--compact" in args:
+        from latentsync.pipelines import lipsync_pipeline
+        class SlicedPipeline(lipsync_pipeline.LipsyncPipeline):
+            def __call__(self, *pos, **kw):
+                self.enable_vae_slicing()
+                return super().__call__(*pos, **kw)
+        lipsync_pipeline.LipsyncPipeline = SlicedPipeline
+    # The pinned CLI builds an unquoted FFmpeg command. Only pass generated
+    # relative media paths, including when the Windows profile has spaces.
+    import tempfile
+    import shutil
+    with tempfile.TemporaryDirectory(dir=".", prefix="aigen_") as temp:
+        work = Path(temp).name
+        video, audio, output = (os.path.join(work, name) for name in ("in.mp4", "in.wav", "out.mp4"))
+        shutil.copyfile(root / "sync-in.mp4", video)
+        shutil.copyfile(root / "line.wav", audio)
+        sys.argv = ["scripts.inference", "--unet_config_path", cfg["syncConfig"],
+                    "--inference_ckpt_path", cfg["syncCheckpoint"], "--video_path", video,
+                    "--audio_path", audio, "--video_out_path", output,
+                    "--temp_dir", os.path.join(work, "frames"), "--seed", str(board["seed"])]
+        runpy.run_module("scripts.inference", run_name="__main__")
+        shutil.move(output, root / "sync-out.mp4")
 
 
 def scale():

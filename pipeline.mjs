@@ -127,8 +127,12 @@ async function runStage(python,stage,dir,args,signal,notify){
   try{
     await execute(python,command,signal,()=>{})
   }catch(err){
-    if(stage!=='image'||err.code!=='GPU_OOM'||signal.aborted)throw err
-    notify('SDXL · VRAM ไม่พอ ลองใหม่ด้วยไทล์เล็กและแบ่ง Attention')
+    if(!['image','voice','sync'].includes(stage)||err.code!=='GPU_OOM'||signal.aborted)throw err
+    if(stage==='sync')await rm(join(dir,'sync-out.mp4'),{force:true})
+    notify({image:'SDXL · VRAM ไม่พอ ลองใหม่ด้วยไทล์เล็กและแบ่ง Attention',
+      voice:'CosyVoice · VRAM ไม่พอ ลองใหม่โดยทยอยรับเสียง',
+      sync:'LatentSync · VRAM ไม่พอ ลองใหม่โดยแบ่งภาพใน VAE'}[stage])
+    signal.throwIfAborted()
     await execute(python,[...command,'--compact'],signal,()=>{})
   }
 }
@@ -151,7 +155,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
     progress(label,undefined,stage)
     if(stage!=='scale')await waitForGpu(signal,probe)
     try{await runStage(c[stage+'Python'],stage,dir,args,signal,msg=>progress(msg,undefined,stage))}
-    catch(err){if(signal.aborted)throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
+    catch(err){if(signal.aborted||err.code==='GPU_OOM')throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
   }
   const save=async(name,produce)=>{
     const file=path(name)
