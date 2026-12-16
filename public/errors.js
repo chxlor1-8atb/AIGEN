@@ -1,7 +1,7 @@
 ;(()=>{
  const key='aigen.errors.v1'
  const page=location.pathname==='/index.html'?'Studio':location.pathname==='/h3.html'?'H3':'Series'
- const tips={GPU_OOM:'VRAM ไม่พอ ลองลดงบหรือปิดงาน GPU อื่น',ENOSPC:'ดิสก์เต็ม เพิ่มพื้นที่ก่อนทำต่อ',EACCES:'ตรวจสิทธิ์เข้าถึงไฟล์',EPERM:'ตรวจสิทธิ์หรือไฟล์ที่ถูกล็อก',ENOENT:'ไม่พบไฟล์หรือโปรแกรมที่ต้องใช้',QuotaExceededError:'พื้นที่เบราว์เซอร์เต็ม สำรอง JSON ก่อน',NETWORK:'เชื่อมต่อไม่ได้ ตรวจหน้าต่างเซิร์ฟเวอร์',MEDIA:'ตรวจ FFmpeg และไฟล์วิดีโอ',MODEL:'ตรวจโมเดลและสถานะ Tela',VOICE:'ตรวจระบบพากย์และไฟล์เสียง',SYNC:'ตรวจ LatentSync และใบหน้าในช็อต',SCALE:'ตรวจไฟล์ ONNX และ Python',WRITER:'ตรวจ Ollama และโมเดลเขียนบท',IMAGE:'ตรวจภาพเปิดและ SDXL',RESOURCE:'โหลดส่วนประกอบไม่สำเร็จ',ERROR:'เปิดรายละเอียดบนหน้าที่เกิดปัญหาและแนบรายงานนี้เมื่อแจ้งบั๊ก'}
+ const tips={GPU_OOM:'VRAM ไม่พอ ลองลดงบหรือปิดงาน GPU อื่น',ENOSPC:'ดิสก์เต็ม เพิ่มพื้นที่ก่อนทำต่อ',EACCES:'ตรวจสิทธิ์เข้าถึงไฟล์',EPERM:'ตรวจสิทธิ์หรือไฟล์ที่ถูกล็อก',ENOENT:'ไม่พบไฟล์หรือโปรแกรมที่ต้องใช้',QuotaExceededError:'พื้นที่เบราว์เซอร์เต็ม สำรอง JSON ก่อน',NETWORK:'เชื่อมต่อไม่ได้ ลองเปิด AIGEN Studio ใหม่',MEDIA:'ตรวจ FFmpeg และไฟล์วิดีโอ',MODEL:'ตรวจโมเดลและสถานะ Tela',VOICE:'ตรวจระบบพากย์และไฟล์เสียง',SYNC:'ตรวจ LatentSync และใบหน้าในช็อต',SCALE:'ตรวจไฟล์ ONNX และ Python',WRITER:'ตรวจ Ollama และโมเดลเขียนบท',IMAGE:'ตรวจภาพเปิดและ SDXL',RESOURCE:'โหลดส่วนประกอบไม่สำเร็จ',ERROR:'เปิดรายละเอียดบนหน้าที่เกิดปัญหาและแนบรายงานนี้เมื่อแจ้งบั๊ก'}
  const wrap=document.createElement('div')
  document.body.append(wrap)
  const ui=wrap.attachShadow({mode:'open'})
@@ -65,7 +65,7 @@
    else if(['SCRIPT','LINK','VIDEO','IMG'].includes(e.target?.tagName))log(e.target.tagName,{code:'RESOURCE'})
  },true)
  window.addEventListener('unhandledrejection',e=>log('Promise',e.reason))
- const report=()=>JSON.stringify({version:'0.1.0-preview.3',exported:new Date().toISOString(),errors:rows},null,2)
+ const report=()=>JSON.stringify({version:'0.1.0-preview.4',exported:new Date().toISOString(),errors:rows},null,2)
  el('open').onclick=()=>modal.showModal()
  el('close').onclick=()=>modal.close()
  el('clear').onclick=()=>{rows=[];draw()}

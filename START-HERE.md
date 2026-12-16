@@ -8,6 +8,8 @@
 
 [ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) ทั้งสองแบบยังต้องเตรียมเอนจินและโมเดลแยกสำหรับงาน AI ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
 
+เปิด **AIGEN Studio** จาก Start หรือ **AIGEN.exe** ในชุดพกพา ระบบใช้ Edge ก่อนแล้วจึงลอง Chrome ในโหมดแอป ปิดด้วย X หลังบันทึก งานเรนเดอร์ในคิวจะทำต่อ รอให้คิวว่างและปิดหน้าต่างอย่างน้อย 20 วินาทีก่อนอัปเดต ข้อมูลและกุญแจคิวแยกตามเบราว์เซอร์และโปรไฟล์
+
 ## เปิดโปรแกรมจากซอร์ส
 
 1. แตก ZIP ทั้งโฟลเดอร์ในตำแหน่งที่เขียนไฟล์ได้ เช่น `C:\Dev\AIGEN` แล้วติดตั้ง [Node.js](https://nodejs.org/) รุ่น 22.7 ขึ้นไป
