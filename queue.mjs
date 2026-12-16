@@ -136,6 +136,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const image=job.hasImage?await readFile(join(dir,'opening.png')):undefined
       if(digest(text,image)!==job.key)throw Error('ข้อมูลตั้งต้นเสียหาย กรุณาสร้างงานใหม่')
       const input={...JSON.parse(text),image}
+      if(input.musicDigest&&digest(await readFile(join(dir,'music.mp3')))!==input.musicDigest)
+        throw Error('เพลงในคิวเสียหาย กรุณาสร้างงานใหม่')
       if(input.board.generator==='identity')input.identity=image
       if(input.board.previousId!==job.previousId)throw Error('ข้อมูลตอนก่อนหน้าไม่ตรงกัน')
       if(job.openingHash){
@@ -170,7 +172,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     }
   }
   async function add(owner,options){
-    const {image,...input}=options
+    const {image,music,...input}=options
+    if(music)input.musicDigest=digest(music)
     const {board,format,budget}=input
     const {episode,schedule,picture,previousId,series}=board
     const seriesSeed=series?board.seed-(episode-1)*10000:undefined
@@ -197,6 +200,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}
       await mkdir(dir,{mode:0o700})
       try{
+        if(music)await writeFile(join(dir,'music.mp3'),music,{mode:0o600})
         if(input.voices)await snapshotVoices(dir,input.voices)
         await writeFile(join(dir,'input.json'),text,{flush:true})
         if(image)await writeFile(join(dir,'opening.png'),image,{flush:true})

@@ -32,7 +32,9 @@ export async function capabilities() {
   const clarity=available && names.has('cas')
   const deflicker=available&&names.has('deflicker')
   const denoise=available&&names.has('hqdn3d')
-  return {mp4,audioExport,smoothModes,upscale,clarity,deflicker,denoise,...models}
+  const normalize=audioExport&&names.has('loudnorm')&&names.has('aresample')
+  const musicMix=normalize&&['amix','afade','volume','alimiter'].every(name=>names.has(name))
+  return {mp4,audioExport,normalize,musicMix,smoothModes,upscale,clarity,deflicker,denoise,...models}
 }
 
 // Wait for close even on cancellation so the next job cannot overlap this process.
@@ -177,8 +179,18 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   filters.push('trim=end_frame='+outputFrames)
   if (resize) filters.push('scale='+size.width+':'+size.height+':flags=lanczos:param0=2','setsar=1')
   // Avoid -frames:v ending the mux before the last AAC packet.
-  const timing=audio?['-map',voiceTrack?'1:a:0':'0:a:0','-af',(playlist?'aresample=async=1:first_pts=0,':'')+'atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
-    '-c:a','aac','-b:a','160k','-t',String(seconds)]:['-an','-frames:v',String(outputFrames)]
+  const music=voiceTrack&&[-30,-24,-18].includes(picture?.musicLevel)
+  const filtersAudio=[
+    ...(playlist?['aresample=async=1:first_pts=0']:[]),
+    ...(picture?.normalize?['loudnorm=I=-16:LRA=11:TP=-1.5','aresample=48000']:[]),
+    'atrim=duration='+seconds,'asetpts=PTS-STARTPTS','apad=pad_dur=0.05'
+  ].join(',')
+  const mix=music?'[2:a:0]volume='+picture.musicLevel+'dB,atrim=duration='+seconds+
+    ',asetpts=PTS-STARTPTS,afade=t=out:st='+(seconds-1)+':d=1[bg];'+
+    '[1:a:0][bg]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.95:level=0:latency=1,'+filtersAudio+'[mix]':''
+  const mapping=music?['-filter_complex_threads','1','-filter_complex',mix,'-map','[mix]']:
+    ['-map',voiceTrack?'1:a:0':'0:a:0','-af',filtersAudio]
+  const timing=audio?[...mapping,'-c:a','aac','-b:a','160k','-t',String(seconds)]:['-an','-frames:v',String(outputFrames)]
   // Bound decoder and encoder frame queues when host memory is tight.
   // The five-stage pipeline can supply a full-size upscaled input directly.
   const tight=freemem()<4*1024**3
@@ -187,6 +199,7 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads',threads,
     ...(playlist?['-f','concat','-safe','1']:[]),'-i',raw,
     ...(voiceTrack?['-i',join(dir,'voice.wav')]:[]),
+    ...(music?['-stream_loop','-1','-f','mp3','-i',join(dir,'music.mp3')]:[]),
     '-map','0:v:0',...timing,'-vf',filters.join(','),'-fps_mode','passthrough',
     '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads',threads,
     '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{

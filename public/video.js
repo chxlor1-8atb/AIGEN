@@ -67,6 +67,7 @@ export async function videoForm({canvas,text,ratio,seconds,board}) {
     if (board) body.set('board',JSON.stringify(board))
     else body.set('text',text)
   }
+  if(board?.musicLevel)body.set('music',$('musicFile').files[0],'music.mp3')
   if (canvas) {
     const image = await new Promise(resolve => canvas.toBlob(resolve))
     body.set('image',image,'source.png')

@@ -234,6 +234,8 @@
   <small id="smoothHint"></small>
   <label class="check"><input type="checkbox" id="audio" disabled> สร้างเสียงพร้อมภาพ</label>
   <small id="audioHint"></small>
+  <label class="check"><input type="checkbox" id="normalize" disabled> ปรับเสียงทั้งตอน · เป้าหมาย −16 LUFS</label>
+  <small>ใช้กับเสียง H3 หรือเสียงพากย์ ใช้ CPU เพิ่มขณะส่งออก</small>
   <div id="timeline"><span></span><span></span><span></span></div>
   <small id="estimate"></small>
   <label class="check"><input type="checkbox" id="retain" checked> เก็บต้นฉบับ 24 fps ไว้ส่งออกซ้ำ</label>
@@ -256,6 +258,13 @@
    <label class="check"><input id="pipeline" type="checkbox" disabled> โหมด 5 ขั้น · ประหยัด VRAM (ทดลอง)</label>
    <small>ชุดแนะนำ · Qwen 2.5 7B → Tela H3 หรือ Wan → CosyVoice 3 และ LatentSync → SPAN บน CPU</small>
    <small id="pipelineHint"></small>
+   <details><summary>เพลงประกอบของคิว 5 ขั้น</summary>
+    <label for="musicFile">MP3 ที่มีสิทธิ์ใช้ · สูงสุด 8 MiB</label>
+    <input id="musicFile" type="file" accept=".mp3,audio/mpeg">
+    <label for="musicLevel">ระดับเพลง</label>
+    <select id="musicLevel"><option value="0">ปิด</option><option value="-30">เบา · −30 dB</option><option value="-24">กลาง · −24 dB</option><option value="-18">ดัง · −18 dB</option></select>
+    <small>เล่นวนจนจบตอน เก็บสำเนาเพลงในแต่ละงาน เพลงไม่รวมใน JSON ของซีรีส์</small>
+   </details>
    <small>เฉพาะคิว · ครั้งละ 1 ช็อต · ใช้ช่วงเฟรมและงบ VRAM ที่เลือกด้านบน · ใช้เสียงพากย์จีนแทนเสียง H3 ใช้ภาพเปิดหรือสร้างจากบทโดยตรงได้ เปิดใช้ SDXL ได้ในไฟล์ตั้งค่า</small>
   </div>
   <label for="generator">เอนจินเฉพาะคิวซีรีส์</label>

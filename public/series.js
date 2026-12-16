@@ -778,6 +778,7 @@ function showPicture(){
   if($('pipeline').disabled)$('pipeline').checked=false
   $('pipelineHint').textContent=status.pipeline?.issue||issue||(!status.audioExport?'ต้องใช้ FFmpeg พร้อม AAC':!status.writer?'กรอกบทจีนและไทยทุกช็อต หรือเลือกโมเดลเขียนบทในคลัง':'ใช้เสียงจีนและขยับปากแทนเสียงจากเอนจินวิดีโอ')
   const batch=$('batch')
+  $('musicLevel').disabled=$('musicFile').disabled=!$('pipeline').checked||!status.musicMix
   const single=solo||$('audio').checked||$('pipeline').checked
   if(single&&!batch.disabled){
     batch.dataset.last=batch.value
@@ -863,6 +864,8 @@ function configure(data){
     $(key).disabled=!data[key]
     if(!data[key])$(key).checked=false
   }
+  $('normalize').disabled=!data.normalize
+  if(!data.normalize)$('normalize').checked=false
   $('clarity').disabled=!data.clarity
   $('clarity').checked=!!data.clarity && localStorage.getItem('aigen.clarity')!=='false'
   showPicture()
@@ -980,6 +983,9 @@ function renderBoard(i,queued,sourceId=null){
   const pipeline=queued&&$('pipeline').checked
   const generator=queued?$('generator').value:'tela'
   const audio=generator==='tela'&&!pipeline&&$('audio').checked
+  const musicLevel=pipeline&&status.musicMix?Number($('musicLevel').value):0
+  if(musicLevel&&(!$('musicFile').files[0]||$('musicFile').files[0].size>8*1024**2))
+    throw Error('เลือก MP3 ไม่เกิน 8 MiB หรือปิดเพลงประกอบ')
   let castRefs
   const episode=project.episodes[i]
   const lines=pipeline?episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>
@@ -997,7 +1003,7 @@ function renderBoard(i,queued,sourceId=null){
   }
   return {...boardFor(project,i),castRefs,smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
-    resolution:$('resolution').value,clarity:$('clarity').checked,deflicker:$('deflicker').checked,denoise:$('denoise').checked,audio,
+    resolution:$('resolution').value,clarity:$('clarity').checked,deflicker:$('deflicker').checked,denoise:$('denoise').checked,audio,musicLevel,normalize:(audio||pipeline)&&$('normalize').checked,
     ...(pipeline?{pipeline:true,speakers:lines.map(l=>l.slot),dialogue:lines.map(({zh,th})=>({zh,th}))}:{}),
     ...(queued?{generator,series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
 }

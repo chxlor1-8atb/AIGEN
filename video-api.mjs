@@ -64,11 +64,18 @@ async function readOptions(req) {
   const adaptive=budget==='adaptive'&&form.has('board')
   if ((!adaptive&&!['auto','8gb','12gb','14gb'].includes(budget))||!form.has('ratio')) throw Error()
   let format = form.get('format') || 'int8'
-  let board
+  let board,music
   if (form.has('board')) {
-    const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,deflicker=false,denoise=false,audio=false,
+    const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,normalize=false,musicLevel=0,deflicker=false,denoise=false,audio=false,
       generator='tela',castRefs,speakers,dialogue,span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
+    if(typeof normalize!=='boolean'||(normalize&&!status.normalize)||![0,-30,-24,-18].includes(musicLevel))throw Error()
+    if(musicLevel){
+      const track=form.get('music')
+      if(!pipeline||!status.musicMix||!track?.size||track.size>8*1024**2)throw Error()
+      music=Buffer.from(await track.arrayBuffer())
+      if(music.toString('ascii',0,3)!=='ID3'&&!(music[0]===255&&(music[1]&224)===224))throw Error()
+    }
     if(typeof deflicker!=='boolean'||typeof denoise!=='boolean'||
        (deflicker&&!status.deflicker)||(denoise&&!status.denoise))throw Error()
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
@@ -118,7 +125,7 @@ async function readOptions(req) {
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={...(dialogue?{dialogue:dialogue.map(({zh,th})=>({zh:zh.trim(),th:th.trim()}))}:{}),...(speakers?{speakers}:{}),...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio}}
+    board={...(dialogue?{dialogue:dialogue.map(({zh,th})=>({zh:zh.trim(),th:th.trim()}))}:{}),...(speakers?{speakers}:{}),...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio,normalize,musicLevel}}
   }
   if (plan.engine === 'tela' && !board?.generator) {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
@@ -132,7 +139,7 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
-  return {plan,text,budget,image:png,format,board}
+  return {plan,text,budget,image:png,format,board,music}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})
