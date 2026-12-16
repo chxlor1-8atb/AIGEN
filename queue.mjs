@@ -1,3 +1,4 @@
+import {inspectEpisode} from './quality.mjs'
 import {monitor,endSnapshot} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
@@ -43,7 +44,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
-  let active,closed=false,ready,pending=Promise.resolve()
+  let scan,active,closed=false,ready,pending=Promise.resolve()
   async function load(){
     await mkdir(root,{recursive:true,mode:0o700})
     for(const entry of await readdir(root,{withFileTypes:true})){
@@ -198,6 +199,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         active.controller.abort()
         return details(job)
       }
+      if(scan?.id===id)throw failure('หยุดตรวจภาพก่อนแก้ไขงาน')
       if(job.status==='running')throw failure('กรุณาพักงานก่อน')
       if((action==='remove'||(action==='repair'&&job.status==='done'))&&
         [...jobs.values()].some(j=>j.previousId===id&&needsOpening(j)))
@@ -256,6 +258,29 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
+      if(id&&action==='quality'&&req.method==='POST'){
+        const controller=new AbortController()
+        const version=await change(()=>{
+          const job=jobs.get(id)
+          if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
+          if(closed||scan||active||job.status!=='done'||!acquire())throw failure('รอให้เครื่องว่างและงานเสร็จก่อนตรวจ')
+          scan={id,controller}
+          return job.version
+        })
+        const send=data=>{if(!res.destroyed)res.write(JSON.stringify(data)+'\n')}
+        try{
+          res.once('close',()=>controller.abort())
+          if(res.destroyed)return
+          res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
+          const dir=folder(id)
+          const {board}=JSON.parse(await readFile(join(dir,'input.json'),'utf8'))
+          const report=await inspectEpisode(join(dir,'episode.mp4'),board.schedule,
+            controller.signal,progress=>send({progress}))
+          send({report,version})
+        }catch{send({error:'ตรวจภาพไม่สำเร็จ ตรวจ FFmpeg และไฟล์ MP4'})}
+        finally{scan=null;release();kick();res.end()}
+        return
+      }
       if(id&&action==='subtitles'&&req.method==='GET'){
         const job=jobs.get(id)
         if(!job||job.owner!==owner||!job.version||!job.cues)throw failure('ไม่พบซับ',404)
@@ -315,5 +340,5 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       reply(err.status||500,{error:err.status?err.message:'เปิดคิวไม่ได้ ตรวจพื้นที่และสิทธิ์เขียนไฟล์'})
     }
   }
-  return {add,control,list,kick,request,close(){closed=true;active?.controller.abort()}}
+  return {add,control,list,kick,request,close(){closed=true;scan?.controller.abort();active?.controller.abort()}}
 }
