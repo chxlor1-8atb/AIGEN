@@ -57,6 +57,9 @@
    <small>ตรวจพาธจากตัวติดตั้งและ pipeline.local.json ไฟล์ตั้งค่าที่กำหนดเองมีผลก่อน</small>
    <div id="extras"></div>
    <details><summary>เสียงอ้างอิง CosyVoice 3</summary>
+   <label for="voiceSlot">ช่องเสียงพากย์</label>
+   <select id="voiceSlot"><option value="0">เสียงหลัก</option><option value="1">เสียง 1</option><option value="2">เสียง 2</option><option value="3">เสียง 3</option><option value="4">เสียง 4</option><option value="5">เสียง 5</option><option value="6">เสียง 6</option></select>
+   <small>ช่องเสียงใช้ร่วมกันทุกเรื่อง เลือกช่องที่ต้องการในแต่ละช็อตของคิว 5 ขั้น งานที่เข้าคิวแล้วจะเก็บสำเนาเสียงของตัวเอง</small>
    <label for="voiceFile">เสียงของคุณหรือเสียงที่ได้รับอนุญาต · WAV ไม่เกิน 16 MiB</label>
    <input id="voiceFile" type="file" accept=".wav">
    <label for="voiceText">ถอดข้อความตรงกับเสียง</label>

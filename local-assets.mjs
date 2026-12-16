@@ -4,6 +4,8 @@ import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 
 export async function voiceReference(req){
+  const slot=req.headers['x-aigen-voice']??'0'
+  if(!/^[0-6]$/.test(slot))throw Error('เลือกช่องเสียง 0–6')
   const size=Number(req.headers['content-length'])
   if(!Number.isSafeInteger(size)||size<44||size>16*1024*1024)throw Error('ใช้ WAV ขนาดไม่เกิน 16 MiB')
   const voiceText=decodeURIComponent(req.headers['x-aigen-transcript']||'').trim()
@@ -15,7 +17,7 @@ export async function voiceReference(req){
   const root=fileURLToPath(new URL('./runtime/reference/',import.meta.url))
   await mkdir(root,{recursive:true})
   const voiceWav=join(root,randomUUID()+'.wav')
-  const settings=join(root,'settings.json')
+  const settings=join(root,slot==='0'?'settings.json':'voice-'+slot+'.json')
   const {readFile}=await import('node:fs/promises')
   const old=await readFile(settings,'utf8').then(JSON.parse).catch(()=>null)
   await writeFile(voiceWav,wav,{flag:'wx',mode:0o600})

@@ -178,12 +178,17 @@ $('saveVoice').onclick=async()=>{
  controls()
  try{
    const res=await fetch('/api/image-models',{method:'POST',body:file,signal:job.signal,
-     headers:{'X-Aigen-Pack':'voice-reference','X-Aigen-Transcript':encodeURIComponent(text)}})
+     headers:{'X-Aigen-Pack':'voice-reference','X-Aigen-Voice':$('voiceSlot').value,'X-Aigen-Transcript':encodeURIComponent(text)}})
    let saved=false
    await readEvents(res,e=>{if(e.saved)saved=true})
    if(!saved)throw Error('บันทึกไม่สำเร็จ')
-   label.textContent='บันทึกเสียงในเครื่องแล้ว'
+   label.textContent='บันทึกเสียงในเครื่องแล้ว · '+$('voiceSlot').selectedOptions[0].textContent
+   $('voiceFile').value=$('voiceText').value=''
    await components()
  }catch(e){label.textContent=e.message}
  finally{current=null;controls()}
+}
+
+$('voiceSlot').onchange=()=>{
+ $('voiceFile').value=$('voiceText').value=$('voiceStatus').textContent=''
 }
