@@ -106,16 +106,6 @@ retry:
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง voice ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
 done:
 SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
 Section /o "LatentSync 1.6 + Python (C++ Build Tools)"
   SetOutPath "$INSTDIR"
 retry:
@@ -124,36 +114,6 @@ retry:
   Pop $0
   StrCmp $0 "0" done
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง sync ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "CosyVoice 3 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง voice"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" voice'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง voice ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
 done:
 SectionEnd
 Section /o "SPAN runtime + Python (bring ONNX)"
@@ -164,76 +124,6 @@ retry:
   Pop $0
   StrCmp $0 "0" done
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง scale ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "CosyVoice 3 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง voice"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" voice'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง voice ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "LatentSync 1.6 + Python (C++ Build Tools)"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง sync"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" sync'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง sync ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "CosyVoice 3 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง voice"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" voice'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง voice ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
-done:
-SectionEnd
-Section /o "SDXL Base FP16 + Python"
-  SetOutPath "$INSTDIR"
-retry:
-  DetailPrint "กำลังติดตั้ง image"
-  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-extras.mjs" image'
-  Pop $0
-  StrCmp $0 "0" done
-  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง image ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
 done:
 SectionEnd
 Section "Uninstall"
