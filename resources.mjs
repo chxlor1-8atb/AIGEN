@@ -1,4 +1,5 @@
-import {statfs} from 'node:fs/promises'
+import {join} from 'node:path'
+import {statfs,opendir,lstat} from 'node:fs/promises'
 import {execFile} from 'node:child_process'
 import {cpus,totalmem,freemem} from 'node:os'
 
@@ -73,10 +74,22 @@ export function monitor(previous={},dir,onLowSpace){
   }}
 }
 
+// Stream directory entries once per completed render, never during UI polling.
+async function retainedBytes(dir){
+  let bytes=0
+  for await(const entry of await opendir(dir)){
+    const path=join(dir,entry.name)
+    if(entry.isDirectory())bytes+=await retainedBytes(path)
+    else if(entry.isFile())bytes+=(await lstat(path)).size
+  }
+  return bytes
+}
+
 // Snapshot after the native worker exits. Only count actual descriptors on Linux.
-export async function endSnapshot(dir){
+export async function endSnapshot(dir,completed=false){
   const row={time:Date.now(),rssMiB:Math.round(process.memoryUsage().rss/1048576),
     ramMiB:Math.round((totalmem()-freemem())/1048576),vramMiB:null,openFiles:null}
+  if(completed)row.retainedBytes=await retainedBytes(dir).catch(()=>null)
   const disk=await statfs(dir).catch(()=>null)
   if(disk)row.diskFreeMiB=Math.floor(disk.bavail*disk.bsize/1048576)
   if(process.platform==='linux'){

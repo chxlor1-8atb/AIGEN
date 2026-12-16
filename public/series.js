@@ -1097,15 +1097,20 @@ function rangeEstimate(duration){
     j.profile?.resolution===$('resolution').value&&j.profile.smoothing===$('smoothing').value&&
     j.profile.pipeline===pipeline&&j.profile.audio===audio)
   if(!samples.length)return 'ยังไม่มีงานสำเร็จที่ตั้งค่าใกล้เคียงสำหรับประมาณเวลาและพื้นที่'
-  let seconds=0,bytes=0,timed=0,ms=0
+  let seconds=0,bytes=0,timed=0,ms=0,stored=0,measured=0
   for(const j of samples){
     seconds+=j.seconds
     bytes+=j.outputBytes
+    if(j.end?.retainedBytes>=j.outputBytes){
+      stored+=j.end.retainedBytes
+      measured+=j.seconds
+    }
     const elapsed=Object.values(j.resources||{}).reduce((sum,r)=>sum+r.ms,0)
     if(elapsed>0){timed+=j.seconds;ms+=elapsed}
   }
   const time=timed?'เรนเดอร์ประมาณ '+Math.ceil(duration*ms/timed/60000)+' นาที · ':''
-  return time+'MP4 ประมาณ '+Math.ceil(duration*bytes/seconds/1024**2)+' MiB จาก '+samples.length+
+  const storage=measured?'พื้นที่เก็บทั้งงานรวม MP4 ประมาณ '+Math.ceil(duration*stored/measured/1024**2)+' MiB · ':''
+  return time+storage+'MP4 ประมาณ '+Math.ceil(duration*bytes/seconds/1024**2)+' MiB จาก '+samples.length+
     ' งาน หากสร้างใหม่ทั้งหมด ไม่รวมเวลารอคิว ร่างบท และไฟล์ชั่วคราว'
 }
 for(const id of ['generator','pipeline','audio','resolution','smoothing','budget','ratio','format'])

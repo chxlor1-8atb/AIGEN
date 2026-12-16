@@ -207,7 +207,7 @@ export async function refresh(){
       const e=j.end
       return 'ตอน '+j.episode+' · '+new Date(e.time).toLocaleTimeString('th-TH')+
         ' · RAM '+e.ramMiB+' · Node '+e.rssMiB+' · VRAM '+(e.vramMiB??'—')+
-        ' · ดิสก์ว่าง '+(e.diskFreeMiB??'—')+' MiB · ไฟล์เปิด '+(e.openFiles??'—')
+        ' · ดิสก์ว่าง '+(e.diskFreeMiB??'—')+' MiB'+(e.retainedBytes?' · เก็บงาน '+Math.ceil(e.retainedBytes/1024**2)+' MiB':'')+' · ไฟล์เปิด '+(e.openFiles??'—')
     }).join('\n')
     const list=$('jobs')
     $('queueStatus').textContent='ยังไม่เสร็จ '+pending.length+' / 12 · คลังงานเสร็จ '+archive.length+

@@ -160,7 +160,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       patch=signal.aborted?{status:'paused',message:diskLow?'พื้นที่คิวเหลือน้อยกว่า 1 GiB เพิ่มพื้นที่ก่อนทำต่อ':'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
     }
     patch.resources=meter.stop()
-    if(!closed)patch.end=await endSnapshot(dir).catch(()=>null)
+    if(!closed)patch.end=await endSnapshot(dir,patch.status==='done').catch(()=>null)
     try{await commit(patch)}
     catch(err){
       Object.assign(job,{status:'failed',failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now(),message:'บันทึกสถานะไม่สำเร็จ ตรวจพื้นที่ดิสก์'})
