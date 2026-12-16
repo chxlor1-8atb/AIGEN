@@ -72,7 +72,7 @@ export function telaArguments(dir,plan,image,budget,format='int8',board=false,au
   ]
 }
 
-export async function renderTela({dir,plan,signal,report,image,text,budget,format,board,lastFrame=false}) {
+export async function renderTela({dir,plan,compactAttention=false,signal,report,image,text,budget,format,board,lastFrame=false}) {
   if (board) {
     const shots = board.prompts.map((prompt,i)=>({
       prompt,frames:board.schedule.shots[i].frames,seed:board.shotSeeds?.[i]??board.seed+i,chain:i>0
@@ -86,6 +86,7 @@ export async function renderTela({dir,plan,signal,report,image,text,budget,forma
   const share=board ? 0.85 : 1
   const renderProgress = fraction=>({fraction:share*fraction,renderFraction:fraction})
   const args=telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio)
+  if(compactAttention)args.push('--qkv-chunk','2048')
   if(lastFrame)args.push('--last-frame',join(dir,'end.png'))
   await execute(telaCommand(),args,signal,line => {
     if(/\bprompt_cache=hit\b/.test(line))report({promptHit:true,label:'ใช้แคชพรอมต์ของ Tela'})

@@ -144,7 +144,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
           progress(label+' · '+e.label,budget)
         }
         await render({dir:work,plan:{...plan,ram},signal,report,image:start>0||!!input.image,lastFrame,
-          budget,format,board:part})
+          budget,format,compactAttention:!!adaptiveCap,board:part})
       }
       const started=performance.now()
       try{await run()}
@@ -190,7 +190,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         shot:start+k+1,revision:job.version+1,repair,frames:shot.frames,seed:shotSeeds?.[k]??part.seed+k,
         clip:hashes[start+k],promptHash:createHash('sha256').update(part.prompts[k]).digest('hex'),
         inputHash:job.key,format,budget,span:plan.span,ram,tela:info.telaEngine?.version,
-        gpu:info.gpu,driver:info.driver,batchStart:start+1,batchSize:group.length,batchPromptHits:promptHits,batchRenderMs:renderMs,
+        gpu:info.gpu,driver:info.driver,batchStart:start+1,batchSize:group.length,compactAttention:!!adaptiveCap,batchPromptHits:promptHits,batchRenderMs:renderMs,
         time:new Date().toISOString()
       }))
       await appendFile(join(dir,'history.jsonl'),'\n'+records.map(r=>JSON.stringify(r)).join('\n'),{flush:true})

@@ -266,6 +266,7 @@ export async function videoRequest(req,res) {
         if(!Number.isFinite(info?.vramFreeMiB))throw err
         ram=hostBudget(requestedRam,info)
         const available=chooseBudget('adaptive',info)
+        options.compactAttention=true
         options.budget=parseInt(available,10)<parseInt(lower,10)?available:lower
         signal.throwIfAborted()
         await rm(join(dir,options.output||'video.mp4'),{force:true})
