@@ -10,7 +10,7 @@ SetCompressorDictSize 32
 !define MUI_ICON "setup-files\AIGEN.ico"
 !define MUI_UNICON "setup-files\AIGEN.ico"
 !define MUI_WELCOMEPAGE_TITLE "ติดตั้ง AIGEN Studio"
-!define MUI_WELCOMEPAGE_TEXT "สร้างซีรีส์ วางสตอรีบอร์ด และจัดคิวเรนเดอร์บนเครื่องของคุณ$\r$\n$\r$\nตัวติดตั้งจะลงโปรแกรมพร้อม Node.js และสร้างทางลัดบนเดสก์ท็อปและเมนูเริ่มสำหรับบัญชีนี้$\r$\n$\r$\nติดตั้ง Tela จาก GitHub (BUSL-1.1) ผ่านอินเทอร์เน็ตได้ในขั้นตอนถัดไป เตรียมไดรเวอร์ NVIDIA, FFmpeg และโมเดลแยก$\r$\n$\r$\nหากเปิด AIGEN อยู่ ให้ปิดก่อนติดตั้ง"
+!define MUI_WELCOMEPAGE_TEXT "สร้างซีรีส์ วางสตอรีบอร์ด และจัดคิวเรนเดอร์บนเครื่องของคุณ$\r$\n$\r$\nตัวติดตั้งจะลงโปรแกรมพร้อม Node.js และสร้างทางลัดบนเดสก์ท็อปและเมนูเริ่มสำหรับบัญชีนี้$\r$\n$\r$\nติดตั้ง Tela จาก GitHub (BUSL-1.1) ผ่านอินเทอร์เน็ตได้ในขั้นตอนถัดไป เลือก FFmpeg และส่วนเสริมที่ต้องการ เตรียมไดรเวอร์ NVIDIA และพื้นที่สำหรับโมเดล$\r$\n$\r$\nหากเปิด AIGEN อยู่ ให้ปิดก่อนติดตั้ง"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
 !define MUI_FINISHPAGE_RUN_TEXT "เปิด AIGEN Studio"
@@ -23,10 +23,10 @@ SetCompressorDictSize 32
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Thai"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIGENStudioPreview"
-VIProductVersion "0.1.0.13"
+VIProductVersion "0.1.0.14"
 VIAddVersionKey "ProductName" "AIGEN Studio"
 VIAddVersionKey "FileDescription" "AIGEN Studio Windows Setup"
-VIAddVersionKey "FileVersion" "0.1.0.13"
+VIAddVersionKey "FileVersion" "0.1.0.14"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -47,7 +47,7 @@ Section "AIGEN Studio"
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "AIGEN Studio (Preview)"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.13"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.14"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
