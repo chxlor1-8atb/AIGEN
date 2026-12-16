@@ -157,8 +157,8 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   const audio=!!picture?.audio
   // Queued clips have each passed checkSource before being committed.
   const source=playlist?episodeSize(picture.ratio,'native'):await checkSource(voiceTrack?raw:result,target,seconds,audio&&!voiceTrack,signal)
-  const resize=picture && !voiceTrack && picture.resolution!=='native'
   const size=picture ? episodeSize(picture.ratio,picture.resolution) : source
+  const resize=!!picture&&source.width!==size.width
   if (source.width*size.height!==source.height*size.width) throw Error('Unexpected source aspect ratio')
   if (!resize && source.width!==size.width) throw Error('Unexpected native episode size')
   if(!playlist&&!voiceTrack)await rename(result,raw)

@@ -147,3 +147,49 @@ export function fullScreening(controls,box,item,token,field,preview){
   }
   return ()=>controller?.abort()
 }
+
+export function exportSize(box,item,token){
+  const panel=document.createElement('details')
+  const title=document.createElement('summary')
+  title.textContent='ส่งออกขนาดอื่นจากต้นฉบับ 24 fps'
+  const select=document.createElement('select')
+  select.setAttribute('aria-label','ขนาดวิดีโอที่ส่งออก')
+  for(const [key,label] of [['native','ต้นฉบับ'],['hd','HD'],['fullhd','Full HD']])
+    select.add(new Option(label,key))
+  const button=document.createElement('button')
+  button.textContent='ส่งออกด้วย CPU'
+  const status=document.createElement('small')
+  status.textContent='ไม่สร้างช็อตใหม่ คิวอื่นจะรอจนส่งออกเสร็จ'
+  panel.append(title,select,button,status)
+  box.append(panel)
+  let controller
+  button.onclick=async()=>{
+    if(controller){controller.abort();return}
+    controller=new AbortController()
+    const {signal}=controller,resolution=select.value
+    button.textContent='หยุดส่งออก'
+    select.disabled=true
+    status.textContent='เตรียมต้นฉบับ…'
+    try{
+      const response=await fetch('/api/jobs/'+item.id+'/variant',{method:'POST',signal,
+        headers:{'X-Aigen-Queue':token(),'X-Aigen-Resolution':resolution}})
+      if(!response.ok)throw Error((await response.json()).error)
+      let done=false
+      await readEvents(response,event=>{
+        if(event.progress!=null)status.textContent='ส่งออก '+Math.floor(event.progress*100)+'%'
+        if(event.url){
+          const a=document.createElement('a')
+          a.href=event.url
+          a.download='AIGEN-EP'+item.episode+'-v'+event.version+'-'+resolution+'-60fps.mp4'
+          a.textContent='ดาวน์โหลด '+a.download
+          status.replaceChildren(a,' · ไฟล์ชั่วคราว เก็บสองรายการล่าสุดไม่เกิน 30 นาทีเมื่อไม่ได้ใช้งาน')
+          a.click()
+          done=true
+        }
+      })
+      if(!done)throw Error('ส่งออกไม่ครบ')
+    }catch(err){status.textContent=signal.aborted?'หยุดส่งออกแล้ว':err.message}
+    finally{select.disabled=false;controller=null;button.textContent='ส่งออกด้วย CPU'}
+  }
+  return ()=>controller?.abort()
+}

@@ -2,7 +2,8 @@ import {inspectEpisode} from './quality.mjs'
 import {monitor,endSnapshot} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
-import {mkdir,open,stat,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
+import {finishEpisode} from './render.mjs'
+import {mkdtemp,statfs,mkdir,open,stat,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {rangeFor} from './episode-files.mjs'
@@ -24,7 +25,7 @@ const needsOpening=job=>job.previousId&&!job.openingHash
 // Only current settings and hashes live in RAM. Images and prompts stay on disk
 // until their job reaches the front of the queue.
 export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-queue'),
-    worker=processEpisode,acquire=()=>true,release=()=>{}}={}){
+    worker=processEpisode,publish,acquire=()=>true,release=()=>{}}={}){
   const jobs=new Map(),readers=new Map()
   const folder=id=>join(root,id)
   function parentOf(job){
@@ -249,6 +250,37 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       else readers.set(id,readers.get(id)-1)
     }
   }
+  async function variant(dir,job,board,resolution,signal,progress){
+    if(!publish||!['native','hd','fullhd'].includes(resolution))throw failure('ตรวจขนาดที่เลือก')
+    const disk=await statfs(root)
+    if(disk.bavail*disk.bsize<1024**3+job.outputBytes)throw failure('พื้นที่ไม่พอสำหรับไฟล์ส่งออก')
+    const list=join(dir,'shots.ffconcat')
+    const file=join(dir,'video.mp4')
+    const temp=await mkdtemp(join(root,'export-'))
+    let published=false
+    try{
+      if(!board.pipeline){
+        const entries=board.schedule.shots.map(({frames},i)=>{
+          const hash=job.hashes[i]
+          if(!/^[a-f0-9]{64}$/.test(hash))throw failure('ต้นฉบับช็อตไม่ครบ')
+          return 'file clips/'+i+'-'+hash+'.mp4\nduration '+(frames/24).toFixed(9)+'\n'
+        })
+        await writeFile(list,'ffconcat version 1.0\n'+entries.join(''))
+      }
+      const picture={...board.picture,resolution,...(board.pipeline?{voiceTrack:true,audio:true}:{})}
+      await finishEpisode(dir,board.schedule,board.smoothing,signal,progress,picture,undefined,!board.pipeline)
+      signal.throwIfAborted()
+      const {size}=await stat(file)
+      await rename(file,join(temp,'video.mp4'))
+      const path=publish(temp,size)
+      published=true
+      return path
+    }finally{
+      if(!published)await rm(temp,{recursive:true,force:true})
+      await rm(file,{force:true})
+      await rm(list,{force:true})
+    }
+  }
   async function request(req,res,readOptions){
     const reply=(code,value)=>res.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(value))
     try{
@@ -258,7 +290,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
-      if(id&&action==='quality'&&req.method==='POST'){
+      if(id&&['quality','variant'].includes(action)&&req.method==='POST'){
         const controller=new AbortController()
         const version=await change(()=>{
           const job=jobs.get(id)
@@ -274,10 +306,16 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
           res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
           const dir=folder(id)
           const {board}=JSON.parse(await readFile(join(dir,'input.json'),'utf8'))
+          if(action==='variant'){
+            const url=await variant(dir,jobs.get(id),board,req.headers['x-aigen-resolution'],
+              controller.signal,progress=>send({progress}))
+            send({url,version})
+            return
+          }
           const report=await inspectEpisode(join(dir,'episode.mp4'),board.schedule,
             controller.signal,progress=>send({progress}))
           send({report,version})
-        }catch{send({error:'ตรวจภาพไม่สำเร็จ ตรวจ FFmpeg และไฟล์ MP4'})}
+        }catch(err){send({error:err.status?err.message:action==='variant'?'ส่งออกไม่สำเร็จ ตรวจคลิปต้นทาง พื้นที่ดิสก์ และ FFmpeg':'ตรวจภาพไม่สำเร็จ ตรวจ FFmpeg และไฟล์ MP4'})}
         finally{scan=null;release();kick();res.end()}
         return
       }

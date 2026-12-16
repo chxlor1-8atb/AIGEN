@@ -26,6 +26,7 @@ export let engines = capabilities()
 export let busy = false
 const pending = new Map()
 const queue=createQueue({
+  publish:(dir,size)=>episodes.add(dir,size),
   acquire(){
     if(busy)return false
     busy=true

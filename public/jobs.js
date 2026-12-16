@@ -1,4 +1,4 @@
-import {screening,fullScreening} from './screening.js'
+import {screening,fullScreening,exportSize} from './screening.js'
 import {videoForm} from './video.js'
 import {timecode} from './plan.js'
 
@@ -157,7 +157,11 @@ function card(item){
     field.setAttribute('aria-label','หมายเลขช็อตที่จะซ่อม')
     controls.append(field)
     button('ซ่อมช็อต','repair',field)
-    if(preview)scanCleanup.set(box,fullScreening(controls,box,item,token,field,preview))
+    if(preview){
+      const stopScan=fullScreening(controls,box,item,token,field,preview)
+      const stopExport=exportSize(box,item,token)
+      scanCleanup.set(box,()=>{stopScan();stopExport()})
+    }
   }
   if(done&&status!=='running'){
     const history=document.createElement('button')
