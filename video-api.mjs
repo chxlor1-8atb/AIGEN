@@ -11,7 +11,7 @@ import {renderZoom,renderTela,capabilities,execute,finishEpisode} from './render
 
 import {h3Options,renderH3,makePrompt} from './h3.mjs'
 import {convertModel,modelStatus} from './models.mjs'
-import {writer,draftShots,releaseWriter} from './writer.mjs'
+import {writerSetup,writer,draftShots,releaseWriter} from './writer.mjs'
 
 import {createQueue} from './queue.mjs'
 import {chooseBudget,fallbackBudget,hostBudget} from './memory.mjs'
@@ -147,7 +147,7 @@ export async function videoRequest(req,res) {
     finally { await discard(dir) }
     return
   }
-  const manage=req.url==='/api/image-models'
+  const manage=req.url==='/api/image-models'||req.url==='/api/writer-models'
   const ref=req.url==='/api/convert-ref'
   const convert=ref||req.url==='/api/convert'
   const prompt=req.url==='/api/h3-prompt'&&writer
@@ -171,6 +171,11 @@ export async function videoRequest(req,res) {
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       heartbeat=setInterval(()=>report({}),15000)
       try{
+        if(req.url==='/api/writer-models'){
+          try{await writerSetup(req.headers['x-aigen-writer'],controller.signal,report)}
+          catch(e){report({error:/[ก-๙]/.test(e.message)?e.message:'เปิด Ollama บนเครื่องก่อน แล้วลองใหม่'})}
+          return
+        }
         report({label:'ตรวจเครื่องและรายการไฟล์'})
         engines=capabilities()
         const before=await engines

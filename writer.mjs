@@ -1,5 +1,64 @@
-// The caller chooses the installed local model via the server environment, never the browser.
-export const writer = process.env.AIGEN_OLLAMA_MODEL
+import {readFileSync} from 'node:fs'
+import {mkdir,writeFile,rename} from 'node:fs/promises'
+
+const choices=['qwen3:4b','qwen3:8b']
+const settings=new URL('./.runtime/writer.json',import.meta.url)
+function savedWriter(){
+  try{
+    const name=JSON.parse(readFileSync(settings,'utf8')).name
+    if(choices.includes(name))return name
+  }catch{}
+}
+export let writer=process.env.AIGEN_OLLAMA_MODEL||savedWriter()
+
+async function installed(signal){
+  const response=await fetch('http://127.0.0.1:11434/api/tags',{
+    signal:AbortSignal.any([signal,AbortSignal.timeout(5000)]),redirect:'error'
+  })
+  if(!response.ok)throw Error('Ollama')
+  const {models}=await response.json()
+  return choices.filter(name=>models.some(m=>m.name===name||m.model===name))
+}
+
+export async function writerSetup(name,signal,report){
+  if(name&&!choices.includes(name))throw Error('ไม่รองรับโมเดลนี้')
+  const locked=!!process.env.AIGEN_OLLAMA_MODEL
+  let ready=await installed(signal)
+  if(name){
+    if(locked)throw Error('กำหนด AIGEN_OLLAMA_MODEL อยู่แล้ว')
+    await releaseWriter()
+    if(!ready.includes(name)){
+      const response=await fetch('http://127.0.0.1:11434/api/pull',{
+        method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
+        body:JSON.stringify({model:name,stream:true}),signal
+      })
+      if(!response.ok)throw Error('ดาวน์โหลดจาก Ollama ไม่สำเร็จ')
+      let pending='',last=0
+      for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
+        const lines=(pending+chunk).split('\n')
+        pending=lines.pop()
+        for(const line of lines){
+          if(!line.trim())continue
+          const event=JSON.parse(line)
+          if(event.error)throw Error('Ollama ดาวน์โหลดไม่สำเร็จ ตรวจอินเทอร์เน็ตและพื้นที่ว่าง')
+          if(Date.now()-last>350){
+            report({label:name+' · '+event.status,bytes:event.completed||0,size:event.total})
+            last=Date.now()
+          }
+        }
+      }
+      ready=await installed(signal)
+      if(!ready.includes(name))throw Error('ยังไม่พบโมเดลใน Ollama')
+    }
+    signal.throwIfAborted()
+    await mkdir(new URL('.',settings),{recursive:true})
+    const temp=new URL('writer.tmp',settings)
+    await writeFile(temp,JSON.stringify({name}))
+    await rename(temp,settings)
+    writer=name
+  }
+  report({ready,locked,selected:writer||''})
+}
 // Only keep the writer loaded between consecutive batches. Ollama also
 // expires the lease if the browser goes away before sending the last batch.
 let warmUntil=0
