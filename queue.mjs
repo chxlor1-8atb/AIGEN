@@ -3,7 +3,7 @@ import {monitor,endSnapshot} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {createHash,randomUUID} from 'node:crypto'
 import {finishEpisode} from './render.mjs'
-import {mkdtemp,statfs,mkdir,open,stat,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
+import {mkdtemp,rmdir,statfs,mkdir,open,stat,readFile,readdir,rename,rm,writeFile} from 'node:fs/promises'
 import {join,resolve} from 'node:path'
 import {pipeline} from 'node:stream/promises'
 import {rangeFor} from './episode-files.mjs'
@@ -49,6 +49,16 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
   async function load(){
     await mkdir(root,{recursive:true,mode:0o700})
     for(const entry of await readdir(root,{withFileTypes:true})){
+      if(entry.isDirectory()&&/^aigen-export-[a-zA-Z0-9]{6}$/.test(entry.name)){
+        // A stopped process cannot serve its in-memory download tokens.
+        const dir=folder(entry.name)
+        const names=await readdir(dir).catch(()=>null)
+        const last=await stat(dir).catch(()=>null)
+        if(last&&Date.now()-last.mtimeMs>86400000&&names?.every(n=>n==='video.mp4')){
+          await rm(join(dir,'video.mp4'),{force:true}).catch(()=>{})
+          await rmdir(dir).catch(()=>{})
+        }
+      }
       if(!entry.isDirectory()||!uuid.test(entry.name))continue
       const dir=folder(entry.name)
       try{
@@ -256,8 +266,19 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     if(disk.bavail*disk.bsize<1024**3+job.outputBytes)throw failure('พื้นที่ไม่พอสำหรับไฟล์ส่งออก')
     const list=join(dir,'shots.ffconcat')
     const file=join(dir,'video.mp4')
-    const temp=await mkdtemp(join(root,'export-'))
-    let published=false
+    const temp=await mkdtemp(join(root,'aigen-export-'))
+    let published=false,checking=false
+    const space=new AbortController()
+    signal=AbortSignal.any([signal,space.signal])
+    const check=setInterval(async()=>{
+      if(checking)return
+      checking=true
+      try{
+        const disk=await statfs(root)
+        if(disk.bavail*disk.bsize<1024**3)space.abort(failure('เหลือพื้นที่ดิสก์ต่ำกว่า 1 GiB'))
+      }catch{}finally{checking=false}
+    },3000)
+    check.unref()
     try{
       if(!board.pipeline){
         const entries=board.schedule.shots.map(({frames},i)=>{
@@ -276,6 +297,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       published=true
       return path
     }finally{
+      clearInterval(check)
       if(!published)await rm(temp,{recursive:true,force:true})
       await rm(file,{force:true})
       await rm(list,{force:true})
