@@ -101,7 +101,9 @@ export function context(p,i){
     .map((episode,j)=>({episode:firstRecent+j+1,fact:episode.fact,ending:recent[j]}))
     .filter(({fact,ending})=>fact.trim()&&fact.trim()!==ending)
     .map(({episode,fact})=>({episode,fact}))
-  return {title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
+  const roles=[...new Set(Object.values(e.castIds||{}))].map(slot=>p.cast?.[slot]).filter(Boolean)
+  const cast=roles.map(({name,history,relation})=>({name,history,relation}))
+  return {...(cast.length?{cast}:{}),title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
     recent,...(recentFacts.length?{recentFacts}:{}),
     priorEnding:recent.at(-1)||'',before,after,uses:e.use,reward:e.receive,
     event:e.event,consequence:e.fact,
@@ -148,7 +150,13 @@ export function shotText(p,i,{before,after}=assess(p,i)) {
     const prop=j===2?e.receive:e.use
     return [p.style,p.hero,e.place,'พลังขั้น '+state.level,prop&&'ของในฉาก '+prop,camera[j],section].filter(Boolean).join(' · ')+' · '
   })
-  const direction=k=>shotDirection(e,k) || angles[shotId(e,k)%angles.length]
+  const direction=k=>{
+    const id=shotId(e,k)
+    const action=shotDirection(e,k)||angles[id%angles.length]
+    const role=p.cast?.[e.castIds?.[id]]
+    if(!role)return action
+    return ['ตัวละครร่วม '+role.name,role.face,role.hair,role.outfit,role.body,action].filter(Boolean).join(' · ')
+  }
   return {
     prompt:({part},k)=>prefixes[part]+direction(k),
     invalid:shots=>prefixes.some(s=>s.trimStart().startsWith('@'))||
@@ -173,7 +181,16 @@ export function validateProject(p) {
      !['title','hero','style','rules'].every(k=>valid(p[k],300))||
      typeof p.reference!=='string'||p.reference.length>900000||
      (p.reference&&!/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(p.reference)))throw Error('ข้อมูลซีรีส์ไม่ถูกต้อง')
+  if(p.cast!==undefined&&(!Array.isArray(p.cast)||p.cast.length>6||
+     p.cast.some(c=>!c||!valid(c.name,40)||!c.name.trim()||
+       !['face','hair','outfit','body','relation','history'].every(key=>valid(c[key],100))||
+       typeof c.photo!=='string'||c.photo.length>400000||
+       (c.photo&&!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(c.photo)))||
+     new Set(p.cast.map(c=>c.name.trim())).size!==p.cast.length))throw Error('ตรวจชื่อและข้อมูลตัวละครร่วม')
   for(const ep of p.episodes){
+    if(ep.castIds!==undefined&&(!ep.castIds||typeof ep.castIds!=='object'||Array.isArray(ep.castIds)||
+       Object.entries(ep.castIds).some(([key,slot])=>!/^(0|[1-9]\d*)$/.test(key)||!Number.isSafeInteger(+key)||
+         !Number.isInteger(slot)||slot<0||!p.cast?.[slot])))throw Error('ตรวจตัวละครประจำช็อต')
     if(!Number.isInteger(ep.seconds)||ep.seconds<5||ep.seconds>10800||![4,8,15].includes(ep.cadence))throw Error('เวลาตอนไม่ถูกต้อง')
     if(!ep.directions || typeof ep.directions!=='object'||Array.isArray(ep.directions))
       throw Error('รายละเอียดช็อตไม่ถูกต้อง')

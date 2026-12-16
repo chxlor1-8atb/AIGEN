@@ -47,6 +47,7 @@ export async function openSeries(){
   const stores=['records','directions']
   const tx=db.transaction(stores)
   const store=tx.objectStore('records')
+  const portraits=store.get('portraits')
   const head=store.get('header'),picture=store.get('picture'),rows=store.getAll(range())
   const previous=store.getKey('previousSeries')
   const keys=tx.objectStore('directions').getAllKeys(),rowKeys=store.getAllKeys(range())
@@ -58,6 +59,7 @@ export async function openSeries(){
         keys.result.some((key,i)=>key!==i||rowKeys.result[i]!==i)||typeof picture.result!=='string')throw Error('Invalid stored project')
     const episodes=rows.result.map(e=>({...e,directions:unloaded}))
     project={...fields,reference:picture.result,episodes}
+    project.cast?.forEach((c,i)=>{c.photo=portraits.result?.[i]||c.photo||''})
     revision=versionId
   }
   // Queue writes even across an episode switch. Never publish the next
@@ -73,6 +75,8 @@ export async function openSeries(){
   const edits=new WeakMap()
   function save(value,index,replace=false,backup){
     const {episodes,reference,...fields}=value
+    const photos=fields.cast?.map(c=>c.photo)||[]
+    if(fields.cast)fields.cast=fields.cast.map(({photo,...info})=>info)
     const versionId=crypto.randomUUID(),count=episodes.length
     const full=replace||!revision||retryReplace
     const all=full||index===undefined||retryAll
@@ -94,7 +98,7 @@ export async function openSeries(){
       // Commit the previous JSON and the new series together. The original
       // remains accessible even if a browser blocks the automatic download.
       if(backup)main.put(backup,'previousSeries')
-      if(all)main.put(reference,'picture')
+      if(all){main.put(reference,'picture');main.put(photos,'portraits')}
       main.put({...fields,count,versionId},'header')
       for(const row of rows){
         main.put(row.ep,row.i)
