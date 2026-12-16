@@ -14,7 +14,7 @@ import {convertModel,modelStatus} from './models.mjs'
 import {writer,draftShots,releaseWriter} from './writer.mjs'
 
 import {createQueue} from './queue.mjs'
-import {chooseBudget} from './memory.mjs'
+import {chooseBudget,fallbackBudget} from './memory.mjs'
 import {sourceCache,episodeFiles} from './episode-files.mjs'
 const originals=sourceCache({maxMiB:Number(process.env.AIGEN_SOURCE_MIB??1024)})
 const episodes=episodeFiles()
@@ -232,6 +232,7 @@ export async function videoRequest(req,res) {
       const found=await originals.attach(board.sourceId,options,dir).catch(()=>false)
       if(!found)return report({error:'ต้นฉบับหมดอายุหรือข้อมูลการสร้างเปลี่ยนไป กรุณาสร้างตอนใหม่'})
     }else{
+      let adaptive=false
       if(board||options.mode||options.plan?.engine==='tela'){
         report({label:'ตรวจโมเดลและหน่วยความจำก่อนเริ่มงาน'})
         const latest=await modelStatus()
@@ -242,13 +243,33 @@ export async function videoRequest(req,res) {
           return report({code:'MODEL',error:latest.telaIssue||'ตรวจโมเดลและ VAE ที่เลือกก่อนเริ่มงาน'})
         if(options.budget==='auto'&&Number.isFinite(info.vramFreeMiB)&&!process.env.TELA_VRAM_BUDGET&&!board)
           options.budget='adaptive'
+        adaptive=options.budget==='adaptive'
         try{options.budget=chooseBudget(options.budget,info)}
         catch(err){return report({site:errorSite(err),code:errorCode(err),error:err.message})}
         report({memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB,budget:options.budget}})
       }
       if (options.image) await writeFile(join(dir,'source.png'),options.image)
       const render = options.mode ? renderH3 : options.plan.engine === 'tela' ? renderTela : renderZoom
-      await render({...options,dir,signal,report})
+      const run=()=>render({...options,dir,signal,report})
+      try{await run()}
+      catch(err){
+        // Only retry a failed Tela process, never a cancelled or manually budgeted job.
+        if(!adaptive||signal.aborted||err.code!=='GPU_OOM')throw err
+        const lower=fallbackBudget(options.budget)
+        if(!lower)throw err
+        signal.throwIfAborted()
+        const fresh=await modelStatus()
+        const info=options.mode&&options.mode!=='fl'?fresh.ref:fresh
+        if(!Number.isFinite(info?.vramFreeMiB))throw err
+        const available=chooseBudget('adaptive',info)
+        options.budget=parseInt(available,10)<parseInt(lower,10)?available:lower
+        signal.throwIfAborted()
+        await rm(join(dir,options.output||'video.mp4'),{force:true})
+        report({label:'VRAM ไม่พอ · ลองอีกครั้งที่ '+options.budget,
+          memory:{vram:info.vramFreeMiB,ram:info.ramAvailableMiB,budget:options.budget}})
+        signal.throwIfAborted()
+        await run()
+      }
     }
     if(board){
       const {picture,schedule,smoothing,sourceId,retain}=board
