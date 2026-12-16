@@ -1,3 +1,4 @@
+import {freemem} from 'node:os'
 import {spawn, execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {writeFile, unlink, rename} from 'node:fs/promises'
@@ -154,17 +155,22 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   const filters=['trim=end_frame='+target,'settb=1/24','setpts=N']
   if (picture?.clarity) filters.push('cas=strength=0.2:planes=1')
   filters.push('tpad=stop_mode=clone:stop=3',interpolation[smoothing]+':fps='+outputFps)
+  // Drop the padded tail before allocating enlarged frames.
+  filters.push('trim=end_frame='+outputFrames)
   if (resize) filters.push('scale='+size.width+':'+size.height+':flags=lanczos:param0=2','setsar=1')
   // Avoid -frames:v ending the mux before the last AAC packet.
-  if (audio) filters.push('trim=end_frame='+outputFrames)
   const timing=audio?['-map',voiceTrack?'1:a:0':'0:a:0','-af',(playlist?'aresample=async=1:first_pts=0,':'')+'atrim=duration='+seconds+',asetpts=PTS-STARTPTS,apad=pad_dur=0.05',
     '-c:a','aac','-b:a','160k','-t',String(seconds)]:['-an','-frames:v',String(outputFrames)]
-  const buffering=resize ? 'rc-lookahead=2:sync-lookahead=0:bframes=2:ref=1' : 'rc-lookahead=5'
-  await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads','2',
+  // Bound decoder and encoder frame queues when host memory is tight.
+  // The five-stage pipeline can supply a full-size upscaled input directly.
+  const tight=freemem()<4*1024**3
+  const threads=tight?'1':'2'
+  const buffering=resize||tight||size.width*size.height>=1920*1080 ? 'rc-lookahead=2:sync-lookahead=0:bframes=2:ref=1' : 'rc-lookahead=5'
+  await execute('ffmpeg',['-nostdin','-loglevel','error','-filter_threads','1','-threads',threads,
     ...(playlist?['-f','concat','-safe','1']:[]),'-i',raw,
     ...(voiceTrack?['-i',join(dir,'voice.wav')]:[]),
     '-map','0:v:0',...timing,'-vf',filters.join(','),'-fps_mode','passthrough',
-    '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads','2',
+    '-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p','-threads',threads,
     '-x264-params',buffering,'-movflags','+faststart','-progress','pipe:1',result],signal,line=>{
     if(line.startsWith('frame='))progress(Math.min(.99,Number(line.slice(6))/outputFrames))
   })
