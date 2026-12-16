@@ -40,7 +40,7 @@ export function monitor(previous={},dir,onLowSpace){
     started=now
   }
   function stage(name){
-    if(!name||current===stats[name])return
+    if(!name||(current&&current===stats[name]))return
     record()
     current=stats[name]??={ms:0,samples:0,vramMiB:null}
     sample()
