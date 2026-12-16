@@ -157,7 +157,7 @@ export async function videoRequest(req,res) {
   busy = true
   const controller = new AbortController()
   res.on('close',() => controller.abort())
-  let dir,heartbeat,source
+  let dir,heartbeat,source,stillRequest=false
   const report = data => {
     if (!res.destroyed) res.write(JSON.stringify(data)+'\n')
   }
@@ -184,6 +184,7 @@ export async function videoRequest(req,res) {
       return res.end(JSON.stringify({shots}))
     }
     const options = convert ? {} : await readOptions(req).catch(() => null)
+    stillRequest=options?.output==='image.png'
     if (!options) return fail(400,'ตรวจสอบภาพและเครื่องมือที่เลือก')
     res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'})
     heartbeat = setInterval(()=>report({}),15000)
@@ -252,7 +253,7 @@ export async function videoRequest(req,res) {
   } catch (err) {
     if (!controller.signal.aborted) {
       console.error('Video render failed',err.message)
-      report({site:errorSite(err),code:errorCode(err),error:convert?'แปลงไม่สำเร็จ ตรวจพื้นที่ว่าง สิทธิ์เขียนไฟล์และผล tela doctor ก่อนลองใหม่':'สร้างวิดีโอไม่สำเร็จ ตรวจสอบ FFmpeg หรือรัน tela doctor สำหรับโหมด AI'})
+      report({site:errorSite(err),code:errorCode(err),error:stillRequest?(err.code==='GPU_OOM'?'VRAM ไม่พอสำหรับภาพนี้ ปิดงาน GPU อื่นแล้วลองอีกครั้ง':'Tela สร้าง PNG ไม่สำเร็จ ตรวจไฟล์ Ref2VA, Image VAE และพื้นที่ว่าง'):convert?'แปลงไม่สำเร็จ ตรวจพื้นที่ว่าง สิทธิ์เขียนไฟล์และผล tela doctor ก่อนลองใหม่':'สร้างวิดีโอไม่สำเร็จ ตรวจสอบ FFmpeg หรือรัน tela doctor สำหรับโหมด AI'})
     }
   } finally {
     clearInterval(heartbeat)

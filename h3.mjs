@@ -90,7 +90,7 @@ export async function h3Options(form,status){
   const plan=fix||image?null:longTake(Number(form.get('seconds')),ratio)
   if(segments.length>(plan?.count||1)||(plan&&!audio&&/<d>/i.test(prompt)))throw Error('Prompt and mode mismatch')
   if(plan&&!status.smoothModes.includes('light'))throw Error('Need framerate')
-  const size=(form.get('detail')==='4'?['2368x1728','2048x2048','1728x2368']:['1664x1216','1440x1440','1216x1664'])[ratio]
+  const size=mode==='still'&&form.get('detail')==='studio'?['1536x864','1024x1024','864x1536'][ratio]:(form.get('detail')==='4'?['2368x1728','2048x2048','1728x2368']:['1664x1216','1440x1440','1216x1664'])[ratio]
   return {mode,format,budget,seed,prompt,source,mask,plan,size,ratio,audio,output:image?'image.png':'video.mp4'}
 }
 

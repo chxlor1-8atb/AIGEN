@@ -1,3 +1,4 @@
+import {readEvents} from './models.js'
 import {tones,draw} from './art.js'
 import {sizes,planVideo} from './plan.js'
 import {configureVideo,renderVideo,updatePlan} from './video.js'
@@ -5,6 +6,33 @@ const $=id=>document.getElementById(id)
 const make=tag=>document.createElement(tag)
 let mode=0,tone=0,ratio=0
 let current
+let localIssue='กำลังตรวจโมเดล กรุณารอสักครู่',localFormat
+function useLocal(){return mode!==2&&!useTela()&&$('engine').value==='local'}
+function configureStill(data){
+ const p=data.ref
+ localFormat=p?.formats?.find(f=>f===p.target)||p?.formats?.[0]
+ const missing=[!localFormat&&'H3 Ref2VA',!p?.textEncoder&&'Qwen3-VL INT8',!p?.imageVae&&'Image VAE'].filter(Boolean)
+ localIssue=!p||p.textEncoder===undefined?p?.telaIssue||data.telaIssue||'ตรวจ Tela ไม่สำเร็จ':
+   missing.length?'ยังขาด '+missing.join(' · '):''
+ $('localInfo').textContent=localIssue||'พบโมเดล '+localFormat.toUpperCase()+' · '+p.gpu
+}
+async function localImage(text,signal){
+ if(localIssue)throw Error(localIssue)
+ if(text.startsWith('@')||/[|\0]/.test(text))throw Error('ใช้คำอธิบายภาพเดียวโดยไม่ใส่ | หรือขึ้นต้นด้วย @')
+ const body=new FormData()
+ const seed=crypto.getRandomValues(new Uint32Array(1))[0]%2000000000
+ for(const [key,value] of Object.entries({mode:'still',format:localFormat,budget:'auto',seed,ratio,detail:'studio',text}))body.set(key,value)
+ let file
+ const response=await fetch('/api/video',{method:'POST',body,signal})
+ await readEvents(response,event=>{
+   if(event.label)$('phase').textContent=event.label
+   if(event.file)file=event.file
+ })
+ if(!file)throw Error('ไม่ได้รับไฟล์ PNG จาก Tela')
+ const png=await fetch(file,{signal})
+ if(!png.ok||!png.headers.get('content-type')?.startsWith('image/png'))throw Error('อ่านผลภาพจาก Tela ไม่สำเร็จ')
+ return png.blob()
+}
 function useTela(){return mode!==0 && $('renderer').value==='tela'}
 const ideas=['หิมะตกกลางป่าสนใต้แสงดาว','ทะเลสีทองท่ามกลางภูเขา','ทิวสนบนยอดเขาใต้ท้องฟ้าเต็มไปด้วยดาว']
 tones.forEach(([name,a,b,c],i)=>{
@@ -30,9 +58,10 @@ function refresh(){
  $('textMode').hidden=mode===2&&!ai
  $('stillEngine').hidden=ai
  $('motion').hidden=!mode
- $('palette').hidden=mode===2||ai||$('engine').selectedIndex===1
+ $('localPanel').hidden=!useLocal()
+ $('palette').hidden=useLocal()||mode===2||ai||$('engine').selectedIndex===1
  $('hint').hidden=!ai&&$('engine').selectedIndex===1
- $('hint').textContent=ai ? 'บอกทิศทางการเคลื่อนไหวของตัวแบบและกล้อง ใช้ || แบ่งคำสั่งตามช่วงได้' :
+ $('hint').textContent=useLocal()?'ส่งข้อความตรงไปยัง Tela ในเครื่อง ไม่มีการส่งไป OpenAI':ai ? 'บอกทิศทางการเคลื่อนไหวของตัวแบบและกล้อง ใช้ || แบ่งคำสั่งตามช่วงได้' :
   'ข้อความกำหนดรูปทรงภูเขา ลองใส่คำว่า ทะเล ดาว หรือ หิมะ'
  updatePlan(ratio)
  $('create').textContent=mode?'✦　สร้างวิดีโอ':'✦　สร้างภาพ'
@@ -51,6 +80,7 @@ $('seconds').onchange=()=>updatePlan(ratio)
 $('cancel').onclick=()=>current?.abort()
 async function init(){
  const data=await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'ติดต่อเซิร์ฟเวอร์ไม่ได้'})})
+ configureStill(data)
  configureVideo(data,!current)
  if(!current)refresh()
  if(data.enabled){
@@ -99,6 +129,7 @@ function display(url,format,description){
  else media.alt='ผลงาน AIGEN'
  $('stage').replaceChildren(media)
  $('info').textContent=description
+ $('save').hidden=false
  $('save').href=url
  $('save').download='AIGEN.'+format
 }
@@ -123,7 +154,8 @@ async function generate(signal){
  if((mode!==2||ai)&&!text)throw Error('กรุณาใส่คำอธิบายภาพ')
  if(mode===2)blob=$('file').files[0]
  else if(!ai){
-  if($('engine').selectedIndex){
+  if(useLocal())blob=await localImage(text,signal)
+  else if($('engine').selectedIndex===1){
    const response=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,ratio}),signal})
    if(!response.ok)throw Error('สร้างภาพไม่สำเร็จ กรุณาตรวจสอบคีย์และโควตา OpenAI')
    blob=await response.blob()
@@ -131,6 +163,7 @@ async function generate(signal){
  }
  if(blob){
   const image=await createImageBitmap(blob)
+  if(useLocal()&&!video){canvas.width=image.width;canvas.height=image.height}
   fit(canvas,image)
   image.close()
  }
@@ -139,6 +172,7 @@ async function generate(signal){
  let output
  if(plan)output=await renderVideo({canvas:ai&&mode===1?null:canvas,text,ratio,seconds,signal})
  else if(video)output=await clip(canvas,seconds*1000,signal)
+ else if(useLocal())output=blob
  else output=await new Promise(resolve=>canvas.toBlob(resolve))
  signal.throwIfAborted()
  const url=URL.createObjectURL(output)
@@ -167,6 +201,12 @@ async function generate(signal){
  }
 }
 
+$('promptBox').onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.isComposing&&!current){
+   e.preventDefault()
+   $('controls').requestSubmit()
+ }
+}
 document.querySelector('form').onsubmit=async e=>{
  e.preventDefault()
  if(current)return
@@ -175,19 +215,19 @@ document.querySelector('form').onsubmit=async e=>{
  controls.forEach(c=>c.disabled=true)
  $('create').textContent='กำลังสร้าง…'
  $('error').textContent=''
- $('work').hidden=!mode
+ $('work').hidden=false
  updatePlan(ratio)
- if(mode)$('actions').scrollIntoView({block:'nearest'})
+ $('actions').scrollIntoView({block:'nearest'})
  $('progress').removeAttribute('value')
- $('phase').textContent=$('renderer').value==='webm'?'กำลังบันทึก':'กำลังเตรียมข้อมูล'
+ $('phase').textContent=!mode?'กำลังเตรียมภาพ':$('renderer').value==='webm'?'กำลังบันทึก':'กำลังเตรียมข้อมูล'
  try{
   await generate(current.signal)
   $('stage').scrollIntoView({block:'nearest'})
  }catch(err){
-  if(!current.signal.aborted)window.aigenError('สตูดิโอภาพ',err)
+  if(!current.signal.aborted)window.aigenError?.('สตูดิโอภาพ',err)
   updatePlan(ratio)
-  $('error').textContent=current.signal.aborted?'ยกเลิกการสร้างวิดีโอแล้ว':
-   err.name==='Error'?err.message:'ตรวจสอบไฟล์ภาพ การเชื่อมต่อ และรูปแบบวิดีโอ'
+  $('error').textContent=current.signal.aborted?'ยกเลิกแล้ว':
+   err.name==='Error'?err.message:!mode?'สร้างภาพไม่ได้ ตรวจการเชื่อมต่อกับ AIGEN และไฟล์ PNG':'ตรวจสอบไฟล์ภาพ การเชื่อมต่อ และรูปแบบวิดีโอ'
  }finally{
   current=null
   $('work').hidden=true
@@ -195,7 +235,6 @@ document.querySelector('form').onsubmit=async e=>{
   $('create').textContent=mode?'✦　สร้างวิดีโอ':'✦　สร้างภาพ'
  }
 }
-// Allow drawing while Tela probes the local machine.
+// Never start inference before explicit submission.
 refresh()
-await generate(new AbortController().signal)
 await init()

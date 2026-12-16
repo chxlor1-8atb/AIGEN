@@ -43,7 +43,7 @@ async function doctor(command,run=exec) {
 
 async function inspect({gpu,media,models,host,spill},files=variants) {
   if (!gpu?.ok) return {status:unavailable('ไม่พบ GPU NVIDIA ที่ใช้ CUDA ได้ ตรวจไดรเวอร์ก่อนสร้างวิดีโอ')}
-  if (!media?.ffmpeg||media.ffprobe===false) return {status:unavailable('ต้องมี FFmpeg และ ffprobe ใน PATH')}
+  if (files===variants&&(!media?.ffmpeg||media.ffprobe===false)) return {status:unavailable('ต้องมี FFmpeg และ ffprobe ใน PATH')}
   const target = targetFor(gpu.cc)
   const detected = new Set(models.checkpoints.map(c=>c.name))
   const formats = ['int8','int4','nvfp4'].filter(f =>
@@ -55,7 +55,7 @@ async function inspect({gpu,media,models,host,spill},files=variants) {
   const assets = textEncoder && videoVae
   const family=files===variants?'FL2VA':'Ref2VA'
   const missing=[!formats.length&&'MiniMax-H3 '+family,!textEncoder&&'Qwen3-VL text encoder',!videoVae&&'Video VAE'].filter(Boolean)
-  const telaIssue = assets && formats.length ? '' : 'ยังขาด '+missing.join(', ')
+  const telaIssue = !media?.ffmpeg||media.ffprobe===false?'ต้องมี FFmpeg และ ffprobe สำหรับวิดีโอ':assets && formats.length ? '' : 'ยังขาด '+missing.join(', ')
   const status = {formats,target,textEncoder,videoVae,audioVae,imageVae,gpu:gpu.name,telaIssue,canConvert:false,
     spillFreeMiB:spill?.free_bytes>0?Math.floor(spill.free_bytes/1048576):null,spillWritable:spill?.writable,driver:gpu.driver_version,compute:gpu.cc,vramFreeMiB:gpu.vram_free_mb,vramTotalMiB:gpu.vram_total_mb,ramAvailableMiB:host?.ram_avail_mb}
   if (!target) return {status:{...status,reason:'GPU นี้อยู่นอกรุ่นที่รองรับการแปลงอัตโนมัติ'}}
