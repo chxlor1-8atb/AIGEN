@@ -138,7 +138,10 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   return async()=>{
     const {schedule,picture}=board
     const ff=args=>execute('ffmpeg',['-nostdin','-y','-v','error','-threads','2',...args],signal,()=>{})
-    await save('voice.wav',()=>run('voice','4/5 · CosyVoice 3'))
+    await save('voice.wav',async()=>{
+      await run('voice','4/5 · CosyVoice 3')
+      await commit({cues:await hashFile(path('cues.json'),signal)})
+    })
     const parts=path('synced')
     await mkdir(parts,{recursive:true})
     const names=[]

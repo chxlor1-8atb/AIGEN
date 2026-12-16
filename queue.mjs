@@ -39,7 +39,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -255,6 +255,17 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
+      if(id&&action==='subtitles'&&req.method==='GET'){
+        const job=jobs.get(id)
+        if(!job||job.owner!==owner||!job.version||!job.cues)throw failure('ไม่พบซับ',404)
+        const raw=await readFile(join(folder(id),'cues.json'))
+        if(digest(raw)!==job.cues)throw failure('ไฟล์เวลาซับเสียหาย')
+        const stamp=ms=>new Date(ms).toISOString().slice(11,23).replace('.',',')
+        const clean=s=>s.replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim()
+        const srt=JSON.parse(raw).map(({start,end,zh,th},i)=>
+          [i+1,stamp(start)+' --> '+stamp(Math.max(end,start+1)),clean(zh),clean(th)].join('\r\n')).join('\r\n\r\n')
+        return reply(200,{srt})
+      }
       if(id&&action==='reference'&&req.method==='GET'){
         const image=await change(async()=>{
           const job=jobs.get(id)

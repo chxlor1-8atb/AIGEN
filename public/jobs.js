@@ -94,6 +94,21 @@ function card(item){
       player.play().catch(()=>{})
     }
     controls.append(preview,a)
+    if(item.subtitles){
+      const subs=document.createElement('button')
+      subs.textContent='ซับจีน–ไทย SRT'
+      subs.onclick=async()=>{
+        try{
+          const {srt}=await request('/'+id+'/subtitles')
+          const link=document.createElement('a')
+          link.href=URL.createObjectURL(new Blob(['\uFEFF',srt],{type:'application/x-subrip'}))
+          link.download='AIGEN-EP'+episode+'-zh-th.srt'
+          link.click()
+          setTimeout(()=>URL.revokeObjectURL(link.href),10000)
+        }catch(err){window.aigenError('ดาวน์โหลดซับ',err)}
+      }
+      controls.append(subs)
+    }
     if(status==='done'){
       screening(controls,a.href,seconds)
       review(box,item)

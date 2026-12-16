@@ -57,6 +57,7 @@ def voice():
     model = AutoModel(model_dir=cfg["cosyModel"], fp16=True)
     lines = json.loads((root / "dialogue.json").read_text(encoding="utf-8"))
     rate = model.sample_rate
+    cues = []
     with sf.SoundFile(root / "voice.wav", "w", samplerate=rate, channels=1, subtype="PCM_16") as wav:
         for line, shot in zip(lines, board["schedule"]["shots"], strict=True):
             count = round((shot["start"] + shot["frames"]) * rate / 24) - wav.tell()
@@ -71,7 +72,17 @@ def voice():
                 speech = torchaudio.functional.phase_vocoder(torch.stft(speech, 512, return_complex=True),
                          len(speech) / available, torch.linspace(0, torch.pi * 128, 257)[:, None])
                 speech = torch.istft(speech, 512, length=available)
+            start = wav.tell()
+            active = torch.nonzero(speech.abs() > 0.003).flatten()
+            if not active.numel():
+                raise ValueError("Voice synthesis returned silence")
+            cues.append(dict(start=round((start + int(active[0])) * 1000 / rate),
+                             end=round((start + int(active[-1]) + 1) * 1000 / rate),
+                             zh=line["zh"], th=line["th"]))
             wav.write(torch.nn.functional.pad(speech, (0, count-len(speech))).numpy())
+
+
+    (root / "cues.json").write_text(json.dumps(cues, ensure_ascii=False), encoding="utf-8")
 
 
 def sync():
