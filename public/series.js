@@ -1115,7 +1115,45 @@ function rangeEstimate(duration){
 }
 for(const id of ['generator','pipeline','audio','resolution','smoothing','budget','ratio','format'])
   $(id).addEventListener('change',showRange)
+function checkpointKey(){
+  return 'aigen.range.v1.'+JSON.stringify([project.seed,project.title])
+}
+function readCheckpoint(){
+  try{
+    const r=JSON.parse(localStorage.getItem(checkpointKey()))
+    if(r&&Number.isInteger(r.next)&&Number.isInteger(r.end)&&r.next>=1&&r.next<=r.end&&
+      r.end<=project.episodes.length&&typeof r.chain==='boolean'&&typeof r.parent==='string')return r
+  }catch{}
+}
+function showCheckpoint(){
+  const r=readCheckpoint()
+  $('rangeRecovery').hidden=!r
+  if(r)$('recoveryInfo').textContent='ยังไม่ยืนยันการส่งตอน '+r.next+'–'+r.end+
+    ' · '+r.generator+' · '+r.resolution+' · '+r.format+' · '+r.budget+
+    (r.parent?' · ต่อจาก '+r.parent.slice(0,6):'')+
+    ' · ตรวจคิวเดิมและกดทำต่องานที่พักไว้ก่อน ตรวจโมเดล เสียง เพลง และภาพเปิดอีกครั้ง'
+}
+$('forgetRange').onclick=()=>{
+  if(!confirm('ลืมช่วงที่ยังส่งไม่ครบ? งานและไฟล์ในคิวยังอยู่'))return
+  localStorage.removeItem(checkpointKey())
+  showCheckpoint()
+}
+$('restoreRange').onclick=()=>{
+  const r=readCheckpoint()
+  if(!r)return showCheckpoint()
+  if(r.ratio!==$('ratio').selectedIndex)return feedback('เลือกสัดส่วนภาพเดิม '+r.aspect+' ก่อนกู้ช่วง')
+  if(r.parent&&!savedJobs.some(j=>j.id===r.parent&&j.episode===r.next-1&&j.series===project.title&&j.seriesSeed===project.seed))
+    return feedback('ยังไม่พบงานต้นทาง กดรีเฟรชคิวและตรวจโปรไฟล์เดิมก่อน')
+  $('fromEpisode').value=r.next
+  $('toEpisode').value=r.end
+  $('chainEpisodes').checked=r.chain
+  showPrevious()
+  $('previousJob').value=r.parent
+  showRange()
+  feedback('เลือกช่วงแล้ว ตรวจการตั้งค่าและไฟล์อ้างอิง จากนั้นกดร่างบทที่ว่างแล้วสร้างซีรีส์เพื่อยืนยัน')
+}
 function showRange(){
+  showCheckpoint()
   const start=$('fromEpisode').valueAsNumber,end=$('toEpisode').valueAsNumber
   const count=end-start+1
   const invalid=!Number.isInteger(start)||!Number.isInteger(end)||start<1||end>project.episodes.length||count<1
@@ -1250,7 +1288,8 @@ function enqueueEpisodes(auto){
   const firstParent=$('previousJob').value
   const count=end-start+1
   const targets=auto?emptyScripts(start-1,end):[]
-  const summary=(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
+  const old=auto&&readCheckpoint()
+  const summary=(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
     (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
     (count>1?(chain?'\nต่อภาพระหว่างตอน':'\nเริ่มภาพใหม่แต่ละตอน'):'')+
     (end>project.approved?'\nมีตอนที่ยังไม่ได้อนุมัติ การเข้าคิวจะไม่ล็อกบท':'')
@@ -1259,6 +1298,18 @@ function enqueueEpisodes(auto){
     if(globalFields.some(k=>!String(project[k]).trim()))throw Error('กรอกข้อมูลตัวละครและกฎของเรื่องก่อน')
     const free=auto?0:12-(await pendingJobs(signal)).length
     if(!auto&&count>free)throw Error('เหลือที่เก็บ '+free+' งาน ลดช่วงตอนหรือรอให้งานในคิวเสร็จ')
+    const key=checkpointKey()
+    const savePosition=(next,parent)=>{
+      if(!auto)return
+      try{
+        if(next>end)localStorage.removeItem(key)
+        else localStorage.setItem(key,JSON.stringify({next,end,parent:parent||'',chain,ratio,
+          aspect:$('ratio').selectedOptions[0].textContent,generator:$('generator').value,
+          resolution:$('resolution').value,format:$('format').value,budget:$('budget').value}))
+        showCheckpoint()
+      }catch{throw Error('บันทึกจุดส่งต่อไม่ได้ ตรวจพื้นที่เก็บข้อมูลและงานที่รับแล้วในคิว')}
+    }
+    savePosition(start,firstParent)
     if(targets.length)await draftEmpty(targets,end,signal)
     let number=start,sent=0,reused=0,previousId=firstParent
     try{
@@ -1280,6 +1331,7 @@ function enqueueEpisodes(auto){
         sent++
         $('progress').value=100*sent/count
         previousId=chain?item.id:undefined
+        savePosition(number+1,previousId)
       }
       return 'ตอน '+start+'–'+end+' อยู่ในคิวแล้ว · ใช้ผลเดิม '+reused+' ตอน · ดาวน์โหลด MP4 แยกตามตอน'
     }catch(err){
