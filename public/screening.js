@@ -1,3 +1,4 @@
+import {readEvents} from './models.js'
 // Sample the saved MP4 only on request. A warning is not a rejection.
 export function screening(box,url,seconds){
   const trigger=document.createElement('button')
@@ -77,4 +78,72 @@ export function screening(box,url,seconds){
       controller=null
     }
   }
+}
+
+export function fullScreening(controls,box,item,token,field,preview){
+  const types={freeze:'ภาพนิ่ง ≥ 1 วินาที',flash:'แสงกระพริบ',cut:'รอยต่อเปลี่ยนมาก',jump:'ภาพเปลี่ยนฉับพลัน'}
+  const trigger=document.createElement('button')
+  trigger.textContent='ตรวจทุกเฟรม'
+  controls.append(trigger)
+  const panel=document.createElement('div')
+  panel.className='frameReport'
+  panel.hidden=true
+  box.append(panel)
+  let controller
+  function render(report){
+    const {frames,counts,findings}=report
+    const summary=document.createElement('p')
+    summary.textContent='ตรวจ '+frames.toLocaleString()+' เฟรม · '+
+      Object.entries(counts).map(([key,n])=>types[key]+' '+n).join(' · ')
+    const hint=document.createElement('small')
+    hint.textContent=findings.length?'แสดงสูงสุด 300 จุด กดเพื่อย้อนดูก่อนจุดที่พบ 1 วินาทีและเลือกหมายเลขช็อต การซ่อมต้องยืนยันแยกต่างหาก':'ไม่พบจุดที่เกินเกณฑ์ภาพย่อ'
+    const list=document.createElement('div')
+    const save=document.createElement('button')
+    save.textContent='ดาวน์โหลดรายงาน JSON'
+    save.onclick=()=>{
+      const a=document.createElement('a')
+      a.href=URL.createObjectURL(new Blob([JSON.stringify({episode:item.episode,version:item.version,...report},null,2)],{type:'application/json'}))
+      a.download='EP'+item.episode+'-v'+item.version+'-quality.json'
+      a.click()
+      setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+    }
+    panel.replaceChildren(summary,save,hint,list)
+    for(const issue of findings){
+      const link=document.createElement('button')
+      link.textContent=issue.seconds.toFixed(2)+' วิ · ช็อต '+issue.shot+' · '+types[issue.kind]
+      link.onclick=()=>{
+        field.value=issue.shot
+        if(!box.querySelector('#queuePlayer'))preview.click()
+        const player=box.querySelector('#queuePlayer')
+        player.currentTime=Math.max(0,issue.seconds-1)
+        player.play().catch(()=>{})
+        player.scrollIntoView({block:'center'})
+      }
+      list.append(link)
+    }
+  }
+  trigger.onclick=async()=>{
+    if(controller){controller.abort();return}
+    controller=new AbortController()
+    const {signal}=controller
+    panel.hidden=false
+    panel.textContent='กำลังอ่านวิดีโอด้วย CPU · คิวเรนเดอร์จะรอจนตรวจเสร็จ'
+    trigger.textContent='หยุดตรวจทุกเฟรม'
+    try{
+      const response=await fetch('/api/jobs/'+item.id+'/quality',{method:'POST',headers:{'X-Aigen-Queue':token()},signal})
+      if(!response.ok)throw Error((await response.json()).error)
+      let complete=false
+      await readEvents(response,event=>{
+        if(event.report&&event.version===item.version){render(event.report);complete=true}
+        else if(event.progress!=null)panel.textContent='กำลังตรวจภาพ · '+Math.floor(event.progress*100)+'%'
+      })
+      if(!complete)throw Error('รายงานไม่ครบหรือรุ่นวิดีโอเปลี่ยนไป กรุณารีเฟรชคิว')
+    }catch(err){
+      panel.textContent=signal.aborted?'หยุดตรวจแล้ว':err.message
+    }finally{
+      controller=null
+      trigger.textContent='ตรวจทุกเฟรม'
+    }
+  }
+  return ()=>controller?.abort()
 }

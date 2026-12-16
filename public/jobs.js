@@ -1,4 +1,4 @@
-import {screening} from './screening.js'
+import {screening,fullScreening} from './screening.js'
 import {videoForm} from './video.js'
 import {timecode} from './plan.js'
 
@@ -20,8 +20,10 @@ async function request(path='',method='GET',body,signal,shot){
   return data
 }
 
+const scanCleanup=new WeakMap()
 const reviewCleanup=new WeakMap()
 function releaseMedia(container){
+  scanCleanup.get(container)?.()
   reviewCleanup.get(container)?.()
   for(const video of container.querySelectorAll('video')){
     video.pause()
@@ -85,12 +87,13 @@ function card(item){
   add('small',(item.repair!==null?'ซ่อมช็อต '+(item.repair+1)+' · ':'')+item.message)
   const controls=add('div','')
   controls.className='row'
+  let preview
   if(version){
     const a=document.createElement('a')
     a.textContent='ดาวน์โหลด MP4 รุ่น '+version
     a.href='/api/jobs/'+id+'/video'
     a.download='AIGEN-EP'+episode+'-v'+version+'-60fps.mp4'
-    const preview=document.createElement('button')
+    preview=document.createElement('button')
     preview.textContent='ดูตอนนี้'
     preview.onclick=()=>{
       const playing=$('queuePlayer')
@@ -154,6 +157,7 @@ function card(item){
     field.setAttribute('aria-label','หมายเลขช็อตที่จะซ่อม')
     controls.append(field)
     button('ซ่อมช็อต','repair',field)
+    if(preview)scanCleanup.set(box,fullScreening(controls,box,item,token,field,preview))
   }
   if(done&&status!=='running'){
     const history=document.createElement('button')

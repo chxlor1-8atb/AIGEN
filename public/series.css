@@ -104,3 +104,7 @@ header{flex-wrap:wrap;gap:12px}
 #auditRows strong{color:#ffae91}
 #auditOpen{margin:8px 0}
 #bookText{max-height:280px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.8}
+.frameReport{margin-top:12px;border-top:1px solid #ffffff20}
+.frameReport>div{max-height:240px;overflow:auto;display:grid;gap:6px}
+.frameReport>div button{text-align:left;white-space:normal;font-variant-numeric:tabular-nums}
+.frameReport small{display:block;margin:10px 0}
