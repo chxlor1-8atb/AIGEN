@@ -1,0 +1,110 @@
+// Only a fixed local ComfyUI workflow is accepted. Never accept graphs or URLs from the UI.
+import {randomUUID,randomInt} from 'node:crypto'
+import {join} from 'node:path'
+import {createWriteStream} from 'node:fs'
+import {pipeline} from 'node:stream/promises'
+import {setTimeout as wait} from 'node:timers/promises'
+
+const local='http://127.0.0.1:8188'
+const weights=[
+ ['UNETLoader','unet_name',['wan2.2_ti2v_5B_fp16.safetensors']],
+ ['CLIPLoader','clip_name',['umt5_xxl_fp8_e4m3fn_scaled.safetensors','umt5_xxl_fp16.safetensors']],
+ ['VAELoader','vae_name',['wan2.2_vae.safetensors']]
+]
+async function call(path,signal,body){
+ const upload=body instanceof FormData
+ const res=await fetch(local+path,{
+   signal:AbortSignal.any([signal,AbortSignal.timeout(30000)]),redirect:'error',
+   ...(body?{method:'POST',headers:upload?{}:{'Content-Type':'application/json'},body:upload?body:JSON.stringify(body)}:{})
+ })
+ if(!res.ok)throw Error('ComfyUI HTTP '+res.status+' · '+path.split('/')[1])
+ return res.json()
+}
+async function inspect(signal){
+ const types=[...weights.map(w=>w[0]),'Wan22ImageToVideoLatent','CreateVideo','SaveVideo','RIFE VFI']
+ const info=Object.assign({},...await Promise.all(types.map(t=>call('/object_info/'+encodeURIComponent(t),signal))))
+ const missing=types.slice(3,-1).filter(t=>!info[t])
+ const files=weights.map(([type,key,names])=>{
+   const spec=info[type]?.input?.required?.[key]
+   const choices=Array.isArray(spec?.[0])?spec[0]:spec?.[1]?.options||[]
+   for(const name of names){
+     const match=choices.find(f=>typeof f==='string'&&f.split(/[\\/]/).pop().toLowerCase()===name.toLowerCase())
+     if(match)return match
+   }
+   missing.push(names[0])
+ })
+ return {files,missing,rife:info['RIFE VFI']?.input?.required,
+   dynamic:info.SaveVideo?.input?.required?.format?.[0]==='COMFY_DYNAMICCOMBO_V3'}
+}
+export async function comfyStatus(){
+ try{
+   const {missing,rife}=await inspect(AbortSignal.timeout(5000))
+   return {missing,rife:!!rife}
+ }catch{return {missing:['เปิด ComfyUI ในเครื่องที่พอร์ต 8188'],rife:false}}
+}
+export async function renderWan({dir,plan,text,image,signal,report}){
+ const {width,height,frames,fps,engine}=plan
+ const {files:[unet,clip,vae],missing,rife,dynamic}=await inspect(signal)
+ if(missing.length)throw Error('ComfyUI ยังขาด '+missing.join(', '))
+ const interpolate=engine==='wan-rife'
+ if(interpolate&&!rife)throw Error('ติดตั้ง ComfyUI-Frame-Interpolation ใน ComfyUI แล้วเปิดใหม่')
+ const tag='AIGEN_'+randomUUID()
+ const graph={}
+ function node(id,class_type,inputs){
+   graph[id]={class_type,inputs}
+   return [String(id),0]
+ }
+ const model=node(1,'UNETLoader',{unet_name:unet,weight_dtype:'default'})
+ const encoder=node(2,'CLIPLoader',{clip_name:clip,type:'wan',device:'default'})
+ const decoder=node(3,'VAELoader',{vae_name:vae})
+ let start_image
+ if(image){
+   const data=new FormData()
+   data.append('image',new Blob([image],{type:'image/png'}),tag+'.png')
+   const saved=await call('/upload/image',signal,data)
+   if(saved.name!==tag+'.png')throw Error('ComfyUI รับภาพเปิดไม่สำเร็จ')
+   start_image=node(4,'LoadImage',{image:saved.name})
+ }
+ const positive=node(5,'CLIPTextEncode',{clip:encoder,text})
+ const negative=node(6,'CLIPTextEncode',{clip:encoder,text:'blurry, static frame, watermark, distorted hands'})
+ const latent_image=node(7,'Wan22ImageToVideoLatent',{vae:decoder,width,height,length:plan.sourceFrames,batch_size:1,start_image})
+ const shifted=node(8,'ModelSamplingSD3',{model,shift:8})
+ const samples=node(9,'KSampler',{model:shifted,positive,negative,latent_image,seed:randomInt(2000000000),
+   steps:20,cfg:5,sampler_name:'uni_pc',scheduler:'simple',denoise:1})
+ let images=node(10,'VAEDecodeTiled',{samples,vae:decoder,tile_size:256,overlap:64,temporal_size:32,temporal_overlap:4})
+ if(interpolate){
+   const args={frames:images,ckpt_name:'rife49.pth',multiplier:3,clear_cache_after_n_frames:4,fast_mode:true,ensemble:false,scale_factor:1}
+   for(const [key,spec] of Object.entries(rife)){
+     if(!(key in args)&&spec[1]?.default!==undefined)args[key]=spec[1].default
+   }
+   images=node(11,'RIFE VFI',args)
+ }
+ images=node(12,'ImageFromBatch',{image:images,batch_index:0,length:frames})
+ const video=node(13,'CreateVideo',{images,fps})
+ node(14,'SaveVideo',{video,filename_prefix:tag,format:'mp4',...(dynamic?{'format.codec':'auto'}:{codec:'h264'})})
+ report({label:'ส่งงาน Wan 2.2 5B เข้า ComfyUI'})
+ const {prompt_id:id}=await call('/prompt',signal,{prompt:graph,client_id:tag})
+ if(!id)throw Error('ComfyUI ไม่รับงาน')
+ try{
+   const started=Date.now()
+   let file
+   while(!file){
+     await wait(2000,null,{signal})
+     const elapsed=Math.round((Date.now()-started)/1000)
+     if(elapsed>14400)throw Error('รอ ComfyUI เกิน 4 ชั่วโมง')
+     const job=(await call('/history/'+encodeURIComponent(id),signal))[id]
+     if(!job){report({label:'รอผล ComfyUI · '+elapsed+' วินาที'});continue}
+     if(job.status?.status_str==='error')throw Error('เรนเดอร์ไม่สำเร็จ ตรวจหน่วยความจำและโหนดใน ComfyUI')
+     file=Object.values(job.outputs?.['14']||{}).flat().find(f=>f?.filename?.startsWith(tag)&&f.filename.endsWith('.mp4'))
+     if(!file)throw Error('ComfyUI ไม่มีผลลัพธ์ MP4')
+   }
+   const params=new URLSearchParams({filename:file.filename,subfolder:file.subfolder||'',type:'output'})
+   const res=await fetch(local+'/view?'+params,{signal,redirect:'error'})
+   if(!res.ok)throw Error('รับ MP4 ไม่สำเร็จ')
+   await pipeline(res.body,createWriteStream(join(dir,'video.mp4'),{flags:'wx'}),{signal})
+ }catch(err){
+   // Never interrupt unrelated workflows on older ComfyUI servers.
+   await call('/queue',AbortSignal.timeout(3000),{delete:[id]}).catch(()=>{})
+   throw err
+ }
+}
