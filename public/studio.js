@@ -143,8 +143,8 @@ async function init(){
 $('expand').onclick=()=>$('stage').requestFullscreen().catch(()=>$('error').textContent='เบราว์เซอร์นี้ไม่รองรับการแสดงเต็มจอ')
 function fit(canvas,img,zoom=1){
  const {width:w,height:h}=canvas
- const scale=Math.max(w/img.width,h/img.height)*zoom
- const a=img.width*scale,b=img.height*scale
+ const scale=Math.max(w/(img.videoWidth||img.width),h/(img.videoHeight||img.height))*zoom
+ const a=(img.videoWidth||img.width)*scale,b=(img.videoHeight||img.height)*scale
  canvas.getContext('2d').drawImage(img,(w-a)/2,(h-b)/2,a,b)
 }
 async function clip(source,duration,signal){
@@ -201,7 +201,10 @@ async function generate(signal){
  const seconds=Number($('seconds').value)
  const ai=useTela()
  const plan=video&&engine!=='webm' ? planVideo(engine,seconds,ratio) : null
- ;[canvas.width,canvas.height]=plan?[plan.width,plan.height]:sizes[ratio]
+ const original=useLocal()&&!video
+ const [width,height]=plan?[plan.width,plan.height]:sizes[ratio]
+ if(!original){canvas.width=width;canvas.height=height}
+ let preview
  let blob
  if((mode!==2||ai)&&!text)throw Error('กรุณาใส่คำอธิบายภาพ')
  if(mode===2)blob=$('file').files[0]
@@ -215,9 +218,11 @@ async function generate(signal){
  }
  if(blob){
   const image=await createImageBitmap(blob)
-  if(useLocal()&&!video){canvas.width=image.width;canvas.height=image.height}
-  fit(canvas,image)
-  image.close()
+  try{
+    // Keep the PNG as the output. Downsample directly to the history thumbnail.
+    if(original)preview={width:image.width,height:image.height,src:thumbnail(image)}
+    else fit(canvas,image)
+  }finally{image.close()}
  }
  signal.throwIfAborted()
  const format=!video?'png':plan?'mp4':'webm'
@@ -229,10 +234,11 @@ async function generate(signal){
  signal.throwIfAborted()
  const url=URL.createObjectURL(output)
  const length=ai?(plan.frames/plan.fps).toFixed(2):seconds
- const desc=canvas.width+' × '+canvas.height+' · '+format.toUpperCase()+(video?' · '+length+' วินาที':'')
+ const dimensions=preview||canvas
+ const desc=dimensions.width+' × '+dimensions.height+' · '+format.toUpperCase()+(video?' · '+length+' วินาที':'')
  const item=make('button'),thumb=make('img')
  thumb.alt=desc
- if(!ai||mode===2)thumb.src=thumbnail(canvas)
+ if(!ai||mode===2)thumb.src=preview?.src||thumbnail(canvas)
  item.append(thumb)
  if(video)item.insertAdjacentHTML('beforeend','<span>▶ '+length+'s</span>')
  item.onclick=()=>display(url,format,desc)
@@ -247,8 +253,7 @@ async function generate(signal){
  if(ai){
   const player=$('stage').firstChild
   player.addEventListener('loadeddata',()=>{
-   canvas.getContext('2d').drawImage(player,0,0)
-   thumb.src=thumbnail(canvas)
+   thumb.src=thumbnail(player)
   },{once:true})
  }
 }
