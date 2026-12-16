@@ -5,9 +5,10 @@ const $=id=>document.getElementById(id)
 const names=['เปิดฉาก','จุดเปลี่ยน','ส่งต่อ']
 const pageSize=6
 export function shotStrip(getState,select,commit){
-  let history,drag,revision
+  let history,drag,revision,previous
   const list=$('shotStrip')
   function reset(){
+    previous=null
     history={past:[],future:[]}
     revision=getState().episode.shotTiming
   }
@@ -47,6 +48,13 @@ export function shotStrip(getState,select,commit){
     const {episode,shots,k,cast,reference,locked,target}=getState()
     if(!history||revision!==episode.shotTiming)reset()
     const page=Math.floor(k/pageSize)*pageSize
+    const stamp=[episode,locked,k,shots,cast,reference,episode.event,...episode.shots]
+    for(let i=page;i<Math.min(page+pageSize,shots.length);i++){
+      const id=shotId(episode,i)
+      stamp.push(id,episode.directions[id],episode.castIds?.[id],episode.speech?.[id]?.slot)
+    }
+    if(previous&&stamp.length===previous.length&&stamp.every((v,i)=>v===previous[i]))return
+    previous=stamp
     $('stripBack').disabled=page===0
     $('stripNext').disabled=page+pageSize>=shots.length
     $('shotLeft').disabled=locked||k===0
