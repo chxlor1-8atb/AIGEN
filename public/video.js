@@ -20,11 +20,14 @@ export function updatePlan(ratio) {
   const engine = $('renderer').value
   const select = $('seconds')
   const web = engine === 'webm'
-  const allowed = web ? [4,8] : durations
-  if (select.options.length !== allowed.length) {
+  const wan=engine.startsWith('wan')
+  $('wanHelp').hidden=!wan
+  $('availability').hidden=wan
+  const allowed = wan?[2,4]:web ? [4,8] : durations
+  if (select.options.length !== allowed.length||Number(select.options[0]?.value)!==allowed[0]) {
     const previous = Number(select.value)
     select.replaceChildren(...allowed.map(s => new Option(s+' วินาที',s)))
-    select.value = allowed.includes(previous) ? previous : (web ? 4 : 8)
+    select.value = allowed.includes(previous) ? previous : (wan?2:web ? 4 : 8)
   }
   $('modelChoice').hidden = engine !== 'tela'
   $('budgetBox').hidden = engine !== 'tela'
@@ -45,7 +48,7 @@ export function updatePlan(ratio) {
     timeline.append(part)
   }
   $('schedule').textContent = count+' ช่วง  →  1 MP4 · '+width+' × '+height
-  const details = engine === 'tela'
+  const details = wan?'Wan 2.2 5B'+(engine==='wan-rife'?' · RIFE ×3':''):engine === 'tela'
     ? 'AI สร้างการเคลื่อนไหว '+(count>1 ? 'ครั้งละ '+span+' เฟรม ซ้อนอย่างน้อย '+overlap+' เฟรม' : 'ในช่วงเดียว')+' · '+(frames/fps).toFixed(2)+' วินาที'
     : 'ซูมภาพนิ่งทีละ 4 วินาที ใช้ CPU'
   $('explain').textContent = details+' · '+fps+' fps · ไม่มีเสียง ประมวลผลบนเครื่องที่รัน AIGEN'
@@ -58,6 +61,7 @@ export async function videoForm({canvas,text,ratio,seconds,board}) {
   body.set('ratio',ratio)
   body.set('seconds',seconds)
   body.set('budget',$('budget').value)
+  if(engine.startsWith('wan'))body.set('text',text)
   if (engine === 'tela') {
     body.set('format',$('format').value)
     if (board) body.set('board',JSON.stringify(board))

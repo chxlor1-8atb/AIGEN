@@ -7,7 +7,7 @@ const make=tag=>document.createElement(tag)
 let mode=0,tone=0,ratio=0
 let current
 let localIssue='กำลังตรวจโมเดล กรุณารอสักครู่',localFormat
-function useLocal(){return mode!==2&&!useTela()&&['local','sdxl'].includes($('engine').value)}
+function useLocal(){return mode!==2&&!useGenerationModel()&&['local','sdxl'].includes($('engine').value)}
 function configureStill(data){
  const p=data.ref
  localFormat=p?.nativeImage?'native':p?.formats?.find(f=>f===p.target)||p?.formats?.[0]
@@ -86,7 +86,7 @@ async function localImage(text,signal){
  if(!png.ok||!png.headers.get('content-type')?.startsWith('image/png'))throw Error('อ่านผลภาพจาก Tela ไม่สำเร็จ')
  return png.blob()
 }
-function useTela(){return mode!==0 && $('renderer').value==='tela'}
+function useGenerationModel(){return mode!==0 && ['tela','wan','wan-rife'].includes($('renderer').value)}
 const ideas=['หิมะตกกลางป่าสนใต้แสงดาว','ทะเลสีทองท่ามกลางภูเขา','ทิวสนบนยอดเขาใต้ท้องฟ้าเต็มไปด้วยดาว']
 tones.forEach(([name,a,b,c],i)=>{
  const btn=make('button')
@@ -105,7 +105,7 @@ function switcher(parent,change){
 function refresh(){
  $('upload').hidden=mode!==2
  $('file').required=mode===2
- const ai=useTela()
+ const ai=useGenerationModel()
  $('videoMode').hidden=!mode
  $('promptBox').required=mode!==2||ai
  $('textMode').hidden=mode===2&&!ai
@@ -116,7 +116,7 @@ function refresh(){
  $('localPanel').hidden=!useLocal()||sdxl
  $('palette').hidden=useLocal()||mode===2||ai||$('engine').selectedIndex===1
  $('hint').hidden=!ai&&$('engine').selectedIndex===1
- $('hint').textContent=useLocal()?'ประมวลผลด้วยโมเดลในเครื่อง ไม่มีการส่งไป OpenAI':ai ? 'บอกทิศทางการเคลื่อนไหวของตัวแบบและกล้อง ใช้ || แบ่งคำสั่งตามช่วงได้' :
+ $('hint').textContent=useLocal()?'ประมวลผลด้วยโมเดลในเครื่อง ไม่มีการส่งไป OpenAI':ai&&$('renderer').value.startsWith('wan')?'บรรยายเหตุการณ์และการเคลื่อนกล้องในช็อตเดียว':ai ? 'บอกทิศทางการเคลื่อนไหวของตัวแบบและกล้อง ใช้ || แบ่งคำสั่งตามช่วงได้' :
   'ข้อความกำหนดรูปทรงภูเขา ลองใส่คำว่า ทะเล ดาว หรือ หิมะ'
  updatePlan(ratio)
  $('create').textContent=mode?'✦　สร้างวิดีโอ':'✦　สร้างภาพ'
@@ -208,7 +208,7 @@ async function generate(signal){
  const video=mode!==0
  const engine=$('renderer').value
  const seconds=Number($('seconds').value)
- const ai=useTela()
+ const ai=useGenerationModel()
  const plan=video&&engine!=='webm' ? planVideo(engine,seconds,ratio) : null
  const original=useLocal()&&!video
  const [width,height]=plan?[plan.width,plan.height]:sizes[ratio]
@@ -292,7 +292,7 @@ document.querySelector('form').onsubmit=async e=>{
  }catch(err){
   if(!current.signal.aborted)window.aigenError?.('สตูดิโอภาพ',err)
   updatePlan(ratio)
-  $('error').textContent=current.signal.aborted?'ยกเลิกแล้ว':
+  $('error').textContent=current.signal.aborted?(mode&&$('renderer').value.startsWith('wan')?'หยุดรอแล้ว ตรวจงานที่กำลังรันใน ComfyUI':'ยกเลิกแล้ว'):
    err.name==='Error'?err.message:!mode?'สร้างภาพไม่ได้ ตรวจการเชื่อมต่อกับ AIGEN และไฟล์ PNG':'ตรวจสอบไฟล์ภาพ การเชื่อมต่อ และรูปแบบวิดีโอ'
  }finally{
   current=null

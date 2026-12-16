@@ -18,6 +18,12 @@ export function episodeSize(ratio, resolution) {
 export const durations = [4,8,15,30,60]
 
 export function planVideo(engine, seconds, ratio) {
+  if(engine==='wan'||engine==='wan-rife'){
+    if(![2,4].includes(seconds)||![0,1,2].includes(ratio))throw Error('Invalid Wan clip')
+    const [width,height]=[[768,448],[576,576],[448,768]][ratio]
+    const fps=engine==='wan'?20:60,frames=seconds*fps
+    return {engine,width,height,fps,frames,sourceFrames:seconds*20+1,span:frames,count:1,overlap:0}
+  }
   if (!['mp4','tela'].includes(engine) || !durations.includes(seconds) ||
       ![0,1,2].includes(ratio)) throw Error('Invalid video options')
   const fps = 24

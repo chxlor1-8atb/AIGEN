@@ -112,3 +112,13 @@ controls()
 await Promise.all([components().catch(()=>{$('extras').textContent='อ่านรายการไม่ได้'}),
  fetch('/api/status').then(r=>r.json()).then(data=>{status=data;inventory()}).catch(()=>message('ติดต่อ AIGEN ไม่สำเร็จ'))])
 if(!current)await run('writer')
+
+$('wanScan').onclick=async()=>{
+ const state=$('wanState')
+ state.textContent='กำลังตรวจ ComfyUI…'
+ try{
+   const {missing,rife}=await fetch('/api/comfy').then(r=>r.json())
+   state.textContent=(missing.length?'ตรวจเพิ่มเติม · '+missing.join(', '):'พบไฟล์ Wan 5B')+
+     ' · '+(rife?'พบโหนด RIFE VFI':'ไม่พบโหนด RIFE VFI')
+ }catch{state.textContent='ติดต่อ ComfyUI ไม่สำเร็จ'}
+}

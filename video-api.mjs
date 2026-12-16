@@ -1,3 +1,4 @@
+import {renderWan} from './comfy.mjs'
 import {installImages} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {pipelineStatus,standaloneImage} from './pipeline.mjs'
@@ -92,6 +93,8 @@ async function readOptions(req) {
   }
   if (plan.engine === 'tela') {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
+  } else if(plan.engine.startsWith('wan')){
+    if(board||req.url!=='/api/video'||typeof text!=='string'||!text.trim()||text.length>1500)throw Error()
   } else if (!status.mp4 || !image) throw Error()
   let png
   if (image) {
@@ -222,7 +225,7 @@ export async function videoRequest(req,res) {
     res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store','X-Accel-Buffering':'no'})
     heartbeat = setInterval(()=>report({}),15000)
     const board=options.board
-    if(!board?.sourceId && (convert||options.mode||options.plan?.engine==='tela')){
+    if(!board?.sourceId && (convert||options.mode||options.plan?.engine?.startsWith('wan')||options.plan?.engine==='tela')){
       try{await releaseWriter()}
       catch{return report({error:'Ollama ยังไม่คืนหน่วยความจำ โปรดลองอีกครั้งใน 15 วินาที'})}
     }
@@ -238,7 +241,13 @@ export async function videoRequest(req,res) {
     dir = await mkdtemp(join(tmpdir(),'aigen-'))
     const signal=controller.signal
     const started=performance.now()
-    if(options.mode==='sdxl'){
+    if(options.plan?.engine?.startsWith('wan')){
+      try{await renderWan({...options,dir,signal,report})}
+      catch(err){
+        if(!signal.aborted)report({error:/[ก-๙]|ComfyUI HTTP/.test(err.message)?err.message:'เปิด ComfyUI ที่ 127.0.0.1:8188 แล้วตรวจโมเดล Wan ในหน้าโมเดล'})
+        return
+      }
+    }else if(options.mode==='sdxl'){
       try{await standaloneImage(dir,options,signal,report)}
       catch(err){
         if(!signal.aborted)report({code:errorCode(err),error:err.code==='GPU_OOM'?'VRAM ไม่พอสำหรับ SDXL':err.message.startsWith('ตั้งค่า')?err.message:'ตรวจ Python, PyTorch, diffusers และไฟล์ SDXL กับ LoRA ในเครื่อง'})
