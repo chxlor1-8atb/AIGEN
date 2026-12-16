@@ -131,7 +131,7 @@ export function context(p,i){
   const memory=memoryBefore(p,i).sort((a,b)=>Number(required.has(b.key))-Number(required.has(a.key))||
     Number(focus.includes(b.key))-Number(focus.includes(a.key))).slice(0,12)
   const cast=roles.map(({name,history,relation})=>({name,history,relation}))
-  return {...(memory.length?{memoryBefore:memory}:{}),...(e.memory?.length?{updatesAtEnd:e.memory}:{}),
+  return {...(e.manuscript?{manuscript:e.manuscript}:{}),...(memory.length?{memoryBefore:memory}:{}),...(e.memory?.length?{updatesAtEnd:e.memory}:{}),
     ...(cast.length?{cast}:{}),title:p.title,hero:p.hero,style:p.style,rules:p.rules,episode:i+1,arc:e.arc,place:e.place,
     recent,...(recentFacts.length?{recentFacts}:{}),
     priorEnding:recent.at(-1)||'',before,after,uses:e.use,reward:e.receive,
@@ -221,6 +221,7 @@ export function validateProject(p) {
        (c.photo&&!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(c.photo)))||
      new Set(p.cast.map(c=>c.name.trim())).size!==p.cast.length))throw Error('ตรวจชื่อและข้อมูลตัวละครร่วม')
   for(const ep of p.episodes){
+    if(ep.manuscript!==undefined&&(typeof ep.manuscript!=='string'||ep.manuscript.length>2400))throw Error('ตรวจความยาวต้นฉบับ')
     if(ep.requires!==undefined&&(!Array.isArray(ep.requires)||ep.requires.length>12||
       ep.requires.some(c=>!c||!valid(c.key,50)||!c.key.trim()||!valid(c.value,160)||!c.value.trim())||
       new Set(ep.requires.map(c=>c.key)).size!==ep.requires.length))throw Error('ตรวจเงื่อนไขก่อนเริ่มตอน')

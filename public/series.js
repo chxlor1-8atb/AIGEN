@@ -1,3 +1,4 @@
+import {splitBook} from './manuscript.js'
 import {initContinuity} from './continuity.js'
 import {openSeries} from './storage.js'
 import {shotId,shotDirection,setShotDirection,previewTiming} from './shot-timing.js'
@@ -374,6 +375,8 @@ async function openEpisode(i){
   }
   for(let j=0;j<3;j++)$('s'+j).value=e.shots[j]
   resetTimingFields()
+  $('bookPart').hidden=!ep().manuscript
+  $('bookText').textContent=ep().manuscript||''
   $('number').textContent='ตอนที่ '+(i+1)+(locked()?' · อนุมัติแล้ว':' · ร่าง')
   $('prior').textContent=i?endingFor(project.episodes[i-1]):'เริ่มต้นที่ขั้น 1 · 0 แต้ม'
   $('canon').disabled=project.approved>0
@@ -587,6 +590,32 @@ $('backup').onclick=async()=>{
   catch{feedback('ข้อมูลไม่ตรงกับที่เก็บ จึงสำรองเฉพาะตอนที่เปิดอยู่');download('AIGEN-episode-draft.json',ep())}
   finally{document.querySelector('main').inert=false}
 }
+let book=[]
+function resetBook(){
+  book=[]
+  $('newCount').readOnly=false
+  $('bookInfo').textContent='แบ่งตามบทและช่วงละไม่เกิน 2,400 ตัวอักษร ใช้เฉพาะงานที่มีสิทธิ์ดัดแปลง'
+}
+$('bookFile').onchange=async()=>{
+  const file=$('bookFile').files[0]
+  resetBook()
+  $('newError').textContent=''
+  if(!file)return
+  $('saveNew').disabled=true
+  try{
+    if(file.size>5*1024**2)throw Error('รองรับไฟล์สูงสุด 5 MiB')
+    const data=await file.arrayBuffer()
+    if(file!==$('bookFile').files[0])return
+    book=splitBook(new TextDecoder('utf-8',{fatal:true}).decode(data))
+    $('newCount').value=book.length
+    $('newCount').readOnly=true
+    $('newEvent').value=book[0].event
+    $('bookInfo').textContent='แบ่งได้ '+book.length+' ตอน · ใช้ข้อความต้นตอนเป็นเหตุการณ์ตั้งต้น ควรตรวจและปรับก่อนเรนเดอร์'
+  }catch(err){
+    $('bookFile').value=''
+    $('newError').textContent=err instanceof TypeError?'อ่าน UTF-8 ไม่ได้':err.message
+  }finally{$('saveNew').disabled=false}
+}
 $('newSeries').onclick=()=>{
   $('newError').textContent=''
   $('seriesDialog').showModal()
@@ -605,6 +634,11 @@ $('seriesForm').onsubmit=async e=>{
     const next=originalSeries({title:$('newName').value.trim(),hero:$('newHero').value.trim(),
       place:$('newPlace').value.trim(),event:$('newEvent').value.trim(),
       count:$('newCount').valueAsNumber,seconds:$('newLength').valueAsNumber})
+    if(book.length){
+      next.episodes.forEach((episode,i)=>Object.assign(episode,book[i]))
+      next.episodes[0].event=$('newEvent').value.trim()
+      validateProject(next)
+    }
     if(!library||firstLoadError)throw Error('เปิดที่เก็บข้อมูลไม่ได้ กรุณาสำรอง JSON ก่อน')
     const backup=await library.backup(project)
     download('AIGEN-backup-'+Date.now()+'.json',backup)
@@ -615,6 +649,7 @@ $('seriesForm').onsubmit=async e=>{
     project=next
     await openEpisode(0)
     $('seriesForm').reset()
+    resetBook()
     $('seriesDialog').close()
     $('bible').open=true
     $('stored').textContent='บันทึกเรื่องใหม่แล้ว'

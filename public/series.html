@@ -120,6 +120,7 @@
     <button id="undoTiming" hidden>ย้อนการเปลี่ยนเวลาล่าสุด</button>
    </div>
   </fieldset>
+  <details id="bookPart" hidden><summary>ต้นฉบับของตอนนี้</summary><p id="bookText"></p></details>
   <fieldset id="script">
    <div class="pair"><div><label for="arc">ภาค</label><input id="arc" maxlength="80"></div>
     <div><label for="place">สถานที่</label><input id="place" maxlength="100"></div></div>
@@ -289,6 +290,9 @@
   </div>
   <label for="newPlace">สถานที่เปิดเรื่อง</label>
   <input id="newPlace" required maxlength="100">
+  <label for="bookFile">นำเข้าต้นฉบับ TXT หรือ Markdown แบบ UTF-8 (ถ้ามี)</label>
+  <input type="file" id="bookFile" accept=".txt,.md,text/plain,text/markdown">
+  <small id="bookInfo">แบ่งตามบทและช่วงละไม่เกิน 2,400 ตัวอักษร ใช้เฉพาะงานที่มีสิทธิ์ดัดแปลง</small>
   <label for="newEvent">เหตุการณ์ตอนแรก</label>
   <textarea id="newEvent" required maxlength="300" placeholder="ตัวเอกพบอะไรและต้องตัดสินใจอย่างไร"></textarea>
   <p>เบราว์เซอร์เก็บเรื่องที่กำลังเขียนได้หนึ่งเรื่อง เมื่อสร้างเรื่องใหม่ ระบบจะดาวน์โหลด JSON ของเรื่องเดิมไว้ก่อนแทนที่ งานในคิวเดิมยังอยู่</p>
