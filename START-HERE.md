@@ -6,7 +6,9 @@
 
 ## ติดตั้งบน Windows 10/11 x64
 
-[ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) ทั้งสองแบบยังต้องเตรียมเอนจินและโมเดลแยกสำหรับงาน AI ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
+[ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) รุ่น ZIP ต้องเตรียม Tela แยก ทั้งสองแบบต้องเตรียม FFmpeg และโมเดล AI ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
+
+ตัวติดตั้ง EXE เลือก Tela ไว้ให้แล้ว โดยโหลด [Tela 0.5.22](https://github.com/sfumato-ai/tela/releases/tag/v0.5.22) จาก GitHub ตรวจ SHA-256 แล้วแตกลงใน `runtime/tela-0.5.22` ใช้ cu134 เมื่อพบไดรเวอร์ NVIDIA R580 ขึ้นไป หรือ cu128 เมื่อเก่ากว่าหรือตรวจไม่ได้ (ต้องใช้ R570 ขึ้นไปเพื่อเรนเดอร์) หากข้ามหรือโหลดไม่สำเร็จ ให้เปิดตัวติดตั้งซ้ำ ระบบยังให้ความสำคัญกับ `TELA_BIN` และรุ่นที่สร้างเองใน `.runtime` ก่อน รุ่นนี้ใช้ไบนารีทางการ ฟีเจอร์เฉพาะของซอร์สที่แนบมาอาจต่างกัน
 
 เปิด **AIGEN Studio** จาก Start หรือ **AIGEN.exe** ในชุดพกพา ระบบใช้ Edge ก่อนแล้วจึงลอง Chrome ในโหมดแอป ปิดด้วย X หลังบันทึก งานเรนเดอร์ในคิวจะทำต่อ รอให้คิวว่างและปิดหน้าต่างอย่างน้อย 20 วินาทีก่อนอัปเดต ข้อมูลและกุญแจคิวแยกตามเบราว์เซอร์และโปรไฟล์
 
