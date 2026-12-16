@@ -1,4 +1,4 @@
-import {engineSummary,readEvents,formatLabels} from './models.js'
+import {engineSummary,readEvents,recommendedFormat,formatLabels} from './models.js'
 import {longTake} from './plan.js'
 
 const $=id=>document.getElementById(id)
@@ -33,6 +33,7 @@ function configure(){
   $('source').accept=$('mask').accept=mode()==='fixVideo'?'video/mp4':'image/png'
   const formats=p.formats||[]
   $('format').replaceChildren(...formats.map(k=>new Option(formatLabels[k],k)))
+  if(formats.length)$('format').value=recommendedFormat(p)
   if(!formats.length)$('format').add(new Option('ยังไม่มีไฟล์',''))
   $('format').disabled=!formats.length
   $('convert').disabled=!p.canConvert

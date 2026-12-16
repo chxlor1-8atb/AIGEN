@@ -1,4 +1,4 @@
-import {readEvents} from './models.js'
+import {readEvents,recommendedFormat} from './models.js'
 import {tones,draw} from './art.js'
 import {sizes,planVideo} from './plan.js'
 import {configureVideo,renderVideo,updatePlan} from './video.js'
@@ -10,7 +10,7 @@ let localIssue='กำลังตรวจโมเดล กรุณารอ
 function useLocal(){return mode!==2&&!useGenerationModel()&&['local','sdxl'].includes($('engine').value)}
 function configureStill(data){
  const p=data.ref
- localFormat=p?.nativeImage?'native':p?.formats?.find(f=>f===p.target)||p?.formats?.[0]
+ localFormat=recommendedFormat(p,true)
  const missing=[!localFormat&&'H3-Image หรือ Ref2VA',!p?.textEncoder&&'Qwen3-VL INT8',!p?.imageVae&&'Image VAE'].filter(Boolean)
  localIssue=!p||p.textEncoder===undefined?p?.telaIssue||data.telaIssue||'ตรวจ Tela ไม่สำเร็จ':
    missing.length?'ยังขาด '+missing.join(' · '):''

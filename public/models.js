@@ -9,12 +9,25 @@ export function engineSummary(engine){
     'doctor '+doctorStatus[engine.doctor]].filter(Boolean).join(' · ')
 }
 
+export function recommendedFormat(profile,still=false){
+  const {formats=[],target,vramTotalMiB,vramFreeMiB,ramAvailableMiB,nativeImage}=profile||{}
+  const low=vramTotalMiB<=12288||vramFreeMiB<=10240||ramAvailableMiB<=16384
+  if(low&&formats.includes(target))return target
+  if(still&&nativeImage)return 'native'
+  return formats.includes('int8')?'int8':formats[0]
+}
+
 export function fillFormats(select,status) {
   const formats=status.formats || []
   select.replaceChildren(...formats.map(f=>new Option(formatLabels[f],f)))
   if (!formats.length) select.add(new Option('ยังไม่มีโมเดล',''))
   const saved=localStorage.getItem('aigen.format')
-  if (formats.includes(saved)) select.value=saved
+  const best=recommendedFormat(status)
+  if(best){
+    select.value=formats.includes(saved)?saved:best
+    const option=Array.from(select.options).find(o=>o.value===best)
+    option.textContent+=' · แนะนำ'
+  }
   select.onchange=()=>localStorage.setItem('aigen.format',select.value)
 }
 
