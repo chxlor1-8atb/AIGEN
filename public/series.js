@@ -1,7 +1,8 @@
+import {shotStrip} from './shot-strip.js'
 import {splitBook} from './manuscript.js'
 import {initContinuity} from './continuity.js'
 import {openSeries} from './storage.js'
-import {shotId,shotDirection,hasShotData,moveShot,setShotDirection,previewTiming} from './shot-timing.js'
+import {shotId,shotDirection,hasShotData,setShotDirection,previewTiming} from './shot-timing.js'
 import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
 import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {engineSummary,fillFormats,readEvents} from './models.js'
@@ -273,7 +274,12 @@ function writeSpeech(){
 }
 $('delivery').onchange=$('shotSpeaker').onchange=writeSpeech
 $('lineZh').oninput=$('lineTh').oninput=writeSpeech
+const strip=shotStrip(()=>({episode:ep(),shots:schedule?.shots,target:schedule?.target,
+  cast:project.cast,reference:project.reference,k:$('shotList').selectedIndex,locked:locked()}),
+  i=>{$('shotList').selectedIndex=i;showShot()},
+  i=>{$('shotList').selectedIndex=i;showShot();record(true)})
 function showShot(){
+  strip.render()
   const k=$('shotList').selectedIndex
   const size=schedule.shots.length
   $('scrubber').max=size
@@ -357,7 +363,7 @@ function update(textOnly=false){
   $('srt').disabled=$('exportShots').disabled=!!errors.length
   let remaining=0
   for(let i=0;i<schedule.shots.length;i++)if(!shotDirection(ep(),i)?.trim())remaining++
-  $('attachDirection').disabled=locked()||!ep().shotTiming?.unmatched.length||!!shotDirection(ep(),k)?.trim()
+  $('attachDirection').disabled=locked()||!ep().shotTiming?.unmatched.length||hasShotData(ep(),k)
   $('detailsCount').textContent='กำกับแล้ว '+(schedule.shots.length-remaining)+' / '+schedule.shots.length+' ช็อต · AI เติมเฉพาะช่องว่าง ครั้งละไม่เกิน 6 ช็อต'
   $('breakdown').disabled=!remaining||locked()||!!errors.length||!status.writer
   $('draft').disabled=!status.writer||locked()||!!errors.length
@@ -415,12 +421,14 @@ async function openEpisode(i){
   if(project.reference)$('avatar').src=project.reference
   else $('avatar').removeAttribute('src')
   $('shotList').selectedIndex=0
+  strip.reset()
   timeline()
   update()
 }
 
 function record(textOnly=false){
   const start=performance.now()
+  strip.render()
   timingUndo=null
   if(original)clearSource()
   if(!update(textOnly).length)persist(index)
@@ -504,6 +512,7 @@ $('attachDirection').onclick=()=>{
   ep().shotTiming.ids[k]=entry.id
   setShotDirection(ep(),k,entry.direction)
   unmatched.splice(selected,1)
+  strip.reset()
   showShot()
   record()
 }

@@ -161,6 +161,12 @@
   </fieldset>
   <small>ช่องว่างใช้ข้อความสีเทาอัตโนมัติ ตรวจใบหน้า ชุด ระดับพลัง และปมก่อนอนุมัติ</small>
   <div class="bar bottom"><b>ไทม์ไลน์ช็อต</b><button id="breakdown" disabled>AI เขียนรายช็อต</button></div>
+  <div class="stripTools">
+   <div><button id="stripBack" aria-label="ชุดก่อนหน้า">‹</button> <output id="stripCount"></output> <button id="stripNext" aria-label="ชุดถัดไป">›</button></div>
+   <div><button id="shotLeft">← ย้าย</button> <button id="shotRight">ย้าย →</button> <button id="shotUndo">ย้อนย้าย</button> <button id="shotRedo">ทำซ้ำ</button></div>
+  </div>
+  <div id="shotStrip" role="group" aria-label="การ์ดช็อต"></div>
+  <small>ภาพบนการ์ดเป็นภาพอ้างอิง ลากการ์ดไปตำแหน่งใหม่หรือใช้ปุ่มย้าย เวลาและช่วงเรื่องของแต่ละตำแหน่งคงเดิม</small>
   <div class="scrub"><output id="shotPosition"></output><input type="range" id="scrubber" aria-label="เลื่อนเลือกช็อต" min="1" step="1"></div>
   <small id="detailsCount"></small><select aria-label="ไทม์ไลน์ช็อต" id="shotList"></select>
   <label for="castShot">ตัวละครร่วมในช็อตนี้</label>

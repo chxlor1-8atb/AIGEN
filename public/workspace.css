@@ -111,3 +111,17 @@ progress,#jobs progress,input[type=checkbox]{accent-color:var(--accent)}
  .view-series .heading .row button{flex:auto}
  .mast .pages{justify-content:space-between}
 }
+.stripTools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:16px}
+.stripTools button{padding:6px 10px;font-size:13px}
+#stripCount{font:12px var(--mono);color:var(--muted);margin:0 6px}
+#shotStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
+#shotStrip button{display:grid;gap:5px;min-width:0;padding:9px;text-align:left;background:var(--well);border:1px solid var(--edge);color:var(--ink);white-space:normal}
+#shotStrip button[draggable=true]{cursor:grab}
+#shotStrip button:is([aria-pressed=true],.dropShot){border-color:var(--accent);box-shadow:inset 0 2px var(--accent)}
+#shotStrip button.dropShot{background:#422d21}
+#shotStrip img,#shotStrip em{width:100%;height:92px;object-fit:contain;background:#0d1012;border-radius:3px}
+#shotStrip em{display:grid;place-items:center;color:#65707a;font:18px var(--mono);background:repeating-linear-gradient(120deg,#161c21 0 1px,#13181c 1px 10px)}
+#shotStrip button>*{min-width:0;pointer-events:none}
+#shotStrip b,#shotStrip small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shotStrip span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.5;height:3em;overflow-wrap:anywhere}
+@media(max-width:660px){#shotStrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
