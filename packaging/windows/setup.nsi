@@ -10,22 +10,23 @@ SetCompressorDictSize 32
 !define MUI_ICON "setup-files\AIGEN.ico"
 !define MUI_UNICON "setup-files\AIGEN.ico"
 !define MUI_WELCOMEPAGE_TITLE "ติดตั้ง AIGEN Studio"
-!define MUI_WELCOMEPAGE_TEXT "สร้างซีรีส์ วางสตอรีบอร์ด และจัดคิวเรนเดอร์บนเครื่องของคุณ$\r$\n$\r$\nตัวติดตั้งจะลงโปรแกรมพร้อม Node.js และสร้างทางลัดบนเดสก์ท็อปและเมนูเริ่มสำหรับบัญชีนี้$\r$\n$\r$\nการเรนเดอร์ AI ต้องเตรียม NVIDIA CUDA, Tela, FFmpeg และโมเดล H3 เพิ่มเติม$\r$\n$\r$\nหากเปิด AIGEN อยู่ ให้ปิดก่อนติดตั้ง"
+!define MUI_WELCOMEPAGE_TEXT "สร้างซีรีส์ วางสตอรีบอร์ด และจัดคิวเรนเดอร์บนเครื่องของคุณ$\r$\n$\r$\nตัวติดตั้งจะลงโปรแกรมพร้อม Node.js และสร้างทางลัดบนเดสก์ท็อปและเมนูเริ่มสำหรับบัญชีนี้$\r$\n$\r$\nติดตั้ง Tela จาก GitHub (BUSL-1.1) ผ่านอินเทอร์เน็ตได้ในขั้นตอนถัดไป เตรียมไดรเวอร์ NVIDIA, FFmpeg และโมเดลแยก$\r$\n$\r$\nหากเปิด AIGEN อยู่ ให้ปิดก่อนติดตั้ง"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
 !define MUI_FINISHPAGE_RUN_TEXT "เปิด AIGEN Studio"
 !define MUI_FINISHPAGE_TEXT "เปิด AIGEN Studio จากทางลัดบนเดสก์ท็อปหรือเมนู Start ได้เลย ใช้ Microsoft Edge หรือ Google Chrome เพื่อแสดงหน้าต่างแอป"
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Thai"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIGENStudioPreview"
-VIProductVersion "0.1.0.4"
+VIProductVersion "0.1.0.5"
 VIAddVersionKey "ProductName" "AIGEN Studio"
 VIAddVersionKey "FileDescription" "AIGEN Studio Windows Setup"
-VIAddVersionKey "FileVersion" "0.1.0.4"
+VIAddVersionKey "FileVersion" "0.1.0.5"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -37,7 +38,8 @@ Function Launch
   SetOutPath "$INSTDIR"
   ExecShell "open" "$INSTDIR\AIGEN.exe"
 FunctionEnd
-Section
+Section "AIGEN Studio"
+  SectionIn RO
   SetOutPath "$INSTDIR"
   File /r "setup-files\*.*"
   SetOutPath "$INSTDIR"
@@ -45,13 +47,27 @@ Section
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "AIGEN Studio (Preview)"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.4"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.5"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
 SectionEnd
+Section "Tela 0.5.22 (BUSL-1.1) - ดาวน์โหลด 480–605 MB"
+  SetOutPath "$INSTDIR"
+retry:
+  DetailPrint "กำลังดาวน์โหลด ตรวจ SHA-256 และติดตั้ง Tela กรุณารอ..."
+  nsExec::ExecToLog '"$INSTDIR\runtime\node.exe" "$INSTDIR\install-tela.mjs"'
+  Pop $0
+  StrCmp $0 "0" installed
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง Tela ไม่สำเร็จ ตรวจอินเทอร์เน็ตและพื้นที่ว่างแล้วลองใหม่ หรือกดยกเลิกเพื่อใช้ AIGEN โดยข้าม Tela และเปิดตัวติดตั้งอีกครั้งภายหลัง" /SD IDCANCEL IDRETRY retry
+  Goto done
+installed:
+  DetailPrint "ติดตั้ง Tela เรียบร้อย"
+done:
+SectionEnd
 Section "Uninstall"
+  RMDir /r "$INSTDIR\runtime\tela-0.5.22"
   Delete "$DESKTOP\AIGEN Studio.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio.lnk"
   DeleteRegKey HKCU "${REGKEY}"
