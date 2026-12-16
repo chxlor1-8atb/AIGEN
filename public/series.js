@@ -261,6 +261,17 @@ $('castShot').onchange=()=>{
   record(true)
 }
 
+function writeSpeech(){
+  if(locked())return
+  const episode=ep(),key=shotId(episode,$('shotList').selectedIndex)
+  const slot=Number($('shotSpeaker').value),zh=$('lineZh').value.trim(),th=$('lineTh').value.trim()
+  episode.speech??={}
+  if(slot||zh||th)episode.speech[key]={slot,zh,th}
+  else delete episode.speech[key]
+  record(true)
+}
+$('shotSpeaker').onchange=writeSpeech
+$('lineZh').oninput=$('lineTh').oninput=writeSpeech
 function showShot(){
   const k=$('shotList').selectedIndex
   const size=schedule.shots.length
@@ -269,6 +280,13 @@ function showShot(){
   $('scrubber').value=k+1
   $('shotPosition').textContent='ช็อต '+(k+1)+' / '+size
   $('castShot').value=ep().castIds?.[shotId(ep(),k)]??''
+  const speech=ep().speech?.[shotId(ep(),k)]
+  $('speechFields').disabled=locked()
+  $('shotSpeaker').value=speech?.slot??0
+  $('lineZh').value=speech?.zh||''
+  $('lineTh').value=speech?.th||''
+  const shot=schedule.shots[k]
+  $('speechTip').textContent='แนะนำไม่เกิน '+Math.floor(Math.min(shot.frames,schedule.target-shot.start)/8)+' ตัวอักษรจีน · AI เติมช่องว่างให้ ตั้งค่าเสียงที่มีสิทธิ์ใช้ในคลังโมเดล'
   $('direction').value=shotDirection(ep(),k)||''
   showUnmatched()
   $('prompts').textContent=shotText(project,index).prompt(schedule.shots[k],k)
@@ -964,6 +982,8 @@ function renderBoard(i,queued,sourceId=null){
   const audio=generator==='tela'&&!pipeline&&$('audio').checked
   let castRefs
   const episode=project.episodes[i]
+  const lines=pipeline?episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>
+    episode.speech?.[shotId(episode,k)]||{slot:0,zh:'',th:''}):[]
   if(generator==='identity'&&episode.castIds){
     const photos=[],slots=new Map()
     const ids=episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>{
@@ -978,7 +998,7 @@ function renderBoard(i,queued,sourceId=null){
   return {...boardFor(project,i),castRefs,smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
     resolution:$('resolution').value,clarity:$('clarity').checked,deflicker:$('deflicker').checked,denoise:$('denoise').checked,audio,
-    ...(pipeline?{pipeline:true}:{}),
+    ...(pipeline?{pipeline:true,speakers:lines.map(l=>l.slot),dialogue:lines.map(({zh,th})=>({zh,th}))}:{}),
     ...(queued?{generator,series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
 }
 async function openingPicture(ratio){

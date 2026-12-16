@@ -166,6 +166,16 @@
   <label for="castShot">ตัวละครร่วมในช็อตนี้</label>
   <select id="castShot"></select>
   <small>เพิ่มโปรไฟล์ในส่วนตัวละครร่วม ภาพเสริมใช้กับคิว Ref2VA เท่านั้น</small>
+  <details>
+   <summary>เสียงและบทพูดของช็อต · คิว 5 ขั้น</summary>
+   <fieldset id="speechFields">
+    <label for="shotSpeaker">ผู้พูดหนึ่งคนต่อช็อต</label>
+    <select id="shotSpeaker"><option value="0">เสียงหลัก</option><option value="1">เสียง 1</option><option value="2">เสียง 2</option><option value="3">เสียง 3</option><option value="4">เสียง 4</option><option value="5">เสียง 5</option><option value="6">เสียง 6</option></select>
+    <label for="lineZh">บทพูดจีน</label><input id="lineZh" lang="zh" maxlength="120">
+    <label for="lineTh">คำแปลไทย</label><input id="lineTh" maxlength="300">
+    <small id="speechTip"></small>
+   </fieldset>
+  </details>
   <textarea id="direction" maxlength="180" placeholder="เพิ่มรายละเอียดการเคลื่อนไหวหรือมุมกล้องเฉพาะช็อต"></textarea>
   <div id="unmatched" hidden>
    <label for="detached">คำกำกับที่รอจับคู่</label>

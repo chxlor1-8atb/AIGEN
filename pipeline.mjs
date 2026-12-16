@@ -94,19 +94,26 @@ async function script(board,signal){
     for(let i=0;i<board.prompts.length;i+=4){
       const scenes=board.prompts.slice(i,i+4).map((prompt,k)=>{
         const s=board.schedule.shots[i+k]
-        return {prompt,maxChars:Math.floor(Math.min(s.frames,board.schedule.target-s.start)/8)}
+        return {prompt,provided:board.dialogue?.[i+k],speaker:board.speakers?.[i+k]||0,maxChars:Math.floor(Math.min(s.frames,board.schedule.target-s.start)/8)}
       })
+      if(scenes.every(s=>s.provided?.zh&&s.provided.th)){
+        lines.push(...scenes.map(s=>s.provided))
+        continue
+      }
       const res=await fetch('http://127.0.0.1:11434/api/chat',{
         method:'POST',headers:{'content-type':'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(240000)]),
         body:JSON.stringify({model:writer,...(writer.startsWith('qwen3:')?{think:false}:{}),stream:false,keep_alive:'15s',options:{num_ctx:4096,num_predict:900},
           format:{type:'object',properties:{lines:{type:'array',items:{type:'object',properties:{zh:{type:'string'},th:{type:'string'}},required:['zh','th']},minItems:scenes.length,maxItems:scenes.length}},required:['lines']},
-          messages:[{role:'system',content:'เขียนบทพูดภาษาจีน zh และคำแปลไทย th ตามลำดับช็อต ช็อตละหนึ่งประโยค จีนไม่เกิน maxChars ห้ามเพิ่มเหตุการณ์ใหม่ ตอบ JSON lines'},
+          messages:[{role:'system',content:'เขียนบทพูดภาษาจีน zh และคำแปลไทย th ตามลำดับช็อต ช็อตละหนึ่งประโยค จีนไม่เกิน maxChars ห้ามเพิ่มเหตุการณ์ใหม่ ใช้ provided ตามเดิมและแปลเพื่อเติมช่องที่ว่าง รักษาบุคลิกตาม speaker ตอบ JSON lines'},
             {role:'user',content:JSON.stringify({previous:lines.at(-1),scenes})}]})
       })
       if(!res.ok)throw Error('Ollama สร้างบทไม่ได้')
       const batch=JSON.parse((await res.json()).message.content).lines
       if(!Array.isArray(batch)||batch.length!==scenes.length||batch.some(l=>!l.zh?.trim()||!l.th?.trim()||l.zh.length>120||l.th.length>300))throw Error('บทพูดไม่ครบตามจำนวนช็อต')
-      lines.push(...batch)
+      for(const [k,line] of batch.entries()){
+        const preset=scenes[k].provided
+        lines.push({zh:preset?.zh||line.zh,th:preset?.th||line.th})
+      }
     }
     return lines
   }finally{
@@ -157,6 +164,10 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
   }
   await releaseWriter()
   await save('dialogue.json',async file=>{
+    if(board.dialogue?.every(line=>line.zh&&line.th)){
+      await writeFile(file,JSON.stringify(board.dialogue))
+      return
+    }
     progress('1/5 · เขียนบทจีนและไทย',undefined,'writer')
     await waitForGpu(signal,probe)
     await writeFile(file,JSON.stringify(await script(board,signal)))
