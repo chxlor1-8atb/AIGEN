@@ -30,7 +30,9 @@ export async function capabilities() {
   if (available && names.has('minterpolate')) smoothModes.push('motion')
   const upscale=available && names.has('scale') && names.has('setsar')
   const clarity=available && names.has('cas')
-  return {mp4,audioExport,smoothModes,upscale,clarity,...models}
+  const deflicker=available&&names.has('deflicker')
+  const denoise=available&&names.has('hqdn3d')
+  return {mp4,audioExport,smoothModes,upscale,clarity,deflicker,denoise,...models}
 }
 
 // Wait for close even on cancellation so the next job cannot overlap this process.
@@ -166,6 +168,9 @@ export async function finishEpisode(dir,schedule,smoothing,signal,progress=()=>{
   // Sharpen only the luma of source frames. Keep motion analysis at native
   // resolution so its frame buffers do not grow with the requested output.
   const filters=['trim=end_frame='+target,'settb=1/24','setpts=N']
+  // Stabilize at source cadence, before sharpening or synthesizing more frames.
+  if(picture?.deflicker)filters.push('deflicker=size=3:mode=median')
+  if(picture?.denoise)filters.push('hqdn3d=0.25:0.25:2:1.5')
   if (picture?.clarity) filters.push('cas=strength=0.2:planes=1')
   filters.push('tpad=stop_mode=clone:stop=3',interpolation[smoothing]+':fps='+outputFps)
   // Drop the padded tail before allocating enlarged frames.

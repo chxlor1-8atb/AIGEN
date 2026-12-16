@@ -841,6 +841,10 @@ function configure(data){
   const resolution=localStorage.getItem('aigen.resolution')
   $('resolution').disabled=!data.upscale
   $('resolution').value=data.upscale && ['native','hd','fullhd'].includes(resolution) ? resolution : data.upscale?'hd':'native'
+  for(const key of ['deflicker','denoise']){
+    $(key).disabled=!data[key]
+    if(!data[key])$(key).checked=false
+  }
   $('clarity').disabled=!data.clarity
   $('clarity').checked=!!data.clarity && localStorage.getItem('aigen.clarity')!=='false'
   showPicture()
@@ -973,7 +977,7 @@ function renderBoard(i,queued,sourceId=null){
   }
   return {...boardFor(project,i),castRefs,smoothing:$('smoothing').value,
     span:Number($('span').value),ram:$('ram').value,retain:!queued&&$('retain').checked,sourceId,
-    resolution:$('resolution').value,clarity:$('clarity').checked,audio,
+    resolution:$('resolution').value,clarity:$('clarity').checked,deflicker:$('deflicker').checked,denoise:$('denoise').checked,audio,
     ...(pipeline?{pipeline:true}:{}),
     ...(queued?{generator,series:project.title,episode:i+1,batch:audio?1:$('batch').value==='auto'?'auto':Number($('batch').value)}:{})}
 }

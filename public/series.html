@@ -210,6 +210,12 @@
   <small id="sizeHint"></small>
   <label class="check"><input id="clarity" type="checkbox" disabled> เพิ่มความคมเล็กน้อย</label>
   <small id="clarityHint"></small>
+  <details>
+   <summary>ความนิ่งของแสงและพื้นผิว</summary>
+   <label class="check"><input id="deflicker" type="checkbox" disabled> ลดแสงกระพริบ · 3 เฟรม</label>
+   <label class="check"><input id="denoise" type="checkbox" disabled> ลดเม็ดรบกวนข้ามเฟรม</label>
+   <small>ใช้ CPU ก่อนเพิ่มเป็น 60 fps เปิดเฉพาะเมื่อจำเป็น อาจลดรายละเอียดหรือเปลี่ยนแสงที่ตั้งใจไว้ ถ้าเลือกไม่ได้ให้ตรวจฟิลเตอร์ deflicker และ hqdn3d ใน FFmpeg</small>
+  </details>
   <label for="smoothing">ภาพเคลื่อนไหว · 60 fps ทุกตอน</label>
   <select id="smoothing">
     <option value="light">ประหยัด · ผสมเฟรม</option>

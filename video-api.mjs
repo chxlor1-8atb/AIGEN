@@ -65,9 +65,11 @@ async function readOptions(req) {
   let format = form.get('format') || 'int8'
   let board
   if (form.has('board')) {
-    const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,audio=false,
+    const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,deflicker=false,denoise=false,audio=false,
       generator='tela',castRefs,span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
+    if(typeof deflicker!=='boolean'||typeof denoise!=='boolean'||
+       (deflicker&&!status.deflicker)||(denoise&&!status.denoise))throw Error()
     if(typeof audio!=='boolean'||(audio&&(!status.audioVae||!status.audioExport)))throw Error()
     if ((resolution!=='native' && !status.upscale) || typeof clarity!=='boolean' || (clarity && !status.clarity)) throw Error()
     const schedule=episodePlan(seconds,cadence)
@@ -111,7 +113,7 @@ async function readOptions(req) {
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
+    board={...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio}}
   }
   if (plan.engine === 'tela' && !board?.generator) {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
