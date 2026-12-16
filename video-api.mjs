@@ -67,7 +67,7 @@ async function readOptions(req) {
   let board
   if (form.has('board')) {
     const {prompts,seed,shotSeeds,seconds,cadence,smoothing='light',resolution='native',clarity=false,deflicker=false,denoise=false,audio=false,
-      generator='tela',castRefs,span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
+      generator='tela',castRefs,speakers,span=90,ram='auto',retain=false,sourceId=null,episode,batch=3,previousId,series,pipeline} = JSON.parse(form.get('board'))
     episodeSize(ratio,resolution)
     if(typeof deflicker!=='boolean'||typeof denoise!=='boolean'||
        (deflicker&&!status.deflicker)||(denoise&&!status.denoise))throw Error()
@@ -85,6 +85,8 @@ async function readOptions(req) {
     if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6,'auto'].includes(batch)))throw Error()
     if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||(image&&generator!=='identity')))throw Error()
     if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
+    if(speakers!==undefined&&(!pipeline||!Array.isArray(speakers)||speakers.length!==schedule.shots.length||
+      speakers.some(n=>!Number.isInteger(n)||n<0||n>6)))throw Error()
     if(pipeline!==undefined){
       if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport)throw Error()
       const setup=await pipelineStatus(!!image||!!previousId)
@@ -114,7 +116,7 @@ async function readOptions(req) {
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio}}
+    board={...(speakers?{speakers}:{}),...(castRefs?{castRefs:{photos:castRefs.photos,ids:castRefs.ids}}:{}),...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,deflicker,denoise,audio}}
   }
   if (plan.engine === 'tela' && !board?.generator) {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()

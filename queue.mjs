@@ -1,3 +1,4 @@
+import {planVoices,snapshotVoices} from './pipeline.mjs'
 import {inspectEpisode} from './quality.mjs'
 import {monitor,endSnapshot} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
@@ -173,6 +174,10 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     const {board,format,budget}=input
     const {episode,schedule,picture,previousId,series}=board
     const seriesSeed=series?board.seed-(episode-1)*10000:undefined
+    if(board.pipeline){
+      try{input.voices=await planVoices(board)}
+      catch(err){throw failure(err.message,400)}
+    }
     const text=JSON.stringify(input),key=digest(text,image)
     return change(async()=>{
       if(previousId!==undefined){
@@ -192,6 +197,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}
       await mkdir(dir,{mode:0o700})
       try{
+        if(input.voices)await snapshotVoices(dir,input.voices)
         await writeFile(join(dir,'input.json'),text,{flush:true})
         if(image)await writeFile(join(dir,'opening.png'),image,{flush:true})
         await save(dir,job)

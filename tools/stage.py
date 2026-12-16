@@ -57,12 +57,16 @@ def voice():
     model = AutoModel(model_dir=cfg["cosyModel"], fp16=True)
     lines = json.loads((root / "dialogue.json").read_text(encoding="utf-8"))
     rate = model.sample_rate
+    voices = {v["slot"]: (v["voiceText"], str(root / f"reference-{v['slot']}.wav"))
+              for v in data.get("voices", [])}
+    speakers = board.get("speakers", [0] * len(lines))
     cues = []
     with sf.SoundFile(root / "voice.wav", "w", samplerate=rate, channels=1, subtype="PCM_16") as wav:
-        for line, shot in zip(lines, board["schedule"]["shots"], strict=True):
+        for line, shot, slot in zip(lines, board["schedule"]["shots"], speakers, strict=True):
+            text, reference = voices[slot] if voices else (cfg["voiceText"], cfg["voiceWav"])
             count = round((shot["start"] + shot["frames"]) * rate / 24) - wav.tell()
             samples = model.inference_zero_shot(line["zh"], "You are a helpful assistant.<|endofprompt|>" +
-                                                cfg["voiceText"], cfg["voiceWav"], stream=False)
+                                                text, reference, stream=False)
             speech = torch.cat([s["tts_speech"].detach().cpu().flatten() for s in samples])
             available = min(count, board["schedule"]["seconds"] * rate - wav.tell())
             if len(speech) > available:

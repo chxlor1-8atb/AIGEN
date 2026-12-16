@@ -27,15 +27,45 @@ async function stageConfig(){
   if(custom)Object.assign(config,JSON.parse(custom.replace(/^\uFEFF/,'')))
   return config
 }
-async function config(hasOpening=false){
+// Read one authorized sample at a time. Bind the queue key to the same audio
+// and transcript that will actually be used, even after replacing a library slot.
+async function getVoice(slot){
+  const source=slot===0?await stageConfig():JSON.parse(await readFile(
+    new URL('./runtime/reference/voice-'+slot+'.json',import.meta.url),'utf8'))
+  const {voiceWav,voiceText}=source
+  if(!isAbsolute(voiceWav)||!voiceText?.trim())throw Error('Missing voice')
+  const info=await stat(voiceWav)
+  if(!info.isFile()||info.size>16*1024*1024)throw Error('Invalid sample')
+  const data=await readFile(voiceWav)
+  return {slot,voiceText,digest:signature(data),data}
+}
+export async function planVoices(board){
+  const voices=[]
+  for(const slot of new Set(board.speakers||[0])){
+    try{
+      const {voiceText,digest}=await getVoice(slot)
+      voices.push({slot,voiceText,digest})
+    }catch{throw Error('ตรวจ WAV ไม่เกิน 16 MiB และข้อความของช่องเสียง '+slot+' ในคลังโมเดล')}
+  }
+  return voices
+}
+export async function snapshotVoices(dir,voices){
+  for(const {slot,digest,voiceText} of voices){
+    const current=await getVoice(slot)
+    if(current.digest!==digest||current.voiceText!==voiceText)throw Error('เสียงเปลี่ยนไป กรุณาเข้าคิวใหม่')
+    await writeFile(join(dir,'reference-'+slot+'.wav'),current.data,{flag:'wx',mode:0o600})
+  }
+}
+
+async function config(hasOpening=false,snapshot=false){
   const c=await stageConfig()
   if(!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
   const imageKeys=['imagePython','sdxl']
   const generateImage=!hasOpening&&imageKeys.some(key=>c[key])
-  for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel','voiceWav','syncRepo','syncConfig','syncCheckpoint','upscaler']){
+  for(const key of [...(generateImage?imageKeys:[]),'voicePython','syncPython','scalePython','cosyRepo','cosyModel',...(snapshot?[]:['voiceWav']),'syncRepo','syncConfig','syncCheckpoint','upscaler']){
     if(!isAbsolute(c[key]||'')||!await stat(c[key]).catch(()=>null))throw Error('ตรวจพาธ '+key+' ใน pipeline.local.json')
   }
-  if(!c.voiceText?.trim())throw Error('ต้องมีข้อความถอดเสียง voiceText')
+  if(!snapshot&&!c.voiceText?.trim())throw Error('ต้องมีข้อความถอดเสียง voiceText')
   return {...c,generateImage}
 }
 export async function pipelineStatus(hasOpening=false){
@@ -98,7 +128,7 @@ async function runStage(python,stage,dir,args,signal,notify){
 
 // Each Python invocation owns one model. execute resolves only after process close.
 export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
-  const c=await config(!!input.image||!!job['scene.png']),{board,plan}=input
+  const c=await config(!!input.image||!!job['scene.png'],!!input.voices),{board,plan}=input
   const path=name=>join(dir,name)
   // Python stages only need CUDA memory, not an installed FL2VA checkpoint.
   const probe=async()=>{
@@ -139,6 +169,9 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
     const {schedule,picture}=board
     const ff=args=>execute('ffmpeg',['-nostdin','-y','-v','error','-threads','2',...args],signal,()=>{})
     await save('voice.wav',async()=>{
+      for(const {slot,digest} of input.voices||[]){
+        if(await hashFile(path('reference-'+slot+'.wav'),signal)!==digest)throw Error('เสียงอ้างอิงในคิวเสียหาย กรุณาสร้างงานใหม่')
+      }
       await run('voice','4/5 · CosyVoice 3')
       await commit({cues:await hashFile(path('cues.json'),signal)})
     })
