@@ -1,5 +1,5 @@
 import {homedir} from 'node:os'
-import {join} from 'node:path'
+import {join,isAbsolute} from 'node:path'
 import {createHash} from 'node:crypto'
 import {createReadStream,createWriteStream} from 'node:fs'
 import {mkdir,lstat,statfs,link,unlink} from 'node:fs/promises'
@@ -13,7 +13,13 @@ const catalog=[
  ['ostris/ostris_h3_image_vae','vae','ostris_h3_image_vae_fp16.safetensors','imageVae']
 ]
 const videoVae=[base,'vae','minimax_h3_video_vae_int8_convrot.safetensors','videoVae']
+const wanRepo='Comfy-Org/Wan_2.2_ComfyUI_Repackaged'
 const packs=new Map([
+ ['wan',[
+   [wanRepo,'diffusion_models','wan2.2_ti2v_5B_fp16.safetensors'],
+   ['Comfy-Org/Wan_2.1_ComfyUI_repackaged','text_encoders','umt5_xxl_fp8_e4m3fn_scaled.safetensors'],
+   [wanRepo,'vae','wan2.2_vae.safetensors']
+ ]],
  ['image',catalog],
  ['fl',[[base,'diffusion_models',variants.int8.file,'checkpoint'],catalog[1],videoVae]],
  ['ref',[[base,'diffusion_models',refVariants.int8.file,'checkpoint'],catalog[1],videoVae]],
@@ -23,7 +29,7 @@ async function entry(path){
  try{return await lstat(path)}catch(e){if(e.code!=='ENOENT')throw e}
 }
 async function describe([repo,dir,name],root,signal){
- const path=repo.startsWith('ostris/')?name:dir+'/'+name
+ const path=repo.startsWith('ostris/')?name:(repo.startsWith('Comfy-Org/Wan_')?'split_files/':'')+dir+'/'+name
  const response=await fetch('https://huggingface.co/api/models/'+repo+'?blobs=true',
    {signal:AbortSignal.any([signal,AbortSignal.timeout(30000)])})
  if(!response.ok)throw Error('Hugging Face '+response.status+' · '+repo)
@@ -81,11 +87,24 @@ async function download(f,signal,report){
 export async function installImages(status,limit,signal,report,pack='image'){
  if(!packs.has(pack))throw Error('ไม่พบชุดโมเดล')
  const p=pack==='fl'?status:status.ref
- if(!p?.gpu)throw Error(p?.telaIssue||status.telaIssue||'ตรวจ Tela และ CUDA ก่อนติดตั้ง')
- const root=process.env.TELA_MODELS||join(homedir(),'.tela','models')
+ const wan=pack==='wan'
+ if(!wan&&!p?.gpu)throw Error(p?.telaIssue||status.telaIssue||'ตรวจ Tela และ CUDA ก่อนติดตั้ง')
+ const root=wan?(process.env.COMFYUI_MODELS||join(homedir(),'ComfyUI','models')):
+   process.env.TELA_MODELS||join(homedir(),'.tela','models')
+ if(wan&&(!isAbsolute(root)||!(await entry(root))?.isDirectory()))
+   throw Error('ไม่พบโฟลเดอร์ ComfyUI/models ในโฮม ให้ตั้ง COMFYUI_MODELS เป็นพาธเต็มของโฟลเดอร์ models แล้วเปิด AIGEN ใหม่')
  const files=[]
  for(const item of packs.get(pack)){
-   if((item[3]==='checkpoint'&&p.formats.length)||p[item[3]]||(item[3]==='nativeImage'&&p.formats.length))continue
+   if(wan){
+     const names=[item[2]]
+     if(item[1]==='text_encoders')names.push('umt5_xxl_fp16.safetensors')
+     let found=false
+     for(const name of names){
+       const existing=await entry(join(root,item[1],name))
+       if(existing?.isFile()&&existing.size>0)found=true
+     }
+     if(found)continue
+   }else if((item[3]==='checkpoint'&&p.formats.length)||p[item[3]]||(item[3]==='nativeImage'&&p.formats.length))continue
    files.push(await describe(item,root,signal))
  }
  const total=files.reduce((n,f)=>n+f.size-f.offset,0)

@@ -5,6 +5,13 @@ const message=text=>$('message').textContent=text
 let current,status={},planned=null,ready=[],locked=false
 function inventory(){
  const pack=$('pack').value
+ if(pack==='wan'){
+   $('device').textContent='ComfyUI · 127.0.0.1:8188'
+   $('inventory').textContent='Wan 2.2 TI2V 5B FP16 · UMT5 XXL · Wan VAE ลงใน COMFYUI_MODELS หรือ ComfyUI/models ในโฮม กรุณาตรวจ ComfyUI ก่อนหากใช้โฟลเดอร์ย่อย'
+   $('go').href='/index.html'
+   $('go').textContent='เปิดภาพและคลิป'
+   return
+ }
  const p=pack==='fl'?status:status.ref||{}
  const image=pack==='image'
  const models=pack==='audio'?[['Audio VAE',p.audioVae]]:[
@@ -68,7 +75,10 @@ async function run(action){
      if(e.status){
        status=e.status
        inventory()
-       if(!quote)message('ตรวจไฟล์แล้ว ดูรายการด้านบน')
+       if($('pack').value==='wan'){
+         if(!quote)message('กดตรวจ ComfyUI เพื่อดูว่าเครื่องพบไฟล์ครบหรือไม่')
+         awaitWanScan()
+       }else if(!quote)message('ตรวจไฟล์แล้ว ดูรายการด้านบน')
        finished=true
      }
      if(e.ready){
@@ -113,7 +123,7 @@ await Promise.all([components().catch(()=>{$('extras').textContent='อ่าน
  fetch('/api/status').then(r=>r.json()).then(data=>{status=data;inventory()}).catch(()=>message('ติดต่อ AIGEN ไม่สำเร็จ'))])
 if(!current)await run('writer')
 
-$('wanScan').onclick=async()=>{
+async function awaitWanScan(){
  const state=$('wanState')
  state.textContent='กำลังตรวจ ComfyUI…'
  try{
@@ -122,3 +132,5 @@ $('wanScan').onclick=async()=>{
      ' · '+(rife?'พบโหนด RIFE VFI':'ไม่พบโหนด RIFE VFI')
  }catch{state.textContent='ติดต่อ ComfyUI ไม่สำเร็จ'}
 }
+
+$('wanScan').onclick=awaitWanScan
