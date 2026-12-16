@@ -1,4 +1,4 @@
-﻿AIGEN Studio 0.1.0 Preview 14 • Windows 10/11 x64
+﻿AIGEN Studio 0.1.0 Preview 15 • Windows 10/11 x64
 
 1. ใช้ AIGEN-Setup.exe หรือแตกชุดพกพาแล้วเปิด AIGEN.exe
 2. เปิด AIGEN Studio ได้โดยตรง ต้องมี Microsoft Edge หรือ Google Chrome
@@ -13,10 +13,12 @@
 สำหรับ H3 ต้องมี NVIDIA CUDA เลือก Tela และ FFmpeg ในตัวติดตั้ง แล้วโหลดโมเดลแยกในแอป สำหรับคิว Ref2VA ให้เพิ่มภาพอ้างอิงในโครงการ
 ตัวติดตั้ง EXE ดาวน์โหลด Tela ให้ได้ในขั้นตอนเลือกส่วนประกอบ รุ่น ZIP ต้องมี Tela ใน PATH หรือกำหนด TELA_BIN
 ถ้าใช้ ComfyUI อยู่แล้ว ตั้ง COMFYUI_MODELS ให้ชี้ไปที่โฟลเดอร์โมเดล
-คู่มือและรายการไฟล์ https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/START-HERE.md
+คู่มือและรายการไฟล์ https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/START-HERE.md
 การสร้างเอนจินจากซอร์สใช้ชุด Source code ที่หน้า Releases เท่านั้น
 โหมด 5 ขั้นต้องเตรียม Python และโมเดลเพิ่ม ดู LOW-VRAM.md
 
 รุ่นทดลองยังไม่ผ่านการทดสอบ Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
 Node.js 22.24.0 x64 อยู่ใน runtime พร้อมใบอนุญาต ส่วนประกอบอื่นดู THIRD_PARTY.md และ LICENSES
 Tela ใช้ Business Source License 1.1 และ Tela Studio ใช้ MIT
+
+Preview 15 เปิดโหมด 5 ขั้นกับ Wan หรือ Ref2VA เพื่อพากย์จีนได้เมื่อเตรียมโมเดลและเสียงครบ ดาวน์โหลดซับจีน–ไทยจากการ์ดงานที่พากย์เสร็จใหม่

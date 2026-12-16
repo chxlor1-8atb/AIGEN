@@ -8,11 +8,17 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.14) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.15) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 14** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 15** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+
+### สิ่งที่เพิ่มใน Preview 15
+
+- คิวเรนเดอร์แสดงการใช้ทรัพยากรทั้งเครื่องระหว่างทำงาน ดูอุณหภูมิ GPU และพื้นที่ดิสก์ได้จากการ์ดของตอนที่กำลังสร้าง
+- เมื่อพบ CUDA OOM ระบบลองใหม่สำหรับ SDXL และ Wan โดยลดขนาดไทล์ การสร้าง Wan ในคิวสามารถแบ่งช่วงให้สั้นลงได้ [รายละเอียดและข้อจำกัด](LOW-VRAM.md)
+- เปิด **โหมด 5 ขั้น** ในคิวเพื่อใช้เสียงจีนและขยับปากกับ FL2VA, Ref2VA หรือ Wan เมื่อสร้างเสียงใหม่สำเร็จ ดาวน์โหลด **ซับจีน–ไทย SRT** จากการ์ดตอนที่เสร็จแล้ว จังหวะซับอิงช่วงที่เสียงเกินเกณฑ์ในแต่ละประโยค อาจคลาดเคลื่อนเมื่อมีเสียงรบกวนหรือเสียงพูดเบามาก งานที่ใช้เสียงที่บันทึกไว้จากรุ่นก่อนจะไม่มีเวลาซับนี้
 
 ## เลือกติดตั้งตามงาน
 
@@ -23,9 +29,9 @@
 | คงหน้าตาตัวละครข้ามตอน | Tela และ FFmpeg | ดาวน์โหลด **H3 Ref2VA** ในหน้าโมเดล เพิ่มภาพอ้างอิงในโครงการ เลือก **เอนจินเฉพาะคิวซีรีส์ → Ref2VA** แล้วเพิ่มตอนเข้าคิว |
 | สร้างซีรีส์ด้วย Wan | ComfyUI NVIDIA + RIFE และ FFmpeg | โหลด Wan ตามด้านล่าง เลือก **Wan 2.2 5B** ในคิวซีรีส์ |
 | สร้างภาพด้วย SDXL | SDXL Base FP16 + Python | เลือก SDXL ในหน้าภาพและคลิป ใช้ LoRA เสริมได้ |
-| พากย์จีนและขยับปากในคิว 5 ขั้น | Tela, FFmpeg, CosyVoice 3, LatentSync และ SPAN runtime | เตรียม Ollama, โมเดลเขียนบท, H3 FL2VA, เสียง WAV พร้อมข้อความถอดเสียง และ SPAN ONNX แล้วเปิดโหมด 5 ขั้น |
+| พากย์จีนและขยับปากในคิว 5 ขั้น | Tela หรือ ComfyUI, FFmpeg, CosyVoice 3, LatentSync และ SPAN runtime | เตรียม Ollama, โมเดลเขียนบท, โมเดลวิดีโอที่เลือก, เสียง WAV พร้อมข้อความถอดเสียง และ SPAN ONNX แล้วเปิดโหมด 5 ขั้น |
 
-**คิว Ref2VA และ Wan** ทำทีละช็อต ส่งออก MP4 60 fps ไม่มีเสียง การเลือกเอนจินนี้มีผลเมื่อเพิ่มเข้าคิวเท่านั้น Ref2VA ใช้ภาพโครงการทุกช็อตและเพิ่มเฟรมท้ายเป็นภาพเสริมเมื่อเชื่อมช็อตหรือตอน ภาพอ้างอิงช่วยลดความเพี้ยน แต่ใบหน้าและรอยต่อยังเปลี่ยนได้ ควรตรวจช็อตก่อนเผยแพร่ ระบบเลือกไฟล์ Ref2VA ตามหน่วยความจำที่ตรวจพบ [ดูเกณฑ์](LOW-VRAM.md)
+**คิว Ref2VA และ Wan** ทำทีละช็อต ส่งออก MP4 60 fps แบบไม่มีเสียงเมื่อปิดโหมด 5 ขั้น การเลือกเอนจินนี้มีผลเมื่อเพิ่มเข้าคิวเท่านั้น Ref2VA ใช้ภาพโครงการทุกช็อตและเพิ่มเฟรมท้ายเป็นภาพเสริมเมื่อเชื่อมช็อตหรือตอน ภาพอ้างอิงช่วยลดความเพี้ยน แต่ใบหน้าและรอยต่อยังเปลี่ยนได้ ควรตรวจช็อตก่อนเผยแพร่ ระบบเลือกไฟล์ Ref2VA ตามหน่วยความจำที่ตรวจพบ [ดูเกณฑ์](LOW-VRAM.md)
 
 **ไฟล์ที่เลือกเอง** ในหน้าโมเดล ใส่ลิงก์ไฟล์สาธารณะจาก Hugging Face เช่น `https://huggingface.co/OWNER/REPO/blob/main/FILE.onnx` สำหรับ SPAN x2 หรือ x4 หรือไฟล์ `.safetensors` สำหรับ LoRA ที่ใช้กับ SDXL ได้ ตรวจขนาดก่อนยืนยัน ใช้แหล่งที่เชื่อถือได้และเสียงที่มีสิทธิ์ใช้เท่านั้น การตรวจ SHA-256 ยืนยันความครบถ้วนของไฟล์ แต่ไม่ยืนยันความเข้ากันได้หรือสิทธิ์ใช้งาน
 
@@ -80,8 +86,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บได้ 12 งานต่อเครื่อง เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -97,13 +103,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.14) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.15) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.14/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.15/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 14 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 15 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 
