@@ -107,6 +107,13 @@ async function split(work,shots,plan,audio,signal){
 export async function processEpisode({job,dir,input,signal,commit,progress},{render=renderTela,inspect=modelStatus}={}){
   const {board,plan,format}=input
   const wan=board.generator==='wan'
+  const identity=board.generator==='identity'
+  const profile=async()=>{
+    const current=await inspect()
+    if(!identity)return current
+    if(!current.ref)throw Error(current.telaIssue||'ไม่พบ Ref2VA')
+    return {...current.ref,telaEngine:current.telaEngine}
+  }
   const {schedule,picture}=board
   const shots=schedule.shots
   const work=join(dir,'work')
@@ -152,17 +159,18 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       await clean(work)
       await guardSpace(dir)
       await mkdir(work)
+      if(identity)await writeFile(join(work,'identity.png'),input.identity)
       if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
-      else if(input.image)await writeFile(join(work,'source.png'),input.image)
+      else if(input.image&&(!identity||job.previousId))await writeFile(join(work,'source.png'),input.image)
       await releaseWriter()
-      const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,inspect):await inspect()
+      const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,inspect):await profile()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
-      const count=wan||repair||picture.audio||board.pipeline?1:
+      const count=wan||identity||repair||picture.audio||board.pipeline?1:
         batch==='auto'?shotBatch(info,shots,start,adaptiveCap):batch
       const end=Math.min(start+count,shots.length)
       const group=shots.slice(start,end)
-      const lastFrame=!wan&&repair&&end<shots.length
+      const lastFrame=!identity&&!wan&&repair&&end<shots.length
       if(lastFrame)await frame(clip(end),0,join(work,'end.png'),signal)
       let ram=hostBudget(plan.ram,info)
       let budget=chooseBudget(input.budget,info)
@@ -180,7 +188,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
           if(e.promptHit)promptHits++
           progress(label+' · '+e.label,budget)
         }
-        await (wan?wanShot:render)({dir:work,plan:{...plan,ram},signal,report,image:start>0||!!input.image,lastFrame,
+        await (wan?wanShot:render)({dir:work,plan:{...plan,ram},signal,report,image:start>0||(identity?!!job.previousId:!!input.image),lastFrame,
           budget,format,compactAttention:!!adaptiveCap,board:part})
       }
       const started=performance.now()
@@ -191,7 +199,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
         // Preserve the safe ceiling even if a second application just took the GPU.
         await commit({adaptiveCap:lower,oomCount:(job.oomCount||0)+1})
         signal.throwIfAborted()
-        const fresh=board.pipeline?await waitForGpu(signal,inspect):await inspect()
+        const fresh=board.pipeline?await waitForGpu(signal,inspect):await profile()
         if(fresh.telaIssue||!fresh.formats.includes(format)||(picture.audio&&!fresh.audioVae))
           throw Error('โมเดลเดิมไม่พร้อม กรุณาตรวจ Tela ก่อนทำต่อ')
         ram=hostBudget(plan.ram,fresh)

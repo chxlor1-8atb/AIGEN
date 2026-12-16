@@ -15,6 +15,7 @@ import {h3Options,renderH3,makePrompt} from './h3.mjs'
 import {convertModel,modelStatus} from './models.mjs'
 import {writerSetup,writer,draftShots,releaseWriter} from './writer.mjs'
 
+import {recommendedFormat} from './public/models.js'
 import {createQueue} from './queue.mjs'
 import {chooseBudget,fallbackBudget,hostBudget} from './memory.mjs'
 import {sourceCache,episodeFiles} from './episode-files.mjs'
@@ -79,7 +80,7 @@ async function readOptions(req) {
     if(typeof retain!=='boolean'||!['auto','16gb','24gb','32gb','48gb'].includes(ram)||
        (sourceId!==null&&(typeof sourceId!=='string'||!/^[a-f0-9-]{36}$/.test(sourceId))))throw Error()
     if(req.url==='/api/jobs'&&(!Number.isInteger(episode)||episode<1||episode>500||![1,3,6,'auto'].includes(batch)))throw Error()
-    if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||image))throw Error()
+    if(previousId!==undefined&&(req.url!=='/api/jobs'||typeof previousId!=='string'||(image&&generator!=='identity')))throw Error()
     if(series!==undefined&&(typeof series!=='string'||!series.trim()||series.length>300))throw Error()
     if(pipeline!==undefined){
       if(pipeline!==true||req.url!=='/api/jobs'||audio||!status.audioExport)throw Error()
@@ -87,7 +88,13 @@ async function readOptions(req) {
       if(!setup.configured||setup.imageIssue)throw Error()
       batch=1
     }
-    if(!['tela','wan'].includes(generator))throw Error()
+    if(!['tela','wan','identity'].includes(generator))throw Error()
+    if(generator==='identity'){
+      if(req.url!=='/api/jobs'||!image||audio||pipeline||sourceId||!status.ref||status.ref.telaIssue)throw Error()
+      format=recommendedFormat(status.ref)
+      if(!format)throw Error()
+      batch=1
+    }
     if(generator==='wan'){
       if(req.url!=='/api/jobs'||audio||pipeline||sourceId||!status.mp4)throw Error()
       batch=1
@@ -96,9 +103,9 @@ async function readOptions(req) {
     plan.span=span
     plan.ram=ram
     plan.count=windowCount(schedule,span)
-    board={...(generator==='wan'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
+    board={...(generator!=='tela'?{generator}:{}),prompts,seed,...(shotSeeds?{shotSeeds}:{}),schedule,smoothing,retain,sourceId,episode,batch,previousId,series,pipeline,picture:{ratio,resolution,clarity,audio}}
   }
-  if (plan.engine === 'tela' && board?.generator!=='wan') {
+  if (plan.engine === 'tela' && !board?.generator) {
     if (!status.formats.includes(format) || status.telaIssue || (!board && (typeof text !== 'string' || !text.trim() || text.length > 1500))) throw Error()
   } else if(plan.engine.startsWith('wan')){
     if(board||req.url!=='/api/video'||typeof text!=='string'||!text.trim()||text.length>1500)throw Error()

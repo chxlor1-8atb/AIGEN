@@ -548,22 +548,30 @@ $('retain').onchange=()=>{if(!$('retain').checked)clearSource()}
 $('span').onchange=()=>{clearSource();showWindows()}
 
 function queueUnavailable(){
+  const identity=$('generator').value==='identity'
+  $('identityHint').hidden=!identity
+  if(identity){
+    const issue=!project.reference?'เพิ่มภาพอ้างอิงตัวละครก่อนเข้าคิว':status.ref?.telaIssue??'ต้องติดตั้ง Tela และ Ref2VA'
+    $('identityHint').textContent=issue||'ใช้ภาพตัวละครเดิมทุกช็อต และใช้เฟรมก่อนหน้าเป็นภาพเสริมเมื่อมี · ไม่มีเสียง · เลือกรุ่น Ref2VA อัตโนมัติ'
+    return !!issue
+  }
   return $('generator').value==='wan'?!status.mp4:!!status.telaIssue
 }
 $('generator').onchange=()=>{showPicture();update()}
 function showPicture(){
   const wan=$('generator').value==='wan'
   $('wanQueue').hidden=!wan
-  if(wan)$('pipeline').checked=false
-  $('pipeline').disabled=wan||!status.pipeline?.configured||!status.audioExport||!!status.telaIssue
+  const solo=wan||$('generator').value==='identity'
+  if(solo)$('pipeline').checked=false
+  $('pipeline').disabled=solo||!status.pipeline?.configured||!status.audioExport||!!status.telaIssue
   const batch=$('batch')
-  const single=wan||$('audio').checked||$('pipeline').checked
+  const single=solo||$('audio').checked||$('pipeline').checked
   if(single&&!batch.disabled){
     batch.dataset.last=batch.value
     batch.value='1'
   }else if(!single&&batch.disabled)batch.value=batch.dataset.last||'auto'
   batch.disabled=single
-  $('batchHint').textContent=wan?'Wan · ครั้งละ 1 ช็อต':$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
+  $('batchHint').textContent=solo?'ครั้งละ 1 ช็อต':$('pipeline').checked?'คิวห้าขั้นบันทึกทีละช็อต':$('audio').checked?'ตอนที่มีเสียงจะบันทึกทีละช็อตเพื่อรักษาเสียงพร้อมภาพ':'ชุดใหญ่ช่วยลดการโหลดโมเดล แต่เมื่อพักกลางชุดจะต้องเริ่มชุดนั้นใหม่'
   const ratio=$('ratio').selectedIndex
   const resolution=$('resolution').value
   const names={native:'ต้นฉบับ',hd:'HD',fullhd:'Full HD'}
@@ -886,13 +894,13 @@ $('enqueueRange').onclick=()=>{
         await rangeEpisode(number-1,false)
       }
       number=start
-      const opening=!firstParent||!chain?await openingPicture(ratio):undefined
+      const opening=!firstParent||!chain||$('generator').value==='identity'?await openingPicture(ratio):undefined
       for(;number<=end;number++){
         signal.throwIfAborted()
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await enqueue({board,canvas:previousId?undefined:opening,ratio,seconds:board.cadence,signal},false)
+        const item=await enqueue({board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},false)
         sent++
         $('progress').value=100*sent/count
         previousId=chain?item.id:undefined

@@ -5,7 +5,7 @@ import {writeFile, unlink, rename} from 'node:fs/promises'
 import {join} from 'node:path'
 import {createInterface} from 'node:readline'
 
-import {variants,modelStatus} from './models.mjs'
+import {variants,refVariants,modelStatus} from './models.mjs'
 import {telaCommand} from './tela-engine.mjs'
 import {episodeSize} from './public/plan.js'
 
@@ -58,10 +58,10 @@ export function execute(cmd, args, signal, line) {
   })
 }
 
-export function telaArguments(dir,plan,image,budget,format='int8',board=false,audio=false) {
+export function telaArguments(dir,plan,image,budget,format='int8',board=false,audio=false,files=variants) {
   const {width,height,frames,span,overlap} = plan
   return [
-    'render','--checkpoint',variants[format].file,'--quant','dit='+variants[format].dit,'--quant','text=int8',
+    'render','--checkpoint',files[format].file,'--quant','dit='+files[format].dit,'--quant','text=int8',
     '--lora','none','--sampler','euler','--cfg','1.0','--shift','6/3','--steps','30',
     '--size',width+'x'+height,'--frames',String(frames),'--audio',audio?'generate':'none','--crf','14',
     '--window-frames',String(span),'--window-overlap',String(overlap),'--window-blend','pin',
@@ -73,7 +73,13 @@ export function telaArguments(dir,plan,image,budget,format='int8',board=false,au
 }
 
 export async function renderTela({dir,plan,compactAttention=false,signal,report,image,text,budget,format,board,lastFrame=false}) {
-  if (board) {
+  const identity=board?.generator==='identity'
+  if(identity){
+    const guide='Preserve the face, hairstyle and costume of the main character in <Picture 1>. '
+    const continuity=image?'Continue the scene and action from <Picture 2>. ':''
+    await writeFile(join(dir,'prompt.txt'),guide+continuity+board.prompts[0])
+    plan={...plan,frames:board.schedule.shots[0].frames}
+  }else if (board) {
     const shots = board.prompts.map((prompt,i)=>({
       prompt,frames:board.schedule.shots[i].frames,seed:board.shotSeeds?.[i]??board.seed+i,chain:i>0
     }))
@@ -85,7 +91,11 @@ export async function renderTela({dir,plan,compactAttention=false,signal,report,
   // Keep progress monotonic while reserving a separate stage for post-processing.
   const share=board ? 0.85 : 1
   const renderProgress = fraction=>({fraction:share*fraction,renderFraction:fraction})
-  const args=telaArguments(dir,plan,image,budget,format,!!board,board?.picture?.audio)
+  const args=telaArguments(dir,plan,image&&!identity,budget,format,!!board&&!identity,board?.picture?.audio,identity?refVariants:variants)
+  if(identity){
+    args.push('--seed',String(board.shotSeeds?.[0]??board.seed),'--ref',join(dir,'identity.png'))
+    if(image)args.push('--ref',join(dir,'source.png'))
+  }
   if(compactAttention)args.push('--qkv-chunk','2048')
   if(lastFrame)args.push('--last-frame',join(dir,'end.png'))
   await execute(telaCommand(),args,signal,line => {

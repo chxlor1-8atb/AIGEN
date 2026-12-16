@@ -122,6 +122,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const image=job.hasImage?await readFile(join(dir,'opening.png')):undefined
       if(digest(text,image)!==job.key)throw Error('ข้อมูลตั้งต้นเสียหาย กรุณาสร้างงานใหม่')
       const input={...JSON.parse(text),image}
+      if(input.board.generator==='identity')input.identity=image
       if(input.board.previousId!==job.previousId)throw Error('ข้อมูลตอนก่อนหน้าไม่ตรงกัน')
       if(job.openingHash){
         input.image=await readFile(join(dir,'continuation.png'))
@@ -163,7 +164,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     return change(async()=>{
       if(previousId!==undefined){
         const parent=parentOf({owner,episode,ratio:picture.ratio,previousId,series,seriesSeed})
-        if(!uuid.test(previousId)||image||!parent||!Number.isInteger(parent.endingFrame))
+        if(!uuid.test(previousId)||(image&&board.generator!=='identity')||!parent||!Number.isInteger(parent.endingFrame))
           throw failure('เลือกงานของตอนก่อนหน้าจากคิวนี้ที่มีสัดส่วนภาพเดียวกัน')
       }
       const existing=[...jobs.values()].find(j=>j.owner===owner&&j.key===key&&j.status!=='done')
@@ -172,7 +173,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const id=randomUUID(),dir=folder(id),created=Date.now()
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
-      const job={windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const job={generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}
