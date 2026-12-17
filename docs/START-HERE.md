@@ -10,7 +10,7 @@
 
 [ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) รุ่น ZIP ต้องเตรียมเอนจินและ FFmpeg แยก ส่วน EXE เลือกติดตั้ง FFmpeg, ComfyUI + RIFE และส่วนเสริม Python ได้ [เลือกตามงานและโหลดโมเดล](../README.md) ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
 
-เปิดเมนู **ส่วนเสริม** ในแอปเพื่อเลือก [Tela 0.5.22](https://github.com/sfumato-ai/tela/releases/tag/v0.5.22) และ FFmpeg สำหรับ H3 จากนั้นเปิดโปรแกรมใหม่แล้วเลือกโมเดล ดู [คู่มือ Windows](INSTALL.md)
+เปิดเมนู **ส่วนเสริม** ในแอปเพื่อเลือก [Tela 0.5.23](https://github.com/sfumato-ai/tela/releases/tag/v0.5.23) และ FFmpeg สำหรับ H3 จากนั้นเปิดโปรแกรมใหม่แล้วเลือกโมเดล ดู [คู่มือ Windows](INSTALL.md)
 
 เปิด **AIGEN Studio** จาก Start หรือ **AIGEN.exe** ในชุดพกพา ระบบใช้ Windows Forms และ WebView2 หากต้องการเข้าถึงโปรเจกต์หรือคิวในโปรไฟล์เดิม เปิด AIGEN-Browser.exe แล้วสำรอง JSON ก่อนนำเข้าในหน้าต่างใหม่ ปิดด้วย X หลังบันทึก งานเรนเดอร์ในคิวจะทำต่อ รอให้คิวว่างและปิดหน้าต่างอย่างน้อย 20 วินาทีก่อนอัปเดต ข้อมูลและกุญแจคิวแยกตามเบราว์เซอร์และโปรไฟล์
 

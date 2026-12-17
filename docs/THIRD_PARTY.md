@@ -8,7 +8,7 @@
 
 | Local directory | Pinned upstream source | Original Git tree |
 | --- | --- | --- |
-| vendor/tela | [sfumato-ai/tela](https://github.com/sfumato-ai/tela/tree/d36f9f8ae8be28302997e9f24fdbd78503377054) | `a7f4df9ae662767645da7edb7741f46c4bdaa1f8` |
+| vendor/tela | [sfumato-ai/tela](https://github.com/sfumato-ai/tela/tree/b834b2b1669332f6de59e2d8d4bc588e9e4aaf6c) | `763907a1a174cd3d10b404567f9fd7240c89065f` |
 | vendor/tela-studio | [AofAcoustic/tela-studio](https://github.com/AofAcoustic/tela-studio/tree/114183ed20d1f76c7cbc71e9aabf53928ad55aa2) | `b93a65c7e7e64d4742d7761375bf878b8b4a5b23` |
 
 These source snapshots are unmodified at import. Their upstream histories and prebuilt executables are separate. The AIGEN base is `73884e0b6953a7c585206f3caddb776fa9414009`. AIGEN adapts the Windows launcher's engine and model discovery in `src/tela-engine.mjs` under the Tela Studio MIT license. The upstream launcher and its private settings are not executed or imported. AIGEN offers its own series editor and queue. Its build script compiles the vendored Tela sources and installs the CLI, libraries, assets and notices locally. An explicit TELA_BIN overrides this build.

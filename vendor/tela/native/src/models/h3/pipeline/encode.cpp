@@ -6,6 +6,7 @@
 #include "engine/media.h"
 #include "models/common/vram.h"
 #include "models/h3/codecopsd.h"
+#include "models/h3/dit_spectral.h"
 #include "models/h3/pack.h"
 #include "models/h3/prompt_format.h"
 #include "models/h3/refmod.h"
@@ -292,17 +293,16 @@ std::vector<engine::Prompt> window_prompts(const model::Options& opts, model::Mo
   const engine::PromptBeats beats = engine::split_prompt_for_windows(prompt_sv, s.wplan, !opts.is_window_rope_global);
   const int n_win = int(s.wplan.windows.size());
   if (!beats.had_separator && prompt_sv.find("||") != std::string_view::npos) {
-    std::fprintf(stderr,
-                 "tela: warning: prompt contains `||` without surrounding whitespace; using the full prompt for all %d windows (put spaces or newlines around `||` to split beats).\n",
-                 n_win);
+    warn("prompt", std::format("contains `||` without surrounding whitespace; using the full prompt for all {} "
+                               "windows (put spaces or newlines around `||` to split beats).",
+                               n_win));
   } else if (beats.had_separator && beats.beat_count < 2) {
-    std::fprintf(stderr,
-                 "tela: warning: prompt beat separator produced only %d non-empty beat; using the full prompt for all %d windows.\n",
-                 beats.beat_count, n_win);
+    warn("prompt", std::format("beat separator produced only {} non-empty beat; using the full prompt for all {} windows.",
+                               beats.beat_count, n_win));
   } else if (beats.beat_count > 0 && beats.beat_count != n_win) {
-    std::fprintf(stderr, "tela: warning: prompt has %d beats for %d context windows (%s).\n", beats.beat_count, n_win,
-                 beats.beat_count > n_win ? "trailing beats will be dropped"
-                                          : "last beat will repeat for remaining windows");
+    warn("prompt", std::format("has {} beats for {} context windows ({}).", beats.beat_count, n_win,
+                               beats.beat_count > n_win ? "trailing beats will be dropped"
+                                                        : "last beat will repeat for remaining windows"));
   }
   const bool has_beats = beats.texts.size() == s.wplan.windows.size();
   const bool has_scoped_refs =
@@ -364,7 +364,16 @@ void encode_guide_clips(const model::Options& opts, model::Model& model, engine:
     const engine::Clip clip = engine::read_clip(spec.path, spec.max_frames, 24.0);
     if (clip.count <= 0) throw std::runtime_error("extend: video has no frames");
     const int raw_frames = spec.max_frames > 0 ? std::min(clip.count, spec.max_frames) : clip.count;
+    if (clip.width != g.width || clip.height != g.height) {
+      warn("extend", std::format("rescaling {} from {}x{} to {}x{}",
+                                 parse::utf8_from_path(spec.path.filename()), clip.width, clip.height, g.width,
+                                 g.height));
+    }
     const int snapped = engine::snap_guide_frames(raw_frames);
+    if (snapped != raw_frames) {
+      warn("extend", std::format("snapping {} from {} to {} frames (1 or 5+17k VAE grid)",
+                                 parse::utf8_from_path(spec.path.filename()), raw_frames, snapped));
+    }
     const int resolved = engine::resolve_guide_frame_index(spec.frame_index, g.frames, snapped);
     const engine::AudioMode eff_audio =
         model.weights.has_audio ? s.eff_pack.audio_mode : engine::AudioMode::none;
@@ -435,10 +444,9 @@ void pack_request_from_encoded(const model::Options& opts, model::Model& model, 
   }
   if (!s.wplan.is_windowed()) {
     if (opts.window_frames > 0) {
-      std::fprintf(stderr,
-                   "tela: --window-frames %d collapses to a single pass for this %d-frame clip (window covers the "
-                   "full clip); rendering single-pass.\n",
-                   opts.window_frames, s.geometry.frames);
+      warn("window", std::format("--window-frames {} collapses to a single pass for this {}-frame clip (window covers "
+                                 "the full clip); rendering single-pass.",
+                                 opts.window_frames, s.geometry.frames));
     }
     model::Options pack_opts = opts;
     pack_opts.pack = s.eff_pack;
@@ -447,9 +455,12 @@ void pack_request_from_encoded(const model::Options& opts, model::Model& model, 
                                  : engine::pack(*src_encoded, s.eff, s.eff_pack));
     s.request.control_latent = std::move(s.control_latent);
     s.request.control = opts.controlnet.schedule;
+    s.request.spectral = opts.spectral;
+    model::coarse::check_request(s.request);
     out.pack_ms += since_ms(mark);
     return;
   }
+  if (opts.spectral.active()) throw engine::ValidationError("spectral: is incompatible with windowed mode", "spectral");
 
   const std::vector<engine::Prompt> win_prompts = window_prompts(opts, model, codecs, s, stream, out);
   s.wpacked = engine::pack_windows(*src_encoded, s.eff, s.eff_pack, s.wplan, opts.is_window_rope_global, win_prompts);
@@ -467,16 +478,19 @@ void pack_request_from_encoded(const model::Options& opts, model::Model& model, 
                   s.wplan.windows.size(), opts.is_window_rope_global ? "global" : "local", blend_label,
                   s.window_schedule.seq_steps, steps, carry_tok, carry_f));
   if (s.wplan.auto_windowed) {
-    const double need_gb = double(s.wplan.est_single_pass_bytes) / double(std::size_t(1) << 30);
-    const double bud_gb = double(eff_budget_bytes) / double(std::size_t(1) << 30);
+    const double need_gib = double(s.wplan.est_single_pass_bytes) / double(std::size_t(1) << 30);
+    const double bud_gib = double(eff_budget_bytes) / double(std::size_t(1) << 30);
     const bool is_int4 = model.profile.precision.weights == linear::Format::int4 ||
                          model.profile.precision.weights == linear::Format::nvfp4;
-    std::fprintf(stderr,
-                 "tela: context windowing enabled (single-pass needs ~%.1f GiB > %.1f GiB VRAM budget; %zu windows of %df, blend=%s). Tip: separate per-window prompt beats with `||` (or `|`) so each window gets its own prompt.%s\n",
-                 need_gb, bud_gb, s.wplan.windows.size(), engine::window_pixel_frames(s.wplan.window_t),
-                 blend_label.c_str(),
-                 is_int4 ? " Lower --size/--frames or raise --vram-budget for single-pass."
-                         : " Consider --quant dit=w4a8 with an INT4/W4A4 checkpoint (~11.8 GB) or lower --size/--frames for single-pass.");
+    warn("context_window",
+         std::format("auto-windowing enabled (single-pass needs ~{:.1f} GiB > {:.1f} GiB VRAM budget; {} windows of "
+                     "{}f, blend={}). Tip: separate per-window prompt beats with `||` (or `|`) so each window gets "
+                     "its own prompt.{}",
+                     need_gib, bud_gib, s.wplan.windows.size(), engine::window_pixel_frames(s.wplan.window_t),
+                     blend_label,
+                     is_int4 ? " Lower --size/--frames or raise --vram-budget for single-pass."
+                             : " Consider --quant dit=w4a8 with an INT4/W4A4 checkpoint (~11.0 GiB) or lower "
+                               "--size/--frames for single-pass."));
   }
 
   const std::vector<engine::WindowPins> pins = engine::plan_window_pins(s.wplan, s.window_schedule);
@@ -585,6 +599,12 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
     }
   }
   for (const engine::GuideClipSpec& gc : opts.guide_clips) engine::check_file(gc.path, "extend");
+  if (!opts.guide_clips.empty()) {
+    // --extend canvas = clip 1
+    // unless --size/--megapixels/--canvas override
+    const engine::ClipProbe probe = engine::probe_clip(opts.guide_clips.front().path);
+    s.eff_pack.extend_width = probe.width, s.eff_pack.extend_height = probe.height;
+  }
   engine::inpaint::CanvasMedia cm;
   prepare_canvas(opts, s.eff_pack, s.eff, s.canvas, cm);
   if (s.canvas.active &&
@@ -608,6 +628,11 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
       if (s.eff_pack.pins[i] >= 0) s.keyframes.pinned.push_back(sheets[i]);
   }
   s.geometry = engine::geometry(s.eff, s.eff_pack, s.keyframes.empty() ? nullptr : &s.keyframes);
+  // inherited branch only:
+  // no other branch can claim it
+  if (s.geometry.extend_canvas_inherited)
+    log("extend", std::format("geometry source={}x{} (pass --size to override)", s.geometry.width,
+                              s.geometry.height));
   if (s.eff_pack.is_lock_video) {
     if (!model.weights.has_audio)
       throw engine::ValidationError("dub: --dub is not supported on image-only checkpoints without audio", "dub");
@@ -638,6 +663,11 @@ void resolve_inputs(const model::Options& opts, const model::Model& model, Rende
         std::format("resume-step={} must be < total steps ({})", s.eff_pack.resume_step, steps), "resume-step");
   s.wplan = plan_h3_windows(opts, model, s.geometry, s.refmod_blocks, s.eff_attn, steps, s.eff.cfg_scale,
                             !opts.dwd_adapter.empty() && !s.two_stage.active);
+  if (opts.spectral.active()) {
+    if (s.wplan.is_windowed()) throw engine::ValidationError("spectral: is incompatible with windowed mode", "spectral");
+    model::coarse::check_shape(opts.spectral, s.geometry.video_t, s.geometry.height / model::latent_pixels,
+                               s.geometry.width / model::latent_pixels, steps);
+  }
   if (!opts.controlnet.path.empty() && s.wplan.is_windowed())
     throw std::runtime_error("controlnet: this render needs context windowing, which --controlnet does not support yet; "
                              "lower --frames or --size, or raise --vram-budget");

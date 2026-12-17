@@ -12,11 +12,11 @@ const run=promisify(execFile)
 const system=join(process.env.SystemRoot,'System32')
 const root=fileURLToPath(new URL('./runtime/',import.meta.url))
 const builds={
-  cu128:[604850840,'d1a76a8dd03153e77204ad98838e58db03e4f537abde2073e8d00485f54ab1d5'],
-  cu134:[479937854,'7de7cda1ccf16f6b56bc30c4e139a428a7bb791be1f83a6e863446692374efbc']
+  cu128:[605096708,'d80e745293950080f81729f4c6e7c6f33046633016e08e7a13fc7e7b428cfce2'],
+  cu134:[480180803,'7b345092fd3275c417b1a3fb90b2b7b94cc9ca97d015395399b573aedf60bc0a']
 }
 async function install(){
-  const target=join(root,'tela-0.5.22')
+  const target=join(root,'tela-0.5.23')
   if(await stat(join(target,'bin','tela.exe')).then(s=>s.size>0).catch(()=>false))return
   const driver=await run(join(system,'nvidia-smi.exe'),['--query-gpu=driver_version','--format=csv,noheader'],
     {windowsHide:true,timeout:8000}).then(({stdout})=>parseInt(stdout,10)).catch(()=>0)
@@ -26,7 +26,7 @@ async function install(){
   try{
     const zip=join(tmp,'tela.zip')
     const out=join(tmp,'unpacked')
-    const url='https://github.com/sfumato-ai/tela/releases/download/v0.5.22/tela-windows-x86_64-'+variant+'.zip'
+    const url='https://github.com/sfumato-ai/tela/releases/download/v0.5.23/tela-windows-x86_64-'+variant+'.zip'
     const response=await fetch(url,{signal:AbortSignal.timeout(3600000)})
     if(!response.ok)throw Error('HTTP '+response.status)
     const hash=createHash('sha256')

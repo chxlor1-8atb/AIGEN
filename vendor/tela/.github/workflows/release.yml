@@ -13,6 +13,7 @@ jobs:
   build:
     name: Build (${{ matrix.os_label }} · ${{ matrix.cuda_tag }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -70,6 +71,8 @@ jobs:
             sudo apt-get -o Acquire::Retries=10 update && sudo apt-get -o Acquire::Retries=10 install -y --fix-missing \
               g++-13 gcc-13 \
               "cuda-nvcc-${{ matrix.cuda_pkg }}" \
+              "cuda-cuobjdump-${{ matrix.cuda_pkg }}" \
+              "cuda-nvdisasm-${{ matrix.cuda_pkg }}" \
               "cuda-cudart-dev-${{ matrix.cuda_pkg }}" \
               "libcublas-dev-${{ matrix.cuda_pkg }}" \
               "cuda-nvml-dev-${{ matrix.cuda_pkg }}" && break
@@ -77,12 +80,17 @@ jobs:
             sleep 15
           done
           command -v g++-13 >/dev/null
+          curl -fsSL https://github.com/ccache/ccache/releases/download/v4.10.2/ccache-4.10.2-linux-x86_64.tar.xz -o /tmp/ccache.tar.xz
+          tar -xf /tmp/ccache.tar.xz -C /tmp
+          sudo install -m 0755 /tmp/ccache-4.10.2-linux-x86_64/ccache /usr/local/bin/ccache
+          ccache --version
           "/usr/local/cuda-${{ matrix.cuda_ver }}/bin/nvcc" --version
           echo "/usr/local/cuda-${{ matrix.cuda_ver }}/bin" >> "$GITHUB_PATH"
           echo "CC=gcc-13" >> "$GITHUB_ENV"
           echo "CXX=g++-13" >> "$GITHUB_ENV"
           echo "CUDAHOSTCXX=g++-13" >> "$GITHUB_ENV"
           echo "CUDACXX=/usr/local/cuda-${{ matrix.cuda_ver }}/bin/nvcc" >> "$GITHUB_ENV"
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime,locale" >> "$GITHUB_ENV"
 
       - name: Install Windows CUDA ${{ matrix.cuda_ver }} Toolkit
         if: runner.os == 'Windows'
@@ -134,8 +142,22 @@ jobs:
         with:
           arch: x64
 
-      - name: Build CodecOPSD codec gazer (patched FFmpeg 5.1, Linux only)
+      - name: Restore ccache (${{ matrix.os_label }} · ${{ matrix.cuda_tag }})
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: release-${{ matrix.os_label }}-${{ matrix.cuda_tag }}-sm86-89-120
+          max-size: 4G
+
+      - name: Cache CodecOPSD codec gazer (patched FFmpeg 5.1, Linux only)
         if: runner.os == 'Linux'
+        id: cache-codec-gazer
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/codec_gazer
+          key: codec-gazer-ubuntu2204-${{ env.CC }}-${{ hashFiles('scripts/build_codec_gazer.sh', 'native/third_party/ffmpeg_gazer/ffmpeg-5.1.patch') }}
+
+      - name: Build CodecOPSD codec gazer (cache miss, Linux only)
+        if: runner.os == 'Linux' && steps.cache-codec-gazer.outputs.cache-hit != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -143,6 +165,8 @@ jobs:
 
       - name: Configure CMake (fatbin sm_86;sm_89;sm_120)
         shell: bash
+        env:
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime,locale
         run: |
           set -euo pipefail
           EXTRA_FLAGS=()
@@ -156,26 +180,45 @@ jobs:
             EXTRA_FLAGS+=(
               -DCMAKE_C_COMPILER=cl
               -DCMAKE_CXX_COMPILER=cl
+              -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
             )
           fi
           cmake -S native -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CUDA_ARCHITECTURES="86;89;120" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CUDA_COMPILER_LAUNCHER=ccache \
             -DTELA_TESTS=ON \
             ${EXTRA_FLAGS[@]+"${EXTRA_FLAGS[@]}"}
 
-      - name: Build binaries, shared libraries, and CPU tests
+      - name: Build shipped binaries, shared libraries, and CPU tests
+        shell: bash
+        env:
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime,locale
+        run: |
+          set -euo pipefail
+          mapfile -t cpu_targets < <(ctest --test-dir build -L cpu -N | tr -d '\r' | awk '/#[0-9]+:/{print "test_" $3}')
+          cmake --build build --parallel --target tela tela_w4a4 tela-cli tela-validate tela-bench "${cpu_targets[@]}"
+
+      - name: Static SASS register spill audit (${{ matrix.cuda_tag }})
+        if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
-          cmake --build build --parallel
+          baseline="scripts/spills_baseline_${{ matrix.cuda_tag }}.json"
+          if [[ ! -f "$baseline" ]]; then
+            baseline="scripts/spills_baseline.json"
+          fi
+          python3 scripts/check_spills.py build --strict-hot --baseline "$baseline" --json build/spills.json
 
-      - name: Run CPU unit tests (engine_codecopsd must exercise the codec gazer on Linux)
+      - name: Run CPU unit tests (zero skips allowed; codec gazer required on Linux)
         shell: bash
         run: |
           set -euo pipefail
           if [[ "${RUNNER_OS}" == "Linux" ]]; then export H3_REQUIRE_CODEC_GAZER=1; fi
-          ctest --test-dir build --output-on-failure -L cpu
+          PY=$(command -v python3 || command -v python)
+          "$PY" scripts/premerge_gate.py --step ctest-cpu --build build
 
       - name: Install and verify portable Linux artifacts (${{ matrix.cuda_tag }})
         if: runner.os == 'Linux'
@@ -221,10 +264,12 @@ jobs:
             echo "ERROR: expected l2_hints=${{ matrix.l2_hints }} in tela doctor --json" >&2
             exit 1
           fi
-          if readelf -V ./stage/bin/tela | grep -q "GLIBCXX_3.4.3[1-9]"; then
-            echo "ERROR: tela binary leaks newer GLIBCXX symbols" >&2
-            exit 1
-          fi
+          for elf in ./stage/bin/tela ./stage/lib/libtela.so ./stage/lib/libtela_w4a4.so; do
+            if readelf -V "$elf" | grep -q "GLIBCXX_3.4.3[1-9]"; then
+              echo "ERROR: $elf leaks newer GLIBCXX symbols" >&2
+              exit 1
+            fi
+          done
           mkdir -p dist
           cp -L ./stage/lib/libtela_w4a4.so "dist/libtela_w4a4-linux-x86_64-${{ matrix.cuda_tag }}.so"
           rm -f ./stage/lib/libtela_w4a4.so
@@ -271,6 +316,7 @@ jobs:
     name: Package SHA256SUMS & Publish Release
     needs: build
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4

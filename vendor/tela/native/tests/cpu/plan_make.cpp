@@ -1,5 +1,6 @@
 #include "check.h"
 #include "core/math.h"
+#include "core/os.h"
 #include "kernels/attn/attn.h"
 #include "kernels/attn/phases.h"
 #include "kernels/attn/spark/reblock.h"
@@ -9,7 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <numeric>
 #include <string>
 #include <vector>
@@ -237,8 +240,13 @@ void test_plan_spark_range() {
                                   make_lay(attn::k_spark_max_rows, 64),
                                   make_lay(attn::k_spark_max_rows + 64, 0)}) {
     const plan::Position at{0, 6, 0, k_blocks, &lay};
-    check::require(plan::is_dense_step(spark, at),
-                   "Spark must fall back to dense at rows=" + std::to_string(lay.rows));
+    bool dense = false;
+    const std::string logged = check::capture_stderr(
+        std::filesystem::temp_directory_path() / ("tela_plan_make_" + std::to_string(os::process_id()) + ".log"),
+        [&] { dense = plan::is_dense_step(spark, at); });
+    check::require(logged.find("spark_fallback") == std::string::npos,
+                   "is_dense_step must not emit duplicate spark_fallback log: " + logged);
+    check::require(dense, "Spark must fall back to dense at rows=" + std::to_string(lay.rows));
     check::require(plan::scratch_bytes(spark, lay, heads) == 0, "dense fallback needs zero spark scratch");
     check::require(plan::state_bytes(spark, lay, k_dims) == plan::dense_state_bytes(lay, heads),
                    "dense fallback needs only dense state");
@@ -697,6 +705,23 @@ int main() {
       const plan::SparkOrder ord = plan::spark::order(layout);
       check::require(ord.sparse_rows == 640 && ord.rows.size() == 1024, "spark::order sizes");
       check::require(ord.rows[0] == 128 && ord.rows[639] == 767 && ord.rows[640] == 0, "spark::order layout");
+
+      plan::Settings adapt;
+      check::require(plan::set(adapt, "step-cache", "reuse", 50) && adapt.reuse_adaptive, "adaptive setup");
+      const plan::Position step1{1, 6, 0, 50, &layout};
+      const plan::Position step2{2, 6, 0, 50, &layout};
+      check::require(plan::effective_reuse_depth(adapt, step1, 36, true) == 24,
+                     "adaptive step 1 with boundaries uses nominal depth 24");
+      check::require(plan::effective_reuse_depth(adapt, step1, 36, false) == 36,
+                     "adaptive step 1 without boundaries promotes to cached eff_max=36");
+      check::require(plan::effective_reuse_depth(adapt, step2, 36, true) == 30,
+                     "adaptive step 2 with boundaries uses nominal depth 30");
+      check::require(plan::effective_reuse_depth(adapt, step2, 36, false) == 36,
+                     "adaptive step 2 without boundaries promotes to cached eff_max=36");
+      check::require(plan::effective_reuse_depth(adapt, step1, 20, false) == 20,
+                     "adaptive step 1 clamps promotion to cached_blocks=20");
+      check::require(plan::effective_reuse_depth(adapt, step1, 0, false) == 0,
+                     "cached_blocks=0 yields depth 0");
     }
   });
 }

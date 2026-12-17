@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('../',import.meta.url))
 const runtime=join(root,'runtime')
 const packages=new Map([
-  ['tela',['tela-0.5.22/bin/tela.exe']],
+  ['tela',['tela-0.5.23/bin/tela.exe']],
   ['ffmpeg',['ffmpeg/bin/ffmpeg.exe','ffmpeg/bin/ffprobe.exe']],
   ['ollama',[join(process.env.LOCALAPPDATA||root,'Programs','Ollama','ollama.exe')]],
   ['comfy',['comfy/ComfyUI/main.py','comfy/python_embeded/python.exe']],

@@ -2,6 +2,7 @@
 #include "models/h3/pipeline/internal.h"
 
 #include "core/check.h"
+#include "core/fetch.h"
 #include "core/log.h"
 #include "core/os.h"
 #include "core/parse.h"
@@ -10,14 +11,16 @@
 #include "engine/banner.h"
 #include "engine/media.h"
 #include "engine/options.h"
+#include "kernels/common/l2.h"
 #include "lora/lora.h"
 #include "models/common/sampler.h"
 #include "models/common/vram.h"
 #include "models/h3/adaln_prune.h"
 #include "models/h3/controlnet.h"
 #include "models/h3/dit_graph.h"
+#include "models/h3/dit_spectral.h"
 #include "models/h3/dwd_head.h"
-#include "models/h3/hessian_h3.h"
+#include "models/h3/hessian.h"
 #include "models/h3/latent_upscaler.h"
 #include "models/h3/lora_policy.h"
 #include "models/h3/ref_lora.h"
@@ -66,11 +69,6 @@ struct ConfigureStage {
   std::optional<engine::Cache> next_cache;
   std::optional<std::unique_ptr<model::ControlNet>> next_controlnet;
 };
-
-void write_text(const std::string& text) {
-  const std::string line = text + "\n";
-  std::fwrite(line.data(), 1, line.size(), stderr);
-}
 
 std::string meta_quant_name(const gpu::Precision& p) {
   return p.weights == linear::Format::int8 ? "int8" : parse::ascii_lower(model::quant_label(p));
@@ -123,6 +121,7 @@ std::string identity_of(const model::Options& o) {
   if (o.is_vae_encode_int8) id += "|vae_enc_int8=1";
   if (o.vae_decode_precision == vae::DecodePrecision::int4) id += "|vae_dec=int4";
   else if (o.vae_decode_precision == vae::DecodePrecision::int8_bf16) id += "|vae_dec=int8_bf16";
+  else if (o.vae_decode_precision == vae::DecodePrecision::fp16) id += "|vae_dec=fp16";
   static constexpr const char* k_text_tags[] = {"", "|text_int4=1", "|text=w4a8", "|text=nvfp4", "|text=nvfp4a8", "|text=bf16"};
   id += k_text_tags[static_cast<std::size_t>(o.text_precision)];
   if (!o.plato_key.empty()) id += "|plato_key=" + o.plato_key.string();
@@ -185,6 +184,14 @@ void check_files(const model::Options& opts, bool check_render_inputs = false) {
     engine::check_file(opts.latent_upscaler.checkpoint, "latent_upscaler");
     model::LatentUpscaler::probe(opts.latent_upscaler.checkpoint);
   }
+  if ((opts.preview_vae.mode == engine::PreviewVaeMode::required ||
+       opts.preview_vae.mode == engine::PreviewVaeMode::explicit_path) &&
+      !opts.preview_vae.path.empty()) {
+    engine::check_file(opts.preview_vae.path, "preview");
+    if (!tae::Decoder::is_taeh3_file(opts.preview_vae.path))
+      throw engine::ValidationError(
+          "preview: " + parse::utf8_from_path(opts.preview_vae.path) + " is not a valid TAEH3 checkpoint", "preview");
+  }
   if (!opts.plato_key.empty()) engine::check_file(opts.plato_key, "PlatoKey");
   check_control_options(opts, check_render_inputs);
   if (!check_render_inputs) return;
@@ -200,7 +207,9 @@ model::W4A4LoadOptions make_w4a4_opts(const model::Options& o, const fs::path& o
                                       model::CalibrateProgress on_cal = {}) {
   return {.act_scales = o.act_scales, .hessians_dir = o.hessians, .adapter_overlay = overlay,
           .explicit_models_dir = o.has_explicit_models ? o.models : fs::path{}, .spill_dir = o.spill_dir,
-          .vram_budget = o.vram_budget_bytes, .nvfp4_hadamard = o.is_nvfp4_hadamard, .on_calibrate = std::move(on_cal),
+          .vram_budget = o.vram_budget_bytes, .force_host_refiner = o.force_host_refiner,
+          .nvfp4_hadamard = o.is_nvfp4_hadamard, .av_lambda = o.av_lambda.value_or(-1.f),
+          .keep_int8_blocks_mask = o.keep_int8_blocks_mask, .on_calibrate = std::move(on_cal),
           .dial_condition_bias = o.dial_condition_bias};
 }
 
@@ -233,7 +242,8 @@ void build_default_knots(model::Options& options, const char* head_source = null
   }
 }
 
-model::Options resolve_options(model::Options options, bool query_gpu = true, bool emit_log = true) {
+model::Options resolve_options(model::Options options, bool query_gpu = true, bool emit_log = true,
+                               bool allow_preview_download = false) {
   engine::apply_env_defaults(options);
   const auto roots = parse::model_search_roots(options.has_explicit_models ? options.models : fs::path{});
   const bool has_fp4 = query_gpu ? gpu::has_fp4_device(options.device) : false;
@@ -244,22 +254,10 @@ model::Options resolve_options(model::Options options, bool query_gpu = true, bo
                                  ? "remake mode requires an explicit --checkpoint (e.g. viggle_remake_swap_*)"
                                  : "the checkpoint is not set (--checkpoint, or a preset that names it)");
   options.checkpoint = parse::resolve_model(options.checkpoint, "diffusion_models", roots, "checkpoint", true, emit_log);
-  if (!options.has_explicit_text_encoder) {
-    if (!options.has_explicit_text_precision) {
-      options.text_encoder = model::find_default_text_encoder(roots, has_fp4);
-    } else if (text_encoder::is_nvfp4_precision(options.text_precision)) {
-      std::error_code ec;
-      if (!fs::is_regular_file(parse::resolve_model(options.text_encoder, "text_encoders", roots, "text_encoder", false, false), ec)) {
-        const fs::path awq = parse::resolve_model(model::k_text_nvfp4_awq_file, "text_encoders", roots, "text_encoder", false, false);
-        if (fs::is_regular_file(awq, ec)) options.text_encoder = awq;
-      }
-    }
-  }
-  options.text_encoder = parse::resolve_model(options.text_encoder, "text_encoders", roots, "text_encoder", false, emit_log);
-  options.text_precision = model::resolve_text_precision(options, has_fp4);
+  model::resolve_text_encoder(options, roots, has_fp4, emit_log);
   if (!options.plato_key.empty())
     options.plato_key = parse::resolve_model(options.plato_key, "plato_keys", roots, "plato_key", true, emit_log);
-  model::resolve_vae_paths(options, roots, true, emit_log);
+  model::resolve_vae_paths(options, roots, true, emit_log, allow_preview_download);
   if (!options.tokenizer.empty())
     options.tokenizer = parse::resolve_model(options.tokenizer, "text_encoders", roots, "tokenizer", true, emit_log);
   if (!options.dwd_adapter.empty()) {
@@ -341,7 +339,7 @@ void clear_model_state(model::Model& model, bool release_va) noexcept {
   if (release_va) model.branch_heap.release_va(), model.heap.release_va();
   else model.branch_heap.reset_nothrow(), model.heap.reset_nothrow();
   model.ref_lora.reset(), model.refiner_pinned.reset(), model.controlnet.reset();
-  model.stream_pieces = {}, model.weights = {}, model.buffers = {}, model.resident_blocks = 0;
+  model.stream_pieces = {}, model.weights.reset(), model.buffers = {}, model.resident_blocks = 0;
 }
 
 std::size_t mapped_vram_bytes(const model::Model& model) noexcept {
@@ -375,10 +373,10 @@ void warn_multistage_sampler_compat(const model::Options& opts, const model::Wei
   const std::string_view name = parse::name_of(model::sampler_names, opts.pack.sampler);
   if (weights.head.kind != model::HeadKind::plain) {
     const char* head_label = weights.head.kind == model::HeadKind::pdd ? "PDD" : "AnyFlow 2.0 / horizon-basis";
-    write_text(std::format(
-        "tela: warning: --sampler {} is a 2-stage RK solver (2 NFEs/step) paired with a single-stage {} head; "
-        "prefer --sampler euler or --sampler lcm unless explicitly testing.",
-        name, head_label));
+    warn("", std::format(
+                 "--sampler {} is a 2-stage RK solver (2 NFEs/step) paired with a single-stage {} head; "
+                 "prefer --sampler euler or --sampler lcm unless explicitly testing.",
+                 name, head_label));
     return;
   }
   static constexpr std::string_view k_single_stage_tags[] = {"turbo", "distill", "piflow", "pi_flow", "pi-flow",
@@ -388,10 +386,10 @@ void warn_multistage_sampler_compat(const model::Options& opts, const model::Wei
     const std::string fname = parse::ascii_lower(lf.path.filename().string());
     for (const std::string_view tag : k_single_stage_tags) {
       if (fname.find(tag) != std::string::npos) {
-        write_text(std::format(
-            "tela: warning: --sampler {} is a 2-stage RK solver (2 NFEs/step) paired with single-stage distilled/turbo "
-            "LoRA {}; prefer --sampler euler or --sampler lcm unless explicitly testing.",
-            name, lf.path.filename().string()));
+        warn("", std::format(
+                     "--sampler {} is a 2-stage RK solver (2 NFEs/step) paired with single-stage distilled/turbo "
+                     "LoRA {}; prefer --sampler euler or --sampler lcm unless explicitly testing.",
+                     name, lf.path.filename().string()));
         return;
       }
     }
@@ -406,9 +404,9 @@ void log_head_config(const ConfigurePlan& plan, const model::Options& opts, cons
                            opts.pack.audio_mode == engine::AudioMode::none ? "none" : "on",
                            opts.image_vae.empty() ? "off" : opts.image_vae.filename().string()));
     if (!weights.has_audio && opts.image_vae.empty() && !opts.has_explicit_image_vae)
-      write_text("tela: hint: no 2D Image VAE found in models/vae/ (falling back to 3D video VAE); "
-                 "download minimax_h3_image_vae_fp16.safetensors from Comfy-Org/MiniMax-H3-Image "
-                 "(vae/minimax_h3_image_vae_fp16.safetensors)");
+      notice("tela: hint: no 2D Image VAE found in models/vae/ (falling back to 3D video VAE); "
+             "download minimax_h3_image_vae_fp16.safetensors from Comfy-Org/MiniMax-H3-Image "
+             "(vae/minimax_h3_image_vae_fp16.safetensors)");
   } else if (weights.head.kind == model::HeadKind::horizon_basis &&
              (plan.reloads_weights() || plan.weights == WeightAction::rebranch)) {
     log("anyflow2", std::format("active config: steps={} sampler={} cfg={:.1f} shift={:g}/{:g} final_step={:g}",
@@ -455,6 +453,31 @@ void attach_dit_progress(model::Model& model, RenderState& s, model::Progress& d
     tela_progress_event ev = r->base;
     ev.stage = TELA_STAGE_STEP_X0, ev.step = step, ev.steps = steps_, ev.video_t = vt, ev.video_h = vh, ev.video_w = vw;
     ev.stage_ms = step_ms, ev.denoised = denoised, ev.is_device = is_device ? 1 : 0, ev.cuda_stream = st;
+    if (!r->tae && r->try_upgrade_tae) {
+      r->tae = r->try_upgrade_tae(r->upgrade_ctx);
+      if (r->tae) r->try_upgrade_tae = nullptr;
+    }
+    if (r->tae && denoised && vt > 0 && vh > 0 && vw > 0) {
+      try {
+        const tae::DecodeOptions opts{.allow_cuda_graph = r->tae_allow_graph, .max_vram_bytes = r->tae_vram_budget};
+        const tae::VideoResult vr = r->tae->decode_video(denoised, is_device, vt, vh, vw, r->tae_fps, st, opts);
+        if (vr.rgb && vr.frame_count > 0 && vr.width > 0 && vr.height > 0) {
+          const int mid = vr.frame_count / 2;
+          const std::size_t fbytes = std::size_t(vr.width) * std::size_t(vr.height) * 3;
+          ev.decoded_rgb = vr.rgb + std::size_t(mid) * fbytes;
+          ev.decoded_w = vr.width, ev.decoded_h = vr.height;
+          if (r->tae_view)
+            *r->tae_view = {.rgb = vr.rgb, .frame_count = vr.frame_count, .width = vr.width,
+                            .height = vr.height, .fps = vr.fps};
+        }
+      } catch (const std::exception& err) {
+        log("preview", std::format("disabling TAE preview for this render: {}", err.what()));
+        if (st) gpu::drain_teardown(st);
+        if (r->tae_view) *r->tae_view = {};
+        r->tae->release_gpu();
+        r->tae = nullptr;
+      }
+    }
     r->fn(r->ctx, &ev);
   };
   model.progress = &dit_progress;
@@ -475,9 +498,18 @@ void emit_summary(const model::Model& model, const tela_inputs& in, RenderState&
                           .megapixels = double(s.request.video_h) * 16 * s.request.video_w * 16 / (1024.0 * 1024.0),
                           .total_s = total_ms / 1000.0, .dit_s = dit_ms / 1000.0, .frames = frames};
   if (!in.request) line.encode_s = out.encode_ms / 1000.0, line.decode_s = out.decode_ms / 1000.0, line.vae = decoded.vae_label;
-  write_text(engine::render_line(line));
-  perf::state().emit(model::block_count - model.resident_blocks, model::block_count,
-                     in.request ? 0.0 : out.encode_ms, dit_ms, in.request ? 0.0 : out.decode_ms, total_ms);
+  notice(engine::render_line(line));
+  perf::state().emit({
+      .streamed_blocks = model::block_count - model.resident_blocks,
+      .total_blocks = model::block_count,
+      .cc = model.profile.facts.cc,
+      .enc_ms = in.request ? 0.0 : out.encode_ms,
+      .dit_ms = dit_ms,
+      .vae_ms = in.request ? 0.0 : out.decode_ms,
+      .total_ms = total_ms,
+      .load_ms = out.restore_ms,
+      .peak_vram_bytes = out.peak_bytes,
+  });
 }
 
 class H3Pipeline final : public engine::Pipeline {
@@ -501,7 +533,8 @@ class H3Pipeline final : public engine::Pipeline {
             .supports_audio = has_audio,
             .supports_controlnet = has_audio,
             .supports_dials = true,
-            .supports_prompt_refs = true};
+            .supports_prompt_refs = true,
+            .supports_spectral_trace = true};
   }
 
   engine::RenderMeta meta() const override {
@@ -513,7 +546,7 @@ class H3Pipeline final : public engine::Pipeline {
   void configure(const engine::Options& common, const gpu::Profile&, cudaStream_t stream, tela_progress_fn fn,
                  void* ctx) override {
     const auto start = Clock::now();
-    model::Options next = resolve_options(model::parse(common, false));
+    model::Options next = resolve_options(model::parse(common, false), true, true, true);
     const gpu::Profile profile = model::pick_profile(gpu::read(next.device), next);
     if (!next.controlnet.path.empty() && profile.precision.weights != linear::Format::int8 &&
         profile.precision.weights != linear::Format::bf16)
@@ -578,6 +611,8 @@ class H3Pipeline final : public engine::Pipeline {
     build_default_knots(stage.next_options, head_src);
     log_head_config(plan, stage.next_options, model_.weights);
     warn_multistage_sampler_compat(stage.next_options, model_.weights);
+    if (const std::string msg = model::low_step_no_lora_warning(stage.next_options, model_.weights.head); !msg.empty())
+      warn("", msg);
     if (plan.reset_cache) stage.next_cache.emplace(identity_of(stage.next_options));
     stage_codecs(plan, stage, stream);
 
@@ -610,18 +645,26 @@ class H3Pipeline final : public engine::Pipeline {
       b.is_spark = s.eff_attn.variant == plan::Variant::spark ? 1 : 0, b.spark_topk = s.eff_attn.topk;
       b.cc = model_.profile.facts.cc, b.gpu_name = gpu_name_.c_str(), b.quant = model::quant_label(model_.profile.precision);
       b.vram_budget = options_.vram_budget_bytes, b.encode_ms = b.dit_ms = b.decode_ms = -1.0, b.cuda_stream = stream;
+      preview_tae_view_ = {};
+      start_auto_preview_fetch(s.relay.fn != nullptr, s.eff_pack.is_lock_video);
     }
+    ScopeGuard cancel_preview_fetch{[&] {
+      if (cancel_flag_ && cancel_flag_->load(std::memory_order_acquire)) preview_fetch_.reset();
+    }};
 
     {
       perf::Range nvtx_encode("encode");
       if (s.eff.request) {
         s.request = engine::request::read(s.eff.request);
+        s.request.spectral = options_.spectral;
+        model::coarse::check_request(s.request);
         s.name = parse::utf8_from_path(parse::path_from_utf8(s.eff.request).parent_path().filename());
       } else {
         models::h3::resolve_inputs(options_, model_, s);
         engine::Codecs& codecs = ensure_codecs(stream);
         stop_text_prefault();
         models::h3::run_conditioning_and_pack(options_, model_, codecs, cache_, stream, s, out);
+        s.dit_peak_bytes = std::max(s.dit_peak_bytes, engine::current_vram_used_bytes(options_.device));
       }
     }
 
@@ -658,7 +701,7 @@ class H3Pipeline final : public engine::Pipeline {
     engine::Decoded decoded;
     if (!in.request && !skip_decode) decoded = decode_outputs(s, dit_result, stream, out);
 
-    out.peak_bytes = std::max(s.dit_peak_bytes, mapped_vram_bytes(model_));
+    out.peak_bytes = std::max({s.dit_peak_bytes, mapped_vram_bytes(model_), engine::current_vram_used_bytes(options_.device)});
     if (!options_.is_oneshot && model_.profile.residency == gpu::Residency::park) park_heaps(model_, stream);
 
     out.frames = std::move(decoded.frames), out.frame_count = decoded.frame_count;
@@ -690,8 +733,12 @@ class H3Pipeline final : public engine::Pipeline {
     model_.graph_cache.reset();
     park_heaps(model_, stream);
     codecs_.reset();
+    preview_tae_view_ = {};
+    if (preview_tae_) preview_tae_->release_gpu();
     if (stream) gpu::sync_setup(stream);
   }
+
+  engine::PreviewFramesView preview_frames() const noexcept override { return preview_tae_view_; }
 
   void release_vram(cudaStream_t stream) noexcept override { release_resources(stream); }
 
@@ -707,9 +754,10 @@ class H3Pipeline final : public engine::Pipeline {
       st.has_aux_stages = true;
       st.preload_requested = options_.is_preload_codecs;
       st.aux_tier = os::HostTier::disk;
-      st.degraded_reason = options_.is_preload_codecs ? "" : "preload_disabled";
+      st.degraded_reason = (options_.is_preload_codecs || options_.is_oneshot) ? "" : "preload_disabled";
     }
     st.host_resident_bytes += model_.heap.host_shadow_bytes() + model_.branch_heap.host_shadow_bytes() +
+                              (model_.refiner_pinned ? model_.refiner_pinned->size() : 0) +
                               (model_.controlnet ? model_.controlnet->heap.host_shadow_bytes() : 0);
     st.spill_bytes += model_.heap.spill_bytes() + model_.branch_heap.spill_bytes() +
                       (model_.controlnet ? model_.controlnet->heap.spill_bytes() : 0);
@@ -734,6 +782,10 @@ class H3Pipeline final : public engine::Pipeline {
     stop_text_prefault();
     if (stream) gpu::drain_teardown(stream);
     cache_ = engine::Cache{}, codecs_.reset();
+    preview_fetch_.reset();
+    preview_tae_view_ = {};
+    preview_tae_.reset();
+    preview_tae_failed_ = false;
     clear_model_state(model_, true);
     is_ready_ = false;
   }
@@ -776,17 +828,16 @@ class H3Pipeline final : public engine::Pipeline {
     return vram::sat_sub(dit_est, vram_avail);
   }
 
-  engine::CodecPaths codec_paths_for(const model::Options& opts, bool preload) const {
+  engine::CodecPaths codec_paths_for(const model::Options& opts) const {
     engine::CodecPaths paths = model::make_codec_paths(opts);
-    paths.is_preload_codecs = preload;
     paths.peer_host_need_bytes = dit_peer_host_need(opts);
     return paths;
   }
 
   engine::Codecs& ensure_codecs(cudaStream_t stream = nullptr) {
     if (!codecs_) {
-      const engine::CodecPaths paths = codec_paths_for(options_, options_.is_preload_codecs);
-      if (options_.is_preload_codecs && stream && engine::Codecs::host_fits_codecs(paths))
+      const engine::CodecPaths paths = codec_paths_for(options_);
+      if (options_.is_preload_codecs && !options_.is_oneshot && stream && engine::Codecs::host_fits_codecs(paths))
         models::h3::ensure_vram(model_, options_.device, options_.vram_budget_bytes, stream,
                                 engine::k_codec_preload_vram_bytes, std::size_t(512) << 20, "preload_codecs");
       codecs_ = std::make_unique<engine::Codecs>(paths);
@@ -859,16 +910,17 @@ class H3Pipeline final : public engine::Pipeline {
     const model::Options& next = stage.next_options;
     if (plan.codecs == CodecAction::reset) codecs_.reset();
     const bool preload = next.is_preload_codecs;
-    const engine::CodecPaths paths = codec_paths_for(next, preload);
-    const bool want_new = preload && (plan.codecs == CodecAction::reset ||
-                                      (plan.codecs == CodecAction::reconfigure_preload && !codecs_) ||
-                                      (plan.codecs == CodecAction::keep && (plan.first_configure || (plan.reloads_weights() && !codecs_))));
-    if (preload && stream && (want_new || plan.codecs == CodecAction::reconfigure_preload) &&
+    const bool want_preload = preload && !next.is_oneshot;
+    const engine::CodecPaths paths = codec_paths_for(next);
+    const bool want_new = want_preload && (plan.codecs == CodecAction::reset ||
+                                           (plan.codecs == CodecAction::reconfigure_retention && !codecs_) ||
+                                           (plan.codecs == CodecAction::keep && (plan.first_configure || (plan.reloads_weights() && !codecs_))));
+    if (want_preload && stream && (want_new || plan.codecs == CodecAction::reconfigure_retention) &&
         engine::Codecs::host_fits_codecs(paths))
       models::h3::ensure_vram(model_, next.device, next.vram_budget_bytes, stream,
                               engine::k_codec_preload_vram_bytes, std::size_t(512) << 20, "preload_codecs");
-    if (plan.codecs == CodecAction::reconfigure_preload && codecs_)
-      codecs_->configure(next.vram_budget_bytes, preload, paths.peer_host_need_bytes);
+    if (plan.codecs == CodecAction::reconfigure_retention && codecs_)
+      codecs_->configure(next.vram_budget_bytes, preload, paths.peer_host_need_bytes, next.is_oneshot);
     else if (want_new)
       stage.next_codecs = std::make_unique<engine::Codecs>(paths);
     else if (codecs_)
@@ -876,6 +928,9 @@ class H3Pipeline final : public engine::Pipeline {
   }
 
   void commit_configure(const ConfigurePlan& plan, ConfigureStage& stage) noexcept {
+    const bool tae_changed = !configured_ || stage.next_options.preview_vae.mode != options_.preview_vae.mode ||
+                             stage.next_options.preview_vae.path != options_.preview_vae.path ||
+                             stage.next_options.device != options_.device;
     options_ = std::move(stage.next_options), model_.profile = stage.next_profile;
     model_.vram_budget = options_.vram_budget_bytes, model_.is_oneshot = options_.is_oneshot;
     gpu_name_ = std::move(stage.next_gpu_name);
@@ -883,6 +938,12 @@ class H3Pipeline final : public engine::Pipeline {
     if (stage.next_ref_lora) model_.ref_lora = std::move(*stage.next_ref_lora);
     if (stage.next_codecs) codecs_ = std::move(*stage.next_codecs);
     else if (plan.codecs == CodecAction::reset) codecs_.reset();
+    if (tae_changed) {
+      preview_fetch_.reset();
+      preview_tae_view_ = {};
+      preview_tae_.reset();
+      preview_tae_failed_ = false;
+    }
     if (stage.next_cache) cache_ = std::move(*stage.next_cache);
     if (stage.next_controlnet) model_.controlnet = std::move(*stage.next_controlnet);
     configured_ = true, is_ready_ = true;
@@ -890,17 +951,28 @@ class H3Pipeline final : public engine::Pipeline {
 
   void write_banner(double ready_s) const {
     const engine::PackSettings& pack = options_.pack;
-    write_text(engine::banner({.model = options_.checkpoint.stem().string(), .preset = engine::preset_label(options_),
-                               .ready_s = ready_s, .gpu = gpu_name_,
-                               .profile = model_.profile, .power_limit_w = {}, .loras = options_.loras,
-                               .attention = options_.attention,
-                               .dense_steps = pack.knots.size() > 1
-                                                  ? plan::warmup_steps(options_.attention, model::nfe_count(pack.sampler, pack.knots))
-                                                  : 0,
-                               .weights_bytes = model_.heap.used(), .arena_bytes = model_.arena.capacity(),
-                               .peak_bytes = mapped_vram_bytes(model_),
-                               .vram_bytes = model_.profile.facts.vram, .is_colour = engine::has_colour(2),
-                               .resident_blocks = model_.resident_blocks, .total_blocks = model::block_count}));
+    const plan::Settings attn = effective_attention(options_);
+    const std::size_t weights_bytes =
+        model_.heap.used() + model_.branch_heap.used() + model::controlnet::used_bytes(model_);
+    notice(engine::banner({.model = options_.checkpoint.stem().string(),
+                           .preset = engine::preset_label(options_),
+                           .ready_s = ready_s,
+                           .gpu = gpu_name_,
+                           .profile = model_.profile,
+                           .power_limit_w = {},
+                           .loras = effective_loras(options_, model::has_dit_adapter_tensors(options_.dwd_adapter)),
+                           .attention = attn,
+                           .dense_steps = pack.knots.size() > 1
+                                              ? plan::warmup_steps(attn, model::nfe_count(pack.sampler, pack.knots))
+                                              : 0,
+                           .weights_bytes = weights_bytes,
+                           .arena_bytes = model_.arena.capacity(),
+                           .peak_bytes = mapped_vram_bytes(model_),
+                           .vram_bytes = model_.profile.facts.vram,
+                           .is_colour = engine::has_colour(2),
+                           .kernel_image_ok = l2::probe_kernel_image(options_.device).ok,
+                           .resident_blocks = model_.resident_blocks,
+                           .total_blocks = model::block_count}));
   }
 
   model::Result run_dit(RenderState& s, const tela_inputs& in, cudaStream_t stream, engine::RenderResult& out) {
@@ -909,10 +981,13 @@ class H3Pipeline final : public engine::Pipeline {
     ScopeGuard detach_progress{[&] { model_.progress = nullptr; }};
     std::unique_ptr<model::hessian::Capture> hessian_cap;
     if (!options_.capture_hessians.empty()) {
-      model::hessian::CaptureConfig hcfg{.out_dir = options_.capture_hessians,
-                                         .layers = model::default_dit_layers(model::block_count),
-                                         .group_names = model::hessian::av_group_names(),
-                                         .max_dim = model::ffn, .scales_filename = "h3-act-scales.safetensors"};
+      model::hessian::CaptureConfig hcfg{
+          .out_dir = options_.capture_hessians,
+          .layers = model::default_dit_layers(model::block_count),
+          .group_names = model_.weights.has_audio ? model::hessian::av_group_names()
+                                                  : std::vector<std::string>{"video"},
+          .max_dim = model::ffn,
+          .scales_filename = "h3-act-scales.safetensors"};
       hessian_cap = std::make_unique<model::hessian::Capture>(hcfg);
       model_.hessian_capture = hessian_cap.get();
       log("hessian", std::format("capturing 200 DiT layers -> {} (vram={:.0f} MiB)", options_.capture_hessians.string(),
@@ -937,6 +1012,38 @@ class H3Pipeline final : public engine::Pipeline {
                      win_attn, 0, stream);
     gpu::sync_setup(stream);
     out.restore_ms = since_ms(mark);
+    s.relay.tae = nullptr;
+    s.relay.try_upgrade_tae = nullptr;
+    s.relay.upgrade_ctx = nullptr;
+    preview_tae_view_ = {};
+    if (s.relay.fn && options_.preview != engine::PreviewMode::off &&
+        options_.preview_vae.mode != engine::PreviewVaeMode::off && !s.eff_pack.is_lock_video) {
+      const std::size_t usable =
+          vram::usable_bytes(options_.device, mapped_vram_bytes(model_), options_.vram_budget_bytes);
+      const std::size_t tae_headroom = vram::sat_sub(usable, mapped_vram_bytes(model_));
+      if (tae_headroom > 0) {
+        s.relay.tae_view = &preview_tae_view_;
+        s.relay.tae_fps = options_.preview_vae.fps;
+        s.relay.tae_allow_graph = options_.cuda_graph != plan::CudaGraph::off;
+        s.relay.tae_vram_budget = tae_headroom;
+        if (tae::Decoder* tae = ensure_preview_tae()) {
+          s.relay.tae = tae;
+        } else if (preview_fetch_.is_active()) {
+          s.relay.try_upgrade_tae = [](void* p) { return static_cast<H3Pipeline*>(p)->ensure_preview_tae(); };
+          s.relay.upgrade_ctx = this;
+        }
+      }
+    }
+    ScopeGuard release_tae{[&] {
+      s.relay.tae = nullptr;
+      s.relay.try_upgrade_tae = nullptr;
+      s.relay.upgrade_ctx = nullptr;
+      preview_tae_view_ = {};
+      if (preview_tae_) {
+        if (stream) gpu::drain_teardown(stream);
+        preview_tae_->release_gpu();
+      }
+    }};
     const auto& base_req = s.wplan.is_windowed() ? s.wpacked.base_request : s.request;
     std::span<const float> prog_sigmas(base_req.sigmas);
     if (!s.wplan.is_windowed() && base_req.stop_after_step > 0 &&
@@ -955,10 +1062,10 @@ class H3Pipeline final : public engine::Pipeline {
     if (model_.is_oneshot && model_.heap.used() == 0) is_ready_ = false;
     if (hessian_cap) {
       gpu::sync_download(stream);
-      hessian_cap->finalize();
+      hessian_cap->finalize(stream);
       log("hessian", std::format("finalized Hessians in {}", options_.capture_hessians.string()));
     }
-    s.dit_peak_bytes = std::max(s.dit_peak_bytes, mapped_vram_bytes(model_));
+    s.dit_peak_bytes = std::max({s.dit_peak_bytes, mapped_vram_bytes(model_), engine::current_vram_used_bytes(options_.device)});
     return dit_res;
   }
 
@@ -998,6 +1105,7 @@ class H3Pipeline final : public engine::Pipeline {
       decoded = codecs.decode(dit_res, s.request, s.eff, s.geometry, model_.arena, stream, s.eff_pack.audio_mode,
                               s.eff_pack.audio_window, s.eff_pack.is_lock_video);
     }
+    s.dit_peak_bytes = std::max(s.dit_peak_bytes, engine::current_vram_used_bytes(options_.device));
     if (!s.eff_pack.is_lock_video) models::h3::composite_canvas(s.canvas, options_.mask, decoded);
     out.decode_ms = since_ms(mark);
     if (s.relay.fn) {
@@ -1015,9 +1123,81 @@ class H3Pipeline final : public engine::Pipeline {
     return decoded;
   }
 
+  void start_auto_preview_fetch(bool has_progress, bool is_lock_video) {
+    if (!has_progress || is_lock_video || !options_.dub.empty() || options_.preview == engine::PreviewMode::off ||
+        options_.preview_vae.mode != engine::PreviewVaeMode::auto_ || !options_.preview_vae.path.empty() ||
+        preview_tae_ || preview_tae_failed_ || preview_fetch_.is_active())
+      return;
+    if (cancel_flag_ && cancel_flag_->load(std::memory_order_acquire)) return;
+    if (fetch::is_offline()) {
+      log("preview", "TAEH3 not found locally (offline); using linear preview");
+      preview_tae_failed_ = true;
+      return;
+    }
+    auto roots = parse::model_search_roots(options_.has_explicit_models ? options_.models : fs::path{});
+    preview_fetch_.start([roots = std::move(roots)](const std::atomic<bool>& stop) {
+      if (stop.load(std::memory_order_acquire)) return fs::path{};
+      const fetch::ScopedOffline allow_online(false);
+      return fetch::resolve_url(model::k_taeh3_url, "vae_approx", roots, "preview_vae", true, 30, &stop);
+    });
+  }
+
+  void poll_preview_fetch() {
+    if (!preview_fetch_.is_active()) return;
+    fs::path path;
+    std::string err;
+    if (!preview_fetch_.try_take(path, &err)) return;
+    if (path.empty()) {
+      log("preview", std::format("TAEH3 preview unavailable ({}); using linear preview",
+                                 err.empty() ? "download failed" : err));
+      preview_tae_failed_ = true;
+      return;
+    }
+    options_.preview_vae.path = std::move(path);
+  }
+
+  tae::Decoder* ensure_preview_tae() {
+    if (options_.preview_vae.mode == engine::PreviewVaeMode::off) return nullptr;
+    if (preview_tae_) return preview_tae_.get();
+    if (preview_tae_failed_) return nullptr;
+    poll_preview_fetch();
+    const bool required = options_.preview_vae.mode == engine::PreviewVaeMode::required ||
+                          options_.preview_vae.mode == engine::PreviewVaeMode::explicit_path;
+    if (options_.preview_vae.path.empty()) {
+      if (!required) return nullptr;
+      const auto roots = parse::model_search_roots(options_.has_explicit_models ? options_.models : fs::path{});
+      options_.preview_vae.path = model::resolve_preview_vae(options_.preview_vae, roots, true, true);
+      if (options_.preview_vae.path.empty()) {
+        preview_tae_failed_ = true;
+        return nullptr;
+      }
+    }
+    if (!required && !tae::Decoder::is_taeh3_file(options_.preview_vae.path)) {
+      log("preview", std::format("ignoring invalid auto TAE {}; using linear preview",
+                                 parse::utf8_from_path(options_.preview_vae.path.filename())));
+      preview_tae_failed_ = true;
+      return nullptr;
+    }
+    try {
+      preview_tae_ = tae::Decoder::load(options_.preview_vae.path, options_.device);
+      log("preview", std::format("loaded {}", parse::utf8_from_path(options_.preview_vae.path.filename())));
+      return preview_tae_.get();
+    } catch (const std::exception& err) {
+      if (required) throw;
+      log("preview", std::format("ignoring invalid auto TAE {} ({}); using linear preview",
+                                 parse::utf8_from_path(options_.preview_vae.path.filename()), err.what()));
+      preview_tae_failed_ = true;
+      return nullptr;
+    }
+  }
+
   model::Options options_;
   model::Model model_;
   std::unique_ptr<engine::Codecs> codecs_;
+  std::unique_ptr<tae::Decoder> preview_tae_;
+  engine::PreviewFramesView preview_tae_view_{};
+  bool preview_tae_failed_ = false;
+  model::AsyncPreviewFetch preview_fetch_;
   engine::Cache cache_;
   std::optional<Safetensors> prefault_text_;
   os::AsyncPrefaulter text_prefaulter_;
@@ -1161,7 +1341,8 @@ const engine::Family& family() {
                                  .supports_audio = has_audio,
                                  .supports_controlnet = has_audio,
                                  .supports_dials = true,
-                                 .supports_prompt_refs = true};
+                                 .supports_prompt_refs = true,
+                                 .supports_spectral_trace = true};
       },
       .options = &model::option_defs,
       .validate = &validate_options,
@@ -1211,8 +1392,10 @@ bool needs_weight_reload(bool is_ready, const Options& cur, const Options& next,
   return !is_ready || next.checkpoint != cur.checkpoint || next.device != cur.device ||
          next.dwd_adapter != cur.dwd_adapter || resolve_adapter_overlay(next) != resolve_adapter_overlay(cur) ||
          next.vram_budget_bytes != cur.vram_budget_bytes || next.ram_budget_bytes != cur.ram_budget_bytes ||
+         next.force_host_refiner != cur.force_host_refiner ||
          next.spill_dir != cur.spill_dir || next.act_scales != cur.act_scales ||
          next.hessians != cur.hessians || next.is_nvfp4_hadamard != cur.is_nvfp4_hadamard ||
+         next.av_lambda != cur.av_lambda || next.keep_int8_blocks_mask != cur.keep_int8_blocks_mask ||
          next.dial_bias_key != cur.dial_bias_key || next_precision.weights != cur_precision.weights ||
          !same_loras(loras_with(next_eff, lora::Apply::fold), loras_with(cur_eff, lora::Apply::fold));
 }
@@ -1247,8 +1430,9 @@ ConfigurePlan plan_configure(const ConfigureSnapshot& cur, const model::Options&
                      !(effective_attention(normalized) == effective_attention(cur_opts));
   if (cur.configured && (plan.weights == WeightAction::reload_new_device || !same_codecs(normalized, cur_opts)))
     plan.codecs = CodecAction::reset;
-  else if (cur.configured && normalized.is_preload_codecs != cur_opts.is_preload_codecs)
-    plan.codecs = CodecAction::reconfigure_preload;
+  else if (cur.configured && (normalized.is_preload_codecs != cur_opts.is_preload_codecs ||
+                              normalized.is_oneshot != cur_opts.is_oneshot))
+    plan.codecs = CodecAction::reconfigure_retention;
   const bool ref_lora_changed =
       cur.configured && (normalized.codec_opsd.is_enabled != cur_opts.codec_opsd.is_enabled ||
                          normalized.codec_opsd.lora != cur_opts.codec_opsd.lora ||

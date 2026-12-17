@@ -1,5 +1,5 @@
 const tools=[
-  ['tela','Tela 0.5.22','เอนจิน H3 · NVIDIA CUDA · BUSL-1.1','480–605 MB'],
+  ['tela','Tela 0.5.23','เอนจิน H3 · NVIDIA CUDA · BUSL-1.1','480–605 MB'],
   ['ffmpeg','FFmpeg + ffprobe','ประกอบช็อตและส่งออก MP4','120 MB'],
   ['ollama','Ollama 0.40.22','ติดตั้งเป็นโปรแกรมแยกสำหรับเขียนบท · โหลด Qwen เพิ่มในคลัง','2.05 GB'],
   ['comfy','ComfyUI + RIFE','วิดีโอ Wan และเพิ่มเฟรม · NVIDIA · ต้องโหลดโมเดล Wan เพิ่ม','2.1 GB + Python'],

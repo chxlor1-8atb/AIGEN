@@ -28,8 +28,10 @@ export async function selectTela({env=process.env,project=root,cwd=process.cwd()
   const local=join(project,localRuntime)
   if(await runnable(local))return {source:'local',command:local}
   if(process.platform==='win32'){
-    const bundled=join(project,'runtime','tela-0.5.22','bin',executable)
-    if(await runnable(bundled))return {source:'local',command:bundled}
+    for(const version of ['0.5.23','0.5.22']){
+      const bundled=join(project,'runtime','tela-'+version,'bin',executable)
+      if(await runnable(bundled))return {source:'local',command:bundled}
+    }
   }
   if(env.TELA_INSTALL_DIR){
     const installed=resolve(cwd,env.TELA_INSTALL_DIR,'bin',executable)

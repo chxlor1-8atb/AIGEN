@@ -125,8 +125,8 @@ namespace detail {
 
 void unlink_corrupt_cache(std::string_view tag, const std::filesystem::path& cache_path,
                           std::string_view reason) noexcept {
-  log(tag, std::format("warning: removing corrupt/stale cache {} ({}); recalibrating",
-                       cache_path.filename().string(), reason));
+  warn(tag, std::format("removing corrupt/stale cache {} ({}); recalibrating",
+                        cache_path.filename().string(), reason));
   std::error_code ec;
   std::filesystem::remove(cache_path, ec);
 }
@@ -209,8 +209,8 @@ std::filesystem::path resolve_act_scales(const std::filesystem::path& explicit_p
       }
       if (const auto found = probe_act_scales_file(spec.primary_filename, {}, fb->parent_path(), model_roots); found) return *found;
       if (used_fallback) *used_fallback = true;
-      log("nvfp4", std::format("warning: {} checkpoint has no {}; falling back to {} (pass --act-scales <path>)",
-                               label, spec.primary_filename, fb->filename().string()));
+      warn("nvfp4", std::format("{} checkpoint has no {}; falling back to {} (pass --act-scales <path>)",
+                                label, spec.primary_filename, fb->filename().string()));
       return *fb;
     }
     throw std::runtime_error(std::format("nvfp4 auto-calibration for {} requires {} (pass --act-scales <path>)", label,
@@ -679,10 +679,7 @@ std::filesystem::path resolve_vae_asset(const std::filesystem::path& explicit_va
                                         std::span<const parse::ModelRoot> roots, std::string_view log_tag,
                                         std::span<const std::string_view> preferred, std::string_view primary_a,
                                         std::string_view primary_b, std::string_view fallback_a, bool emit_log) {
-  if (!explicit_vae.empty()) {
-    if (!parse::is_bare_filename(explicit_vae)) return explicit_vae;
-    return parse::resolve_model(explicit_vae, "vae", roots, log_tag, true, emit_log);
-  }
+  if (!explicit_vae.empty()) return parse::resolve_model(explicit_vae, "vae", roots, log_tag, true, emit_log);
   const std::vector<parse::ModelRoot> search = vae_search_roots(roots, checkpoint);
   static constexpr std::string_view k_folders[] = {"vae", "."};
   const std::filesystem::path found = find_matching_safetensors(search, k_folders, preferred, primary_a, primary_b);

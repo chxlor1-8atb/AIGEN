@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/log.h"
 #include "engine/media.h"
 #include "engine/pipeline.h"
 #include "render_spec.h"
@@ -21,6 +22,8 @@ namespace tela::cli {
 inline constexpr std::size_t k_max_video_jobs = 64;
 inline constexpr std::size_t k_max_image_artifacts = 32;
 inline constexpr int k_default_video_fps = 24;
+inline constexpr int k_default_video_seconds = 4;
+inline constexpr std::string_view k_default_video_size = "720x1280";
 
 struct ServeConfig {
   std::string host = "127.0.0.1";
@@ -70,7 +73,6 @@ struct RenderBackend {
   std::function<nlohmann::json()> list_models;
   std::function<std::optional<engine::ModelSpec>(std::string_view)> resolve_spec;
   std::function<const engine::Family*(std::string_view)> resolve_family;
-  std::function<void(std::string_view)> warn_sink;
   std::string gpu_name = "CUDA GPU";
   std::string default_model = "tela";
   std::filesystem::path models_dir;
@@ -118,6 +120,7 @@ class HttpServer {
   std::unique_ptr<Impl> impl_;
 };
 
+std::unique_ptr<ScopedLogSink> install_serve_log_sink(std::string_view log_format);
 int serve(const ServeConfig& cfg);
 
 }

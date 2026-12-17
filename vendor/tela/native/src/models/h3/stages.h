@@ -159,6 +159,10 @@ struct PackSettings {
   double megapixels = 0.92;
   double guide_megapixels = 0.23;
   bool has_explicit_guide_megapixels = false;
+  bool has_explicit_megapixels = false;
+  // First --extend clip WxH
+  // 0 = not probed yet
+  int extend_width = 0, extend_height = 0;
   std::optional<double> sheet_megapixels;
   float visual_aug = 0.999f, audio_aug = 1.f;
   AudioMode audio_mode = AudioMode::forced;
@@ -217,6 +221,7 @@ struct Geometry {
   std::vector<SheetGeometry> sheets;
   bool has_first_frame = false;
   bool has_last_frame = false;
+  bool extend_canvas_inherited = false;
   bool is_remake = false;
   AudioMode audio_mode = AudioMode::forced;
   int visual_refmod_count = 0;
@@ -280,6 +285,11 @@ void resolve_render_audio(tela_inputs& eff, PackSettings& pack, bool has_explici
                           bool has_canvas_audio_latent = false);
 
 Geometry geometry(const tela_inputs& inputs, const PackSettings& settings, const KeyframeInputs* keyframes = nullptr);
+// --extend may inherit WxH
+// without an explicit --size/--canvas
+inline bool extend_geometry_is_inherited(const PackSettings& settings) {
+  return settings.extend_width > 0 && settings.extend_height > 0 && !settings.has_explicit_megapixels;
+}
 
 std::pair<int, int> size_short_edge(int width, int height, int low, int high);
 
@@ -319,6 +329,7 @@ struct CodecPaths {
   std::size_t peer_host_need_bytes = 0;
   std::filesystem::path spill_dir;
   std::filesystem::path prompt_dir;
+  bool is_oneshot = false;
 };
 
 enum class Stage : std::uint8_t { video_dec, image_dec, audio_dec };
@@ -353,7 +364,8 @@ class Codecs {
   Codecs(const Codecs&) = delete;
   Codecs& operator=(const Codecs&) = delete;
 
-  void configure(std::size_t vram_budget, bool is_preload_codecs, std::size_t peer_host_need_bytes = 0);
+  void configure(std::size_t vram_budget, bool is_preload_codecs, std::size_t peer_host_need_bytes = 0,
+                 bool is_oneshot = false);
   void set_peer_host_need(std::size_t peer_host_need_bytes) noexcept;
   static bool host_fits_codecs(const CodecPaths& paths) noexcept;
   bool has_resident_text() const noexcept;

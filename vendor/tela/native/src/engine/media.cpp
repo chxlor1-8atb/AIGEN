@@ -156,14 +156,7 @@ std::vector<std::uint8_t> read_rgb(const fs::path& file, int width, int height, 
   return rgb;
 }
 
-struct ClipProbe {
-  int width = 0, height = 0;
-  double fps = 0;
-  bool has_audio = false;
-  int audio_rate = 0;
-};
-
-ClipProbe probe_clip(const fs::path& file) {
+ClipProbe probe_clip_stream(const fs::path& file) {
   if (!fs::exists(file)) fail("no such file " + file.string());
   const auto raw = capture({require_media_tool("ffprobe", "probing " + parse::utf8_from_path(file)), "-v", "error", "-show_entries",
                             "stream=codec_type,width,height,avg_frame_rate,r_frame_rate,sample_rate", "-of",
@@ -596,7 +589,7 @@ void check_file(const fs::path& file, const char* what) {
 
 Clip read_clip(const fs::path& video, int max_frames, double target_fps) {
   if (!std::isfinite(target_fps) || target_fps < 0.0) fail("target_fps must be finite and non-negative");
-  const ClipProbe info = probe_clip(video);
+  const ClipProbe info = probe_clip_stream(video);
   const bool keep_native_fps = (target_fps == 0.0);
   const double eff_fps = keep_native_fps ? info.fps : target_fps;
   Clip clip;
@@ -701,7 +694,12 @@ void write_clip(const tela_outputs& out, const fs::path& mp4, const VideoEncodeO
     }
     args.insert(args.end(), {"-f", "f32le", "-ar", std::to_string(out.audio_rate), "-ac", "2", "-i", sound.string(), "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "192k"});
   }
-  args.insert(args.end(), {"-c:v", "libx264", "-crf", std::to_string(encode.crf), "-pix_fmt", encode.pix_fmt, "-movflags", "+faststart"});
+  const std::string color_vf =
+      "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int,format=" + encode.pix_fmt +
+      ",setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv";
+  args.insert(args.end(), {"-vf", color_vf, "-c:v", "libx264", "-crf", std::to_string(encode.crf),
+                           "-pix_fmt", encode.pix_fmt, "-colorspace", "bt709", "-color_primaries", "bt709",
+                           "-color_trc", "bt709", "-color_range", "tv", "-movflags", "+faststart"});
   if (!metadata_comment.empty()) args.insert(args.end(), {"-metadata", "comment=" + std::string(metadata_comment)});
   args.push_back(mp4.string());
 
@@ -777,7 +775,7 @@ void remux_video_with_audio(const fs::path& src_video, const float* pcm, int sam
   clean_out.active = false;
 }
 
-void write_image(const tela_outputs& out, const fs::path& image, std::string_view metadata_json) {
+void write_image(const tela_outputs& out, const fs::path& image, std::string_view metadata_json, int compression) {
   if (!out.frames || out.frame_count < 1 || out.width <= 0 || out.height <= 0)
     fail("no image frame to write");
   const std::string ext = parse::ascii_lower(image.extension().string());
@@ -791,9 +789,14 @@ void write_image(const tela_outputs& out, const fs::path& image, std::string_vie
                "-s", std::to_string(out.width) + "x" + std::to_string(out.height),
                "-i", "-", "-frames:v", "1"};
   if (ext == ".jpg" || ext == ".jpeg") {
-    args.insert(args.end(), {"-q:v", "2"});
+    const int qv = compression >= 0
+                       ? std::clamp(2 + static_cast<int>(std::lround(double(100 - std::clamp(compression, 0, 100)) * 29.0 / 100.0)),
+                                    2, 31)
+                       : 2;
+    args.insert(args.end(), {"-q:v", std::to_string(qv)});
   } else {
-    args.insert(args.end(), {"-c:v", "libwebp", "-quality", "95"});
+    const int webp_q = compression >= 0 ? std::clamp(compression, 0, 100) : 95;
+    args.insert(args.end(), {"-c:v", "libwebp", "-quality", std::to_string(webp_q)});
   }
   if (!metadata_json.empty()) args.insert(args.end(), {"-metadata", "comment=" + std::string(metadata_json)});
   args.push_back(image.string());
@@ -974,5 +977,7 @@ std::string require_media_tool(std::string_view name, std::string_view purpose) 
   if (env_name != nullptr) hint += std::string(", or set ") + env_name;
   fail(std::string(name) + " was not found (needed for " + std::string(purpose) + "): " + hint);
 }
+
+ClipProbe probe_clip(const fs::path& file) { return probe_clip_stream(file); }
 
 }
