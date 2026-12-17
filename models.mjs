@@ -94,6 +94,11 @@ export async function modelStatus(engine=selectedTela,run=exec) {
   }
 }
 
+const tensorBits=new Map(Object.entries({
+  BOOL:8,I8:8,U8:8,F8_E4M3:8,F8_E5M2:8,F8_E8M0:8,F8_E4M3FNUZ:8,F8_E5M2FNUZ:8,
+  I16:16,U16:16,F16:16,BF16:16,I32:32,U32:32,F32:32,
+  I64:64,U64:64,F64:64,C64:64,C128:128,F4:4,F6_E2M3:6,F6_E3M2:6
+}))
 // Read just the SafeTensors header. A truncated interrupted conversion must never be published.
 export async function checkWeights(path,target) {
   const file = await open(path,'r')
@@ -105,12 +110,30 @@ export async function checkWeights(path,target) {
     if (n < 2 || n > 32*1024**2 || n+8>=size) throw Error('Invalid header')
     const bytes = Buffer.alloc(n)
     if ((await file.read(bytes,0,n,8)).bytesRead!==n) throw Error('Short header')
-    const {__metadata__:meta,...weights} = JSON.parse(bytes.toString())
+    const weights=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
+    if(!weights||typeof weights!=='object'||Array.isArray(weights))throw Error('Invalid header')
+    const meta=weights.__metadata__
+    delete weights.__metadata__
+    const unknown=new Set()
     if (target && (meta?.format!==variants[target].metadata || meta?.self_contained!=='true')) throw Error('Incorrect format')
     const ranges = Object.values(weights).map(t=>{
       if(!Array.isArray(t.shape)||!t.shape.every(d=>Number.isSafeInteger(d)&&d>=0)||
          typeof t.dtype!=='string'||!Array.isArray(t.data_offsets)||t.data_offsets.length!==2)
         throw Error('Invalid tensor')
+      const [start,stop]=t.data_offsets
+      if(!Number.isSafeInteger(start)||!Number.isSafeInteger(stop)||start<0||stop<start)
+        throw Error('Invalid offsets')
+      const bits=tensorBits.get(t.dtype)
+      if(!bits)unknown.add(t.dtype.slice(0,40))
+      else {
+        let elements=t.shape.includes(0)?0n:1n
+        for(const dim of t.shape){
+          elements*=BigInt(dim)
+          if(elements>BigInt(size)*8n)throw Error('Invalid shape')
+        }
+        if(elements*BigInt(bits)!==BigInt(stop-start)*8n)
+          throw Object.assign(Error('Inconsistent tensor byte length'),{code:'TENSOR_SIZE'})
+      }
       return t.data_offsets
     }).sort((a,b)=>a[0]-b[0]||a[1]-b[1])
     let end = 0
@@ -119,6 +142,7 @@ export async function checkWeights(path,target) {
       end = hi
     }
     if (end+n+8!==size) throw Error('Incomplete checkpoint')
+    return {tensors:ranges.length,unknown:[...unknown].slice(0,8)}
   } finally {await file.close()}
 }
 

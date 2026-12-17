@@ -172,13 +172,16 @@ async function transfer(root,files,limit,signal,report){
 // Inspect known asset names locally. Existence does not establish compatibility.
 export async function modelChecklist(tela,comfy,signal){
  const result=[],checked=new Map()
- async function header(path){
+ async function header(path,warnings){
    if(!checked.has(path)){
      signal.throwIfAborted()
-     try{await checkWeights(path);checked.set(path,true)}
-     catch{checked.set(path,false)}
+     try{checked.set(path,await checkWeights(path))}
+     catch(e){checked.set(path,{error:e.code||'HEADER'})}
    }
-   return checked.get(path)
+   const data=checked.get(path)
+   if(data.error==='TENSOR_SIZE')warnings.push('ขนาดเทนเซอร์ไม่ตรงกับชนิดข้อมูลหรือมิติ · '+path)
+   if(data.unknown?.length)warnings.push('ตรวจได้เฉพาะช่วงข้อมูลสำหรับ '+data.unknown.join(', ')+' · '+path)
+   return !data.error
  }
  for(const [pack,entries] of packs){
    const files=[]
@@ -192,12 +195,12 @@ export async function modelChecklist(tela,comfy,signal){
        names.push(variantsForPack.int4.file,variantsForPack.nvfp4.file)
      }
      let found='',unreadable=false
-     const invalid=[]
+     const invalid=[],warnings=[]
      try{
        if(pack==='wan'){
          const path=await hasWanFile(join(comfy,dir),names,signal)
          if(path){
-           if(await header(path))found='ComfyUI · '+path
+           if(await header(path,warnings))found='ComfyUI · '+path
            else invalid.push(path)
          }
        }else{
@@ -206,7 +209,7 @@ export async function modelChecklist(tela,comfy,signal){
            for(const file of names){
              const info=await entry(join(root,dir,file))
              if(info?.isFile()){
-               if(await header(join(root,dir,file)))found||=label+' · '+file
+               if(await header(join(root,dir,file),warnings))found||=label+' · '+file
                else invalid.push(label+' · '+file)
              }
            }
@@ -214,7 +217,7 @@ export async function modelChecklist(tela,comfy,signal){
          }
        }
      }catch{signal.throwIfAborted();unreadable=true}
-     files.push({dir,names,found,unreadable,invalid})
+     files.push({dir,names,found,unreadable,invalid,warnings})
    }
    result.push({pack,files})
  }
