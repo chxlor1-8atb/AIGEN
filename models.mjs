@@ -1,3 +1,4 @@
+import {selectedRoot} from './model-location.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {join,isAbsolute} from 'node:path'
@@ -7,7 +8,7 @@ import {link,lstat,mkdtemp,open,rm,statfs} from 'node:fs/promises'
 import {selectedTela,telaCommand} from './tela-engine.mjs'
 
 const exec=promisify(execFile)
-const localModels=locateModels()
+const localModels=selectedRoot||locateModels()
 if(localModels)process.env.TELA_MODELS=localModels
 export const imageCheckpoint='minimax_h3_image_pruned_int8_convrot.safetensors'
 export const variants = {

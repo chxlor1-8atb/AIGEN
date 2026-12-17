@@ -11,6 +11,7 @@ internal sealed class AigenWindow : Form
 {
     const string Origin = "http://127.0.0.1:3000/";
     readonly WebView2 browser = new WebView2();
+    bool choosing;
     readonly Label loading = new Label();
     [DllImport("user32.dll")]
     static extern bool SetProcessDPIAware();
@@ -76,7 +77,24 @@ internal sealed class AigenWindow : Form
             var web = browser.CoreWebView2;
             web.Settings.IsStatusBarEnabled = false;
             web.Settings.AreHostObjectsAllowed = false;
-            web.Settings.IsWebMessageEnabled = false;
+            web.Settings.IsWebMessageEnabled = true;
+            web.WebMessageReceived += (s,args) => {
+                if (choosing || args.Source != Origin + "library.html" ||
+                    args.WebMessageAsJson != "\"choose-tela-folder\"") return;
+                choosing = true;
+                BeginInvoke(new Action(() => {
+                    try {
+                        if (IsDisposed || web.Source != Origin + "library.html") return;
+                        using (var dialog = new FolderBrowserDialog()) {
+                            dialog.Description = "เลือกโฟลเดอร์ models ที่มี diffusion_models อยู่ภายใน";
+                            dialog.ShowNewFolderButton = false;
+                            if (dialog.ShowDialog(this) == DialogResult.OK && !IsDisposed &&
+                                web.Source == Origin + "library.html")
+                                web.PostWebMessageAsString(dialog.SelectedPath);
+                        }
+                    } finally { choosing = false; }
+                }));
+            };
             web.NavigationStarting += (s,args) => {
                 if(Local(args.Uri))return;
                 args.Cancel = true;

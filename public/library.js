@@ -244,3 +244,81 @@ $('findCopies').onclick=async()=>{
    controls()
  }
 }
+
+const rootInput=$('telaRoot')
+let inspected=''
+function clearLocation(){
+ inspected=''
+ $('saveRoot').hidden=true
+ $('rootFiles').replaceChildren()
+ $('rootInfo').textContent='ตรวจโฟลเดอร์ก่อนบันทึก'
+}
+rootInput.oninput=clearLocation
+async function locationAction(mode){
+ if(current)return
+ const folder=rootInput.value.trim()
+ if(mode==='save'&&(!inspected||inspected!==folder))return clearLocation()
+ if(mode==='save'&&!confirm('ใช้ '+folder+' เป็นที่อ่านและติดตั้งโมเดล Tela เมื่อเปิด AIGEN ครั้งถัดไป?'))return
+ if(mode==='reset'&&!confirm('ใช้การตั้งค่าเดิมของระบบเมื่อเปิดครั้งถัดไป? ไฟล์โมเดลจะอยู่ที่เดิม'))return
+ const job=current=new AbortController()
+ clearLocation()
+ controls()
+ rootInput.disabled=true
+ const info=$('rootInfo')
+ info.textContent='กำลังอ่านโฟลเดอร์ในเครื่อง…'
+ try{
+   const headers={'X-Aigen-Pack':'location','X-Aigen-Mode':mode}
+   if(mode==='preview'||mode==='save')headers['X-Aigen-Folder']=encodeURIComponent(folder)
+   const res=await fetch('/api/image-models',{method:'POST',headers,signal:job.signal})
+   let state
+   await readEvents(res,event=>{if(event.location)state=event.location})
+   if(!state)throw Error('ไม่ได้รับรายการไฟล์')
+   rootInput.value=state.checking
+   info.textContent=(mode==='save'||mode==='reset'?'บันทึกแล้ว ปิดและเปิดแอปใหม่เพื่อใช้ค่าใหม่ · ':'')+
+    'Tela ปัจจุบัน '+state.active+' · ค่าที่บันทึก '+(state.saved||'ตามระบบ')+' · ComfyUI '+state.comfy+
+    ' · รายการด้านล่างตรวจจาก '+state.checking+' และ ComfyUI'
+   for(const group of state.checklist){
+     const panel=document.createElement('details')
+     const title=document.createElement('summary')
+     const option=Array.from($('pack').options).find(o=>o.value===group.pack)
+     const missing=group.files.filter(f=>!f.found).length
+     title.textContent=(option?.textContent||group.pack)+' · ยังไม่ยืนยัน '+missing+' / '+group.files.length
+     panel.append(title)
+     for(const file of group.files){
+       const line=document.createElement('p')
+       line.textContent=file.dir+' / '+file.names.join(' หรือ ')+' · '+(file.unreadable?'อ่านโฟลเดอร์ไม่ได้':file.found||'ไม่พบ')
+       panel.append(line)
+     }
+     if(missing&&option){
+       const choose=document.createElement('button')
+       choose.textContent='เลือกชุดนี้ในรายการติดตั้ง'
+       choose.onclick=()=>{
+         $('pack').value=group.pack
+         $('pack').dispatchEvent(new Event('change'))
+         $('pack').scrollIntoView({block:'center'})
+         message('ชุดติดตั้งจะใช้พาธปัจจุบัน หากเพิ่งเปลี่ยนโฟลเดอร์ให้เปิดแอปใหม่ก่อน')
+       }
+       panel.append(choose)
+     }
+     $('rootFiles').append(panel)
+   }
+   if(mode==='preview'){
+     inspected=state.checking
+     $('saveRoot').hidden=false
+   }
+ }catch(e){info.textContent=job.signal.aborted?'หยุดตรวจแล้ว':e.message}
+ finally{rootInput.disabled=false;current=null;controls()}
+}
+$('activeRoot').onclick=()=>locationAction('current')
+$('checkRoot').onclick=()=>locationAction('preview')
+$('saveRoot').onclick=()=>locationAction('save')
+$('resetRoot').onclick=()=>locationAction('reset')
+if(window.chrome?.webview){
+ $('pickRoot').hidden=false
+ window.chrome.webview.addEventListener('message',e=>{
+   if(current||typeof e.data!=='string')return
+   rootInput.value=e.data
+   locationAction('preview')
+ })
+ $('pickRoot').onclick=()=>window.chrome.webview.postMessage('choose-tela-folder')
+}

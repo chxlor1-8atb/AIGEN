@@ -1,7 +1,8 @@
+import {locations,selectRoot} from './model-location.mjs'
 import {inspectStorage} from './model-storage.mjs'
 import {voiceReference} from './local-assets.mjs'
 import {renderWan,releaseWan} from './comfy.mjs'
-import {installImages} from './image-install.mjs'
+import {installImages,modelChecklist} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {pipelineStatus,standaloneImage} from './pipeline.mjs'
 import {mkdtemp,rm,stat,writeFile} from 'node:fs/promises'
@@ -220,6 +221,16 @@ export async function videoRequest(req,res) {
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       heartbeat=setInterval(()=>report({}),15000)
       try{
+        if(req.url==='/api/image-models'&&req.headers['x-aigen-pack']==='location'){
+          const mode=req.headers['x-aigen-mode']
+          if(!['current','preview','save','reset'].includes(mode))throw Error('คำสั่งโฟลเดอร์ไม่ถูกต้อง')
+          const path=mode==='current'?null:await selectRoot(decodeURIComponent(req.headers['x-aigen-folder']||''),mode)
+          const location=locations()
+          const checking=path||location.active
+          const checklist=await modelChecklist(checking,location.comfy,controller.signal)
+          report({location:{...location,checking,checklist}})
+          return
+        }
         if(req.url==='/api/image-models'&&req.headers['x-aigen-pack']==='storage'){
           await inspectStorage(controller.signal,report)
           return

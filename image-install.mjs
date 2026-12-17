@@ -168,3 +168,38 @@ async function transfer(root,files,limit,signal,report){
    await download(f,signal,report)
  }
 }
+
+// Inspect known asset names locally. Existence does not establish compatibility.
+export async function modelChecklist(tela,comfy,signal){
+ const result=[]
+ for(const [pack,entries] of packs){
+   const files=[]
+   for(const [,dir,name] of entries){
+     signal.throwIfAborted()
+     const names=[name]
+     if(pack==='wan'&&dir==='text_encoders')names.push('umt5_xxl_fp16.safetensors')
+     if((pack==='fl'||pack==='ref')&&dir==='diffusion_models'){
+       const variantsForPack=pack==='fl'?variants:refVariants
+       names.push(variantsForPack.int4.file,variantsForPack.nvfp4.file)
+     }
+     let found='',unreadable=false
+     try{
+       if(pack==='wan'){
+         if(await hasWanFile(join(comfy,dir),names,signal))found='ComfyUI'
+       }else{
+         for(const [root,label] of [[tela,'Tela'],[comfy,'ComfyUI']]){
+           if(!(await entry(join(root,dir)))?.isDirectory())continue
+           for(const file of names){
+             const info=await entry(join(root,dir,file))
+             if(info?.isFile()&&info.size){found=label+' · '+file;break}
+           }
+           if(found)break
+         }
+       }
+     }catch{signal.throwIfAborted();unreadable=true}
+     files.push({dir,names,found,unreadable})
+   }
+   result.push({pack,files})
+ }
+ return result
+}
