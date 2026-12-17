@@ -1299,6 +1299,7 @@ function enqueueEpisodes(auto){
   const firstParent=$('previousJob').value
   const count=end-start+1
   const targets=auto?emptyScripts(start-1,end):[]
+  const wanSelection=localStorage.getItem('aigen.wan.files')
   const review=auto&&$('reviewRange').checked
   const old=auto&&readCheckpoint()
   const summary=(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
@@ -1338,7 +1339,7 @@ function enqueueEpisodes(auto){
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await admitEpisode({reuseDone:auto,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
+        const item=await admitEpisode({reuseDone:auto,wanSelection,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
         if(item.status==='done')reused++
         if(auto&&['paused','failed'].includes(item.status))throw Error('มีงานเดิมหยุดอยู่ ตรวจคิวแล้วกดทำต่อ')
         if(review)await reviewBeforeNext(item,signal,message=>feedback('ตอน '+number+' / '+end+' · '+message))

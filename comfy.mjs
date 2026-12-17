@@ -82,26 +82,36 @@ async function call(path,signal,body){
  if(!res.ok)throw Error('ComfyUI HTTP '+res.status+' · '+path.split('/')[1])
  return res.json()
 }
-async function inspect(signal){
+function allowedFile(name,names){
+ if(typeof name!=='string'||name.length>1024||/[:\x00-\x1f]/.test(name))return false
+ const parts=name.split(/[\\/]/)
+ return parts.every(p=>p&&p!=='.'&&p!=='..')&&names.includes(parts.at(-1).toLowerCase())
+}
+export function validWanFiles(files){
+ return Array.isArray(files)&&files.length===weights.length&&
+   weights.every(([, ,names],i)=>allowedFile(files[i],names))
+}
+async function inspect(signal,pinned){
  const types=[...weights.map(w=>w[0]),'Wan22ImageToVideoLatent','CreateVideo','SaveVideo','RIFE VFI']
  const info=Object.assign({},...await Promise.all(types.map(t=>call('/object_info/'+encodeURIComponent(t),signal))))
  const missing=types.slice(3,-1).filter(t=>!info[t])
- const files=weights.map(([type,key,names])=>{
+ const options=weights.map(([type,key,names])=>{
    const spec=info[type]?.input?.required?.[key]
    const choices=Array.isArray(spec?.[0])?spec[0]:spec?.[1]?.options||[]
-   for(const name of names){
-     const match=choices.find(f=>typeof f==='string'&&f.split(/[\\/]/).pop().toLowerCase()===name.toLowerCase())
-     if(match)return match
-   }
-   missing.push(names[0])
+   return [...new Set(names.flatMap(name=>choices.filter(f=>allowedFile(f,[name]))))]
  })
- return {files,missing,rife:info['RIFE VFI']?.input?.required,
+ const files=options.map((choices,i)=>{
+   const wanted=pinned?.[i]??choices[0]
+   if(wanted&&choices.includes(wanted))return wanted
+   missing.push(wanted||weights[i][2][0])
+ })
+ return {files,options,missing,rife:info['RIFE VFI']?.input?.required,
    dynamic:info.SaveVideo?.input?.required?.format?.[0]==='COMFY_DYNAMICCOMBO_V3'}
 }
 export async function comfyStatus(){
  try{
-   const {files,missing,rife}=await withComfy(()=>inspect(AbortSignal.timeout(10000)))
-   return {missing,rife:!!rife,selected:files.map((name,i)=>({loader:weights[i][0],name:name||null}))}
+   const {files,options,missing,rife}=await withComfy(()=>inspect(AbortSignal.timeout(10000)))
+   return {missing,rife:!!rife,selected:files.map((name,i)=>({loader:weights[i][0],name:name||null,choices:options[i]}))}
  }catch{return {missing:[managed?'ตรวจ ComfyUI ที่ติดตั้งพร้อมแอปและพอร์ต 8199':'เปิด ComfyUI ในเครื่องที่พอร์ต 8188'],rife:false}}
 }
 export function renderWan(options){
@@ -124,9 +134,9 @@ export function renderWan(options){
    }
  })
 }
-async function runWan({dir,plan,text,image,signal,report,seed,level,skip=0}){
+async function runWan({dir,plan,text,image,signal,report,seed,level,wanFiles,skip=0}){
  const {width,height,frames,fps,engine}=plan
- const {files:[unet,clip,vae],missing,rife,dynamic}=await inspect(signal)
+ const {files:[unet,clip,vae],missing,rife,dynamic}=await inspect(signal,wanFiles)
  if(missing.length)throw Error('ComfyUI ยังขาด '+missing.join(', '))
  const interpolate=engine==='wan-rife'
  if(interpolate&&!rife)throw Error('ติดตั้ง ComfyUI-Frame-Interpolation ใน ComfyUI แล้วเปิดใหม่')

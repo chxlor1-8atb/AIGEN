@@ -158,20 +158,46 @@ if(!current)await run('writer')
 
 async function awaitWanScan(){
  const state=$('wanState')
+ $('wanOptions').replaceChildren()
  state.textContent='กำลังตรวจ ComfyUI…'
  try{
    const {missing,rife,selected}=await fetch('/api/comfy').then(r=>r.json())
    state.textContent=(missing.length?'ตรวจเพิ่มเติม · '+missing.join(', '):'พบไฟล์ Wan 5B')+
      ' · '+(rife?'พบโหนด RIFE VFI':'ไม่พบโหนด RIFE VFI')
-   for(const {loader,name} of selected||[]){
-     const row=document.createElement('small')
-     row.textContent=loader+' · '+(name||'ไม่พบไฟล์ที่ตรงกัน')
-     state.append(document.createElement('br'),row)
+   const pinned=JSON.parse(localStorage.getItem('aigen.wan.files')||'null')
+   const fields=[]
+   for(const [i,{loader,name,choices}] of (selected||[]).entries()){
+     const label=document.createElement('label'),select=document.createElement('select')
+     label.textContent=loader+' · อัตโนมัติ '+(name||'ไม่พบ')
+     for(const path of choices)select.add(new Option(path,path))
+     if(pinned?.[i]){
+       if(!choices.includes(pinned[i]))select.add(new Option('ไม่พบไฟล์ที่เลือกไว้ · '+pinned[i],''))
+       select.value=choices.includes(pinned[i])?pinned[i]:''
+     }
+     label.append(select)
+     $('wanOptions').append(label)
+     fields.push(select)
+   }
+   if(fields.length===3){
+     const save=document.createElement('button')
+     save.textContent='บันทึกไฟล์ Wan สำหรับงานใหม่'
+     save.onclick=()=>{
+       const names=fields.map(f=>f.value)
+       if(!names.every(Boolean)){state.textContent='เลือกไฟล์ที่พบให้ครบทั้งสามช่อง';return}
+       localStorage.setItem('aigen.wan.files',JSON.stringify(names))
+       state.textContent='บันทึกไฟล์ Wan ทั้งสามสำหรับโปรไฟล์นี้แล้ว'
+     }
+     $('wanOptions').append(save)
    }
  }catch{state.textContent='ติดต่อ ComfyUI ไม่สำเร็จ'}
 }
 
 $('wanScan').onclick=awaitWanScan
+$('wanAuto').onclick=()=>{
+ localStorage.removeItem('aigen.wan.files')
+ $('wanOptions').replaceChildren()
+ $('wanState').textContent='งานใหม่จะเลือกไฟล์ตามรายการจาก ComfyUI โดยให้ UMT5 FP8 มาก่อน'
+}
 
 $('fileLink').oninput=()=>{planned=null;controls()}
 $('saveVoice').onclick=async()=>{

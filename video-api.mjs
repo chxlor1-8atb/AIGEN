@@ -1,7 +1,7 @@
 import {locations,selectRoot} from './model-location.mjs'
 import {inspectStorage} from './model-storage.mjs'
 import {voiceReference} from './local-assets.mjs'
-import {renderWan,releaseWan} from './comfy.mjs'
+import {renderWan,releaseWan,validWanFiles} from './comfy.mjs'
 import {installImages,modelChecklist} from './image-install.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
 import {pipelineStatus,standaloneImage} from './pipeline.mjs'
@@ -141,11 +141,17 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
+  let wanFiles
+  if(form.has('wanFiles')){
+    if(!(plan.engine.startsWith('wan')||board?.generator==='wan'))throw Error()
+    wanFiles=JSON.parse(form.get('wanFiles'))
+    if(!validWanFiles(wanFiles))throw Error()
+  }
   const episodeRest=Number(form.get('episodeRest')||0)
   if(![0,30,60,180].includes(episodeRest))throw Error()
   const heatLimit=Number(form.get('heatLimit')||0)
   if(![0,75,80,85].includes(heatLimit))throw Error()
-  return {plan,text,budget,image:png,format,board,music,episodeRest,heatLimit,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
+  return {plan,text,budget,image:png,wanFiles,format,board,music,episodeRest,heatLimit,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})

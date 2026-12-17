@@ -49,7 +49,7 @@ export async function copyEnding(parentDir,parent,dir,signal){
 
 // Render one storyboard shot as bounded 24 fps chunks. Reuse the last frame
 // for conditioning, excluding the repeated anchor from the next clip.
-async function wanShot({dir,plan,board,image,signal,report}){
+async function wanShot({dir,plan,board,image,signal,report,wanFiles}){
   const total=board.schedule.shots[0].frames
   const seed=board.shotSeeds?.[0]??board.seed
   const files=[]
@@ -62,7 +62,7 @@ async function wanShot({dir,plan,board,image,signal,report}){
     const skip=anchor?1:0
     const sourceFrames=Math.max(5,4*Math.ceil((frames+skip-1)/4)+1)
     try{
-      await renderWan({dir,compact,onPressure:()=>{compact=true},plan:{...plan,frames,sourceFrames,fps:24,engine:'wan'},
+      await renderWan({dir,compact,wanFiles,onPressure:()=>{compact=true},plan:{...plan,frames,sourceFrames,fps:24,engine:'wan'},
       signal,text:board.prompts[0],image:anchor,seed:(seed+offset)%2000000001,skip,
       report:e=>report({label:'เฟรม '+(offset+1)+'–'+(offset+frames)+' / '+total+' · '+e.label})})
     }catch(err){
@@ -202,7 +202,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress,cool=
           if(e.promptHit)promptHits++
           progress(label+' · '+e.label,budget)
         }
-        await (wan?wanShot:render)({dir:work,plan:{...plan,ram},signal,report,image:start>0||(identity?!!job.previousId:!!input.image),lastFrame,
+        await (wan?wanShot:render)({dir:work,wanFiles:input.wanFiles,plan:{...plan,ram},signal,report,image:start>0||(identity?!!job.previousId:!!input.image),lastFrame,
           budget,format,compactAttention:!!adaptiveCap,board:part})
       }
       const started=performance.now()
