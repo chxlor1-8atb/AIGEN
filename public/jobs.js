@@ -1,3 +1,4 @@
+import {readEvents} from './models.js'
 import {screening,fullScreening,exportSize} from './screening.js'
 import {videoForm} from './video.js'
 import {timecode} from './plan.js'
@@ -246,6 +247,38 @@ export async function refresh(){
   }
 }
 
+export async function reviewBeforeNext(item,signal,report){
+  const path='/'+item.id
+  let state=await request(path+'/status','GET',undefined,signal)
+  while(state.status!=='done'){
+    if(!['queued','running'].includes(state.status))throw Error(state.message+' · ตรวจคิวก่อนส่งต่อ')
+    if(state.status==='queued'&&state.previousId){
+      const parent=await request('/'+state.previousId+'/status','GET',undefined,signal)
+      if(['paused','failed'].includes(parent.status))throw Error('ตอนก่อนหน้าหยุดอยู่ ตรวจคิวก่อนส่งต่อ')
+    }
+    report(state.message)
+    await new Promise((resolve,reject)=>{
+      const stop=()=>{clearTimeout(timer);reject(signal.reason)}
+      const timer=setTimeout(()=>{signal.removeEventListener('abort',stop);resolve()},4000)
+      signal.addEventListener('abort',stop,{once:true})
+      if(signal.aborted)stop()
+    })
+    state=await request(path+'/status','GET',undefined,signal)
+  }
+  if(localStorage.getItem('aigen.signoff.'+item.id+'.'+state.version)==='1')return
+  report('กำลังตรวจภาพ')
+  const response=await fetch('/api/jobs'+path+'/quality',{method:'POST',headers:{'X-Aigen-Queue':token()},signal})
+  if(!response.ok)throw Error((await response.json()).error)
+  let result
+  await readEvents(response,event=>{
+    if(event.report)result=event
+    else if(Number.isFinite(event.progress))report('ตรวจภาพ '+Math.floor(event.progress*100)+'%')
+  })
+  if(!result||result.version!==state.version)throw Error('ตรวจภาพไม่ครบหรือรุ่นเปลี่ยน โปรดตรวจอีกครั้ง')
+  const {freeze,flash,jump}=result.report.counts
+  if(freeze||flash||jump)throw Error('พบภาพค้าง '+freeze+' · กะพริบ '+flash+' · กระโดด '+jump+
+    ' จุด ตรวจงานในคิวแล้วซ่อมหรืออนุมัติวิดีโอรุ่นนี้ จากนั้นเลือกช่วงที่ยังส่งไม่ครบ')
+}
 export const pendingJobs=signal=>request('/pending','GET',undefined,signal)
 export const queueItems=signal=>request('','GET',undefined,signal)
 export async function enqueue(options,update=true){

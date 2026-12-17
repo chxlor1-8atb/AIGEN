@@ -345,6 +345,13 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
+      if(id&&action==='status'&&req.method==='GET'){
+        return reply(200,await change(()=>{
+          const job=jobs.get(id)
+          if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
+          return {status:job.status,version:job.version,message:details(job).message,previousId:job.previousId}
+        }))
+      }
       if(id&&['quality','variant'].includes(action)&&req.method==='POST'){
         const controller=new AbortController()
         const version=await change(()=>{

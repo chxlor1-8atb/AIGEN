@@ -7,7 +7,7 @@ import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
 import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {engineSummary,fillFormats,readEvents} from './models.js'
 import {renderVideo} from './video.js'
-import {initQueue,enqueue,refresh,pendingJobs} from './jobs.js'
+import {initQueue,enqueue,refresh,pendingJobs,reviewBeforeNext} from './jobs.js'
 
 const $=id=>document.getElementById(id)
 const key='aigen.series.v1'
@@ -1155,6 +1155,7 @@ $('restoreRange').onclick=()=>{
   $('fromEpisode').value=r.next
   $('toEpisode').value=r.end
   $('chainEpisodes').checked=r.chain
+  $('reviewRange').checked=!!r.review
   showPrevious()
   $('previousJob').value=r.parent
   showRange()
@@ -1296,8 +1297,9 @@ function enqueueEpisodes(auto){
   const firstParent=$('previousJob').value
   const count=end-start+1
   const targets=auto?emptyScripts(start-1,end):[]
+  const review=auto&&$('reviewRange').checked
   const old=auto&&readCheckpoint()
-  const summary=(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
+  const summary=(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
     (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
     (count>1?(chain?'\nต่อภาพระหว่างตอน':'\nเริ่มภาพใหม่แต่ละตอน'):'')+
     (end>project.approved?'\nมีตอนที่ยังไม่ได้อนุมัติ การเข้าคิวจะไม่ล็อกบท':'')
@@ -1311,7 +1313,7 @@ function enqueueEpisodes(auto){
       if(!auto)return
       try{
         if(next>end)localStorage.removeItem(key)
-        else localStorage.setItem(key,JSON.stringify({next,end,parent:parent||'',chain,ratio,
+        else localStorage.setItem(key,JSON.stringify({next,end,parent:parent||'',chain,ratio,review,
           aspect:$('ratio').selectedOptions[0].textContent,generator:$('generator').value,
           resolution:$('resolution').value,format:$('format').value,budget:$('budget').value}))
         showCheckpoint()
@@ -1336,6 +1338,7 @@ function enqueueEpisodes(auto){
         const item=await admitEpisode({reuseDone:auto,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
         if(item.status==='done')reused++
         if(auto&&['paused','failed'].includes(item.status))throw Error('มีงานเดิมหยุดอยู่ ตรวจคิวแล้วกดทำต่อ')
+        if(review)await reviewBeforeNext(item,signal,message=>feedback('ตอน '+number+' / '+end+' · '+message))
         sent++
         $('progress').value=100*sent/count
         previousId=chain?item.id:undefined
