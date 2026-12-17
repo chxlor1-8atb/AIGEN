@@ -174,6 +174,8 @@ function handOff(dir,size,output) {
   return path
 }
 
+export function safeToRestart(){return !busy&&!queue.hasWork()}
+
 export function closeVideoFiles(){
   queue.close()
   episodes.clear()

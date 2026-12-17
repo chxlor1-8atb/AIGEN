@@ -601,5 +601,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       reply(err.status||500,{error:err.status?err.message:'เปิดคิวไม่ได้ ตรวจพื้นที่และสิทธิ์เขียนไฟล์'})
     }
   }
-  return {add,control,list,kick,request,close(){closed=true;scan?.controller.abort();active?.controller.abort()}}
+  return {add,control,list,kick,request,
+    hasWork:()=>!!active||!!scan||[...jobs.values()].some(j=>j.status==='queued'),
+    close(){closed=true;scan?.controller.abort();active?.controller.abort()}}
 }

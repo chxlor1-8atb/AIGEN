@@ -79,6 +79,10 @@ internal sealed class AigenWindow : Form
             web.Settings.AreHostObjectsAllowed = false;
             web.Settings.IsWebMessageEnabled = true;
             web.WebMessageReceived += (s,args) => {
+                if (Local(args.Source) && Local(web.Source) && args.WebMessageAsJson == "\"restart-after-update\"") {
+                    BeginInvoke(new Action(Close));
+                    return;
+                }
                 if (choosing || args.Source != Origin + "library.html" ||
                     args.WebMessageAsJson != "\"choose-tela-folder\"") return;
                 choosing = true;

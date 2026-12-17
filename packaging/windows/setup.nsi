@@ -10,6 +10,8 @@ SetCompressor /SOLID lzma
 SetCompressorDictSize 32
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
+Var Updating
 !define MUI_ICON "setup-files\AIGEN.ico"
 !define MUI_UNICON "setup-files\AIGEN.ico"
 !define MUI_WELCOMEPAGE_TITLE "ติดตั้ง AIGEN Studio"
@@ -18,18 +20,21 @@ SetCompressorDictSize 32
 !define MUI_FINISHPAGE_RUN_FUNCTION Launch
 !define MUI_FINISHPAGE_RUN_TEXT "เปิด AIGEN Studio"
 !define MUI_FINISHPAGE_TEXT "เปิด AIGEN Studio จากทางลัดบนเดสก์ท็อปหรือเมนู Start ได้เลย ใช้ WebView2 โปรเจกต์เดิมให้เปิด AIGEN Studio - Browser เพื่อสำรอง JSON ก่อนนำเข้า"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDuringUpdate
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDuringUpdate
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipDuringUpdate
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Thai"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIGENStudioPreview"
-VIProductVersion "0.1.0.43"
+VIProductVersion "0.1.0.44"
 VIAddVersionKey "ProductName" "AIGEN Studio"
 VIAddVersionKey "FileDescription" "AIGEN Studio Windows Setup"
-VIAddVersionKey "FileVersion" "0.1.0.43"
+VIAddVersionKey "FileVersion" "0.1.0.44"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
 !macro CheckClosed
   StrCmp "$INSTDIR" "$LOCALAPPDATA\Programs\AIGEN Studio" +2
@@ -45,7 +50,18 @@ VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
   Abort
   ready:
 !macroend
+Function SkipDuringUpdate
+  StrCmp $Updating "yes" 0 +2
+  Abort
+FunctionEnd
 Function .onInit
+  ${GetParameters} $0
+  StrCmp $0 "/AIGENUPDATE" 0 standard
+  IfFileExists "$INSTDIR\.aigen-setup" +2
+  Abort
+  StrCpy $Updating "yes"
+  SetAutoClose true
+  standard:
   ${IfNot} ${RunningX64}
     MessageBox MB_OK "ต้องใช้ Windows 64 บิต"
     Abort
@@ -57,6 +73,21 @@ Function Launch
 FunctionEnd
 Section "AIGEN Studio"
   SectionIn RO
+  StrCmp $Updating "yes" 0 normal
+  DetailPrint "รอ AIGEN ปิดก่อนอัปเดต…"
+  StrCpy $2 60
+  waitExit:
+  Sleep 500
+  System::Call 'kernel32::CreateFileW(w "$INSTDIR\runtime\node.exe",i 0xC0000000,i 0,p 0,i 3,i 0,p 0)p.r0'
+  StrCmp $0 -1 locked
+  System::Call 'kernel32::CloseHandle(p r0)'
+  Goto normal
+  locked:
+  IntOp $2 $2 - 1
+  IntCmp $2 0 normal normal waitExit
+  normal:
+  StrCmp $Updating "yes" 0 +2
+  Sleep 1200
   !insertmacro CheckClosed
   IfFileExists "$INSTDIR\.aigen-setup" owned
   IfFileExists "$INSTDIR\Uninstall.exe" 0 fresh
@@ -77,13 +108,14 @@ Section "AIGEN Studio"
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "AIGEN Studio (Preview)"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.43"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.44"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
 SectionEnd
 Section "Tela 0.5.22 (BUSL-1.1) - ดาวน์โหลด 480–605 MB"
+  StrCmp $Updating "yes" done
   SetOutPath "$INSTDIR"
 retry:
   DetailPrint "กำลังดาวน์โหลด ตรวจ SHA-256 และติดตั้ง Tela กรุณารอ..."
@@ -97,6 +129,7 @@ installed:
 done:
 SectionEnd
 Section "FFmpeg + ffprobe (120 MB)"
+  StrCmp $Updating "yes" done
   SetOutPath "$INSTDIR"
 retry:
   DetailPrint "กำลังติดตั้ง ffmpeg"
@@ -165,6 +198,10 @@ retry:
   MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ติดตั้ง scale ไม่สำเร็จ ตรวจพื้นที่และเครือข่าย กดยกเลิกเพื่อข้ามส่วนนี้" /SD IDCANCEL IDRETRY retry
 done:
 SectionEnd
+Section -Restart
+  StrCmp $Updating "yes" 0 +2
+  Call Launch
+SectionEnd
 Section "Uninstall"
   SetOutPath "$TEMP"
   !insertmacro CheckClosed
@@ -202,7 +239,6 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\AIGEN Studio - Browser.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio.lnk"
   IfErrors shortcutError
-  removeSelf:
   Delete "$INSTDIR\Uninstall.exe"
   IfErrors shortcutError
   StrCmp $3 "keep" unregister

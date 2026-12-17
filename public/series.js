@@ -49,6 +49,7 @@ async function persist(changed,replace=false){
     if(changed===undefined)owner.episodes.forEach((e,i)=>{if(owner!==project||i!==index)library.release(e)})
     else if(owner===project && changed!==index)library.release(owner.episodes[changed])
     if(seq===saveSequence)$('stored').textContent='บันทึกในเบราว์เซอร์แล้ว'
+    return seq===saveSequence
   }catch(err){
     window.aigenError('บันทึกบท',err)
     if(seq===saveSequence)$('stored').textContent='บันทึกไม่สำเร็จ ดาวน์โหลด JSON ก่อนโหลดหน้าใหม่'
@@ -1450,9 +1451,34 @@ function enqueueEpisodes(auto){
   })
 }
 
+const resumeKey='aigen.update.resume'
+let resumeEdit
+if(window.installedBuild&&window.chrome?.webview){
+  try{
+    const saved=JSON.parse(localStorage.getItem(resumeKey))
+    if(saved?.build<=window.installedBuild&&saved.page===location.pathname&&
+       saved.seed===project.seed&&saved.title===project.title&&Number.isInteger(saved.episode)&&project.episodes[saved.episode]){
+      resumeEdit=saved
+      index=saved.episode
+    }
+  }catch{}
+}
 await openEpisode(index)
+if(resumeEdit&&schedule&&!firstLoadError){
+  if(Number.isInteger(resumeEdit.shot)&&schedule.shots[resumeEdit.shot]){
+    $('shotList').selectedIndex=resumeEdit.shot
+    showShot()
+  }
+  localStorage.removeItem(resumeKey)
+  requestAnimationFrame(()=>scrollTo(0,resumeEdit.top||0))
+}
 configure(await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})}))
 initQueue(items=>{savedJobs=items;showPrevious();showRange()})
+window.saveForUpdate=async()=>{
+  if(current||firstLoadError||!schedule||issues().length||!await persist(index))
+    throw Error('ยังบันทึกตอนนี้ไม่ได้ ตรวจบทและรอให้งานเสร็จก่อนอัปเดต')
+  return {title:project.title,seed:project.seed,episode:index,shot:$('shotList').selectedIndex}
+}
 
 $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอในเครื่อง',async signal=>{
   const panel=$('modelAdvice')

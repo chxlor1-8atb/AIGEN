@@ -29,6 +29,8 @@ with tempfile.TemporaryDirectory() as tmp:
     app = folder / "setup-files"
     (app / "runtime").mkdir(parents=True)
     runtime=app / 'runtime'
+    version=re.search(r'VIProductVersion "0\.1\.0\.(\d+)"',(here/'setup.nsi').read_text(encoding='utf8')).group(1)
+    (runtime/'build.txt').write_text(version,encoding='ascii')
     refs=['Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll']
     with zipfile.ZipFile(sdk) as package:
         for name in refs:

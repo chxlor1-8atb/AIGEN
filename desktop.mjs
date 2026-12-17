@@ -6,6 +6,7 @@ const url='http://127.0.0.1:3000/'
 const identity='AIGEN Studio desktop v1'
 const windows=new Set()
 let deadline=0
+export const singleWindow=()=>windows.size===1
 
 export function desktopRequest(req,res){
   if(req.url==='/api/desktop'){

@@ -192,3 +192,12 @@ main.view-series{max-width:1740px;width:96%;padding-top:18px}
  .view-series.focused .columns{grid-template-columns:minmax(0,1fr) minmax(360px,38%);grid-template-areas:"edit monitor"}
  .view-series.focused aside{display:none}
 }
+.mast .checkBuild{flex:none;color:var(--accent);padding:5px 10px;font-size:13px}
+#updateDialog{color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:24px;width:min(440px,92vw)}
+#updateDialog::backdrop{background:#080a0dcc}
+#updateDialog small{color:var(--accent);font:13px var(--mono)}
+#updateDialog h2{font-size:22px;margin:10px 0}
+#updateDialog p{white-space:pre-line;line-height:1.75}
+#updateDialog .row{justify-content:flex-end;flex-wrap:wrap;margin-top:22px}
+#updateDialog progress{accent-color:var(--accent)}
+#updateDialog [hidden]{display:none}

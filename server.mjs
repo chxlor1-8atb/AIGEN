@@ -1,5 +1,6 @@
 import './local-runtime.mjs'
-import {desktopRequest,reopen,startDesktop} from './desktop.mjs'
+import {installedBuild,cleanupUpdates,updateRequest,restarting} from './update.mjs'
+import {singleWindow,desktopRequest,reopen,startDesktop} from './desktop.mjs'
 const desktop=process.argv.includes('--desktop')
 import {execFile} from 'node:child_process'
 import {totalmem,arch} from 'node:os'
@@ -7,7 +8,7 @@ import {comfyStatus} from './comfy.mjs'
 import {componentStatus,pipelineStatus,voiceAvailability} from './pipeline.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {busy,engines,videoRequest,closeVideoFiles} from './video-api.mjs'
+import {busy,engines,videoRequest,closeVideoFiles,safeToRestart} from './video-api.mjs'
 import {writer} from './writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
@@ -26,14 +27,28 @@ const machine=new Promise(resolve=>execFile('nvidia-smi',['--query-gpu=driver_ve
 }))
 const key=process.env.OPENAI_API_KEY
 const licenses=new Set(['Lucide.txt','Tela-BUSL-1.1.txt','Tela-Studio-MIT.txt','THIRD_PARTY_NOTICES.txt','Apache-2.0.txt','LGPL-2.1.txt'].map(file=>'/LICENSES/'+file))
+const build=desktop?await installedBuild():0
+if(build)await cleanupUpdates(build)
+let requests=0
+types.set('/update.js','text/javascript')
 export const server=createServer(async(req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
  const path=req.url==='/'?'/series.html':req.url
  try{
+  if(restarting)return send(503,'text/plain','Restarting')
   if(desktop&&desktopRequest(req,res))return
+  if(desktop&&path.startsWith('/api/update/')){
+    await updateRequest(req,res,build,()=>singleWindow()&&safeToRestart()&&!requests)
+    if(restarting)setTimeout(shutdown,1800).unref()
+    return
+  }
+  if(path.startsWith('/api/')){
+    requests++
+    res.once('close',()=>{requests--})
+  }
   if(desktop&&types.get(path)==='text/html'){
     const html=await readFile(new URL('./public'+path,import.meta.url),'utf8')
-    return send(200,'text/html; charset=utf-8',html+'<script>window.desktopSession=new EventSource("/api/desktop/window")</script>')
+    return send(200,'text/html; charset=utf-8',html+'<script>window.desktopSession=new EventSource("/api/desktop/window");window.installedBuild='+build+'</script><script type="module" src="/update.js"></script>')
   }
   if(licenses.has(path))return send(200,'text/plain; charset=utf-8',await readFile(new URL('.'+path,import.meta.url)))
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))
