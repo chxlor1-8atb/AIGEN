@@ -12,3 +12,18 @@ python3 packaging/windows/build.py /path/to/node-v22.24.0-win-x64.zip /tmp/webvi
 รุ่น Preview 40 ยังไม่ได้ลงนามดิจิทัลหรือรันทดสอบบน Windows และ GPU จริง
 
 Preview 40 รวม install-extras.mjs เพื่อโหลดส่วนเสริมที่เลือกจากหน้าติดตั้ง การสร้างแพ็กเกจไม่ได้ดาวน์โหลดโมเดลหรือยืนยันว่า Python และ CUDA ใช้ได้บนเครื่องปลายทาง
+
+## Windows Authenticode
+
+โหมดลงนามสำหรับเจ้าของโครงการต้องใช้ Windows x64, Git, Python 3, .NET Framework 4.8, NSIS 3 ที่รองรับ !uninstfinalize และ Windows SDK ที่มี signtool.exe ใน PATH ใช้ใบรับรอง Code Signing ที่ผู้ให้บริการออกให้และ Windows เชื่อถือ โดยติดตั้งใน CurrentUser\My พร้อมสิทธิ์ลงนามผ่านโทเคนหรือผู้ให้บริการกุญแจของเจ้าของ
+
+เปิด PowerShell ที่รากโครงการ เลือก Thumbprint ของใบรับรองที่ต้องการจากคำสั่งแรก ใช้ไฟล์ Node และ WebView2 รุ่นที่ระบุใน build.py ไม่ต้องส่งไฟล์กุญแจหรือ PIN เข้า GitHub
+
+```powershell
+Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Select-Object Subject,Thumbprint,NotAfter
+$env:AIGEN_SIGN_THUMBPRINT = Read-Host 'Certificate thumbprint'
+python packaging/windows/build.py node-v22.24.0-win-x64.zip Microsoft.Web.WebView2.1.0.3537.50.nupkg --signed
+if ($LASTEXITCODE -ne 0) { throw 'Build failed. Do not distribute previous files.' }
+```
+
+เผยแพร่เฉพาะผลลัพธ์จากรอบที่สำเร็จใน dist-signed พร้อม SHA256SUMS.txt ระบบลงนาม Launcher ทั้งสองตัว หน้าต่าง WebView2 ตัวช่วยล้างข้อมูล ตัวถอน และ Setup ก่อนสร้างค่าแฮช ตรวจสอบผู้ลงนาม ความน่าเชื่อถือ และ RFC 3161 timestamp ทุกครั้งที่ลงนาม ตัวเลือกนี้ไม่เปลี่ยนไฟล์ Preview เดิมใน downloads และไม่รับประกันว่า SmartScreen จะไม่แสดงคำเตือน

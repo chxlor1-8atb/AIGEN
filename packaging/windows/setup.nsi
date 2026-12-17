@@ -1,6 +1,9 @@
 Unicode true
 RequestExecutionLevel user
 Name "AIGEN Studio"
+!ifdef AIGEN_SIGN
+!uninstfinalize 'powershell.exe -NoProfile -NonInteractive -File "Sign.ps1" "%1"' = 0
+!endif
 OutFile "AIGEN-Setup.exe"
 InstallDir "$LOCALAPPDATA\Programs\AIGEN Studio"
 SetCompressor /SOLID lzma

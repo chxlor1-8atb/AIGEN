@@ -1,10 +1,21 @@
 """Build both Windows packages from one allowlisted payload using Python 3 and NSIS 3."""
 from pathlib import Path
-import hashlib, shutil, subprocess, sys, tempfile, zipfile
+import os, re, hashlib, shutil, subprocess, sys, tempfile, zipfile
 
 here = Path(__file__).resolve().parent
 root = here.parents[1]
-out = root / "downloads"
+if len(sys.argv) not in (3,4) or (len(sys.argv)==4 and sys.argv[3]!='--signed'):
+    raise SystemExit('build.py NODE_ZIP WEBVIEW_NUPKG [--signed]')
+signed=len(sys.argv)==4
+if signed and (sys.platform!='win32' or not re.fullmatch('[0-9a-fA-F]{40}',os.getenv('AIGEN_SIGN_THUMBPRINT',''))):
+    raise SystemExit('Signed builds require Windows and AIGEN_SIGN_THUMBPRINT')
+compiler='mcs'
+if sys.platform=='win32':
+    compiler=str(Path(os.environ['SystemRoot'])/'Microsoft.NET'/'Framework64'/'v4.0.30319'/'csc.exe')
+def sign(path):
+    if signed:
+        subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-File',str(here/'Sign.ps1'),str(path)],check=True)
+out = root / ('dist-signed' if signed else 'downloads')
 out.mkdir(exist_ok=True)
 node = Path(sys.argv[1])
 digest = lambda file: hashlib.sha256(file.read_bytes()).hexdigest()
@@ -25,8 +36,8 @@ with tempfile.TemporaryDirectory() as tmp:
         (runtime/'WebView2Loader.dll').write_bytes(package.read('build/native/x64/WebView2Loader.dll'))
         for name in ['LICENSE.txt','NOTICE.txt']:
             (runtime/('WebView2-'+name)).write_bytes(package.read(name))
-    subprocess.run(['mcs','-target:winexe','-platform:x64','-optimize+','-r:System.Windows.Forms',
-        '-r:System.Drawing',*['-r:'+str(runtime/name) for name in refs],
+    subprocess.run([compiler,*(['-codepage:65001'] if sys.platform=='win32' else []),'-target:winexe','-platform:x64','-optimize+','-r:System.Windows.Forms.dll',
+        '-r:System.Drawing.dll',*['-r:'+str(runtime/name) for name in refs],
         '-win32icon:'+str(here/'AIGEN.ico'),'-out:'+str(runtime/'AigenWindow.exe'),str(here/'AigenWindow.cs')],check=True)
     with zipfile.ZipFile(node) as src:
         for member, name in [('node.exe','node.exe'),('LICENSE','LICENSE.txt')]:
@@ -42,7 +53,11 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(here/'launcher.nsi',folder)
     subprocess.run(['makensis','-V2','launcher.nsi'],cwd=folder,check=True)
     subprocess.run(['makensis','-V2','-DBROWSER','launcher.nsi'],cwd=folder,check=True)
-    subprocess.run(['mcs','-platform:x64','-optimize+','-out:'+str(folder/'Cleanup.exe'),str(here/'Cleanup.cs')],check=True)
+    subprocess.run([compiler,'-platform:x64','-optimize+','-out:'+str(folder/'Cleanup.exe'),str(here/'Cleanup.cs')],check=True)
+    for exe in [app/'AIGEN.exe',app/'AIGEN-Browser.exe',runtime/'AigenWindow.exe',folder/'Cleanup.exe']:
+        sign(exe)
+    if signed:
+        shutil.copy(here/'Sign.ps1',folder)
     shutil.copy(here/'setup.nsi',folder)
     paths = sorted(app.rglob('*'))
     with (folder/'remove.nsh').open('w',encoding='utf-8') as manifest:
@@ -53,7 +68,8 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for file in paths:
             if file.is_file(): package.write(file,Path('AIGEN')/file.relative_to(app))
-    subprocess.run(['makensis','-V2','setup.nsi'],cwd=folder,check=True)
+    subprocess.run(['makensis','-V2',*(['-DAIGEN_SIGN'] if signed else []),'setup.nsi'],cwd=folder,check=True)
+    sign(folder/'AIGEN-Setup.exe')
     with (out/'SHA256SUMS.txt').open('w',encoding='ascii') as sums:
         for file in [folder/'AIGEN-Setup.exe', archive]:
             shutil.copy(file,out/file.name)

@@ -14,3 +14,4 @@
 /.env.*
 !/.env.example
 *.safetensors
+/dist-signed/
