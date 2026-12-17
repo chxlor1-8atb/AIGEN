@@ -225,6 +225,10 @@ export function validateProject(p) {
        (c.photo&&!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/.test(c.photo)))||
      new Set(p.cast.map(c=>c.name.trim())).size!==p.cast.length))throw Error('ตรวจชื่อและข้อมูลตัวละครร่วม')
   for(const ep of p.episodes){
+    for(const m of [ep.draftWriter,ep.detailWriter]){
+      if(m!==undefined&&(!m||!valid(m.name,512)||typeof m.digest!=='string'||!/^[a-f0-9]{64}$/.test(m.digest)))
+        throw Error('ข้อมูลรุ่น Ollama ไม่ถูกต้อง')
+    }
     if(ep.manuscript!==undefined&&(typeof ep.manuscript!=='string'||ep.manuscript.length>2400))throw Error('ตรวจความยาวต้นฉบับ')
     if(ep.requires!==undefined&&(!Array.isArray(ep.requires)||ep.requires.length>12||
       ep.requires.some(c=>!c||!valid(c.key,50)||!c.key.trim()||!valid(c.value,160)||!c.value.trim())||

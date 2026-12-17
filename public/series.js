@@ -391,6 +391,7 @@ async function openEpisode(i){
   }
   if(i!==index && ep())library?.release(ep())
   index=i
+  showDraftModel()
   $('fromEpisode').max=$('toEpisode').max=project.episodes.length
   $('fromEpisode').value=index+1
   $('toEpisode').value=Math.min(index+3,project.episodes.length)
@@ -947,11 +948,21 @@ $('convert').onclick=()=>job('กำลังตรวจไฟล์',async sig
   $('format').onchange()
   return 'แปลงสำเร็จและเลือก '+result.converted.toUpperCase()+' แล้ว สลับกลับ INT8 ได้'
 })
+const draftSessions=new WeakMap()
+function showDraftModel(){
+  const rows=[['ร่างสามช่วงล่าสุด',ep().draftWriter],['ร่างรายช็อตล่าสุด',ep().detailWriter]]
+  $('draftModel').textContent=rows.filter(([,m])=>m).map(([label,m])=>
+    label+' · '+m.name+' · '+m.digest.slice(0,12)).join(' / ')
+}
 async function requestDraft(signal,more={},count=3,keep=false,base=context(project,index)){
   const body=JSON.stringify({context:writerContext(base,more),count,detail:!!more.targets,more:keep})
-  const response=await fetch('/api/draft',{method:'POST',headers:{'Content-Type':'application/json'},body,signal})
+  const headers={'Content-Type':'application/json'}
+  if(draftSessions.has(signal))headers['X-Aigen-Writer-Digest']=draftSessions.get(signal)
+  const response=await fetch('/api/draft',{method:'POST',headers,body,signal})
   if(!response.ok)throw Error(await response.text())
-  return (await response.json()).shots
+  const draft=await response.json()
+  draftSessions.set(signal,draft.model.digest)
+  return draft
 }
 $('breakdown').onclick=()=>job('กำลังเตรียมไทม์ไลน์',async signal=>{
   const parts=beats(project,index)
@@ -970,7 +981,9 @@ $('breakdown').onclick=()=>job('กำลังเตรียมไทม์ไ
         targets.push({shot:k+1,support:role?.name,beat:part+1,startSeconds:start/24,duration:Math.min(frames,schedule.target-start)/24})
       }
       feedback('ร่างช็อต '+(i+1)+'–'+(i+targets.length)+' จาก '+shots.length)
-      const details=await requestDraft(signal,{parts,targets,previous:[shotDirection(ep(),i-2),shotDirection(ep(),i-1)],next:shotDirection(ep(),i+targets.length)},targets.length,remaining>targets.length,base)
+      const {shots:details,model}=await requestDraft(signal,{parts,targets,previous:[shotDirection(ep(),i-2),shotDirection(ep(),i-1)],next:shotDirection(ep(),i+targets.length)},targets.length,remaining>targets.length,base)
+      ep().detailWriter=model
+      showDraftModel()
       remaining-=targets.length
       for(const detail of details)setShotDirection(ep(),i++,detail)
       $('progress').value=i/shots.length*100
@@ -985,7 +998,9 @@ $('breakdown').onclick=()=>job('กำลังเตรียมไทม์ไ
 $('draft').onclick=()=>{
   if(ep().shots.some(Boolean)&&!confirm('แทนที่ข้อความทั้งสามช่วงด้วยร่างใหม่?'))return
   job('กำลังร่างด้วย Ollama',async signal=>{
-    ep().shots=await requestDraft(signal)
+    const draft=await requestDraft(signal)
+    ep().shots=draft.shots
+    ep().draftWriter=draft.model
     openEpisode(index)
     record()
     return 'ร่างแล้ว ตรวจเนื้อหาและปรับช็อตก่อนอนุมัติ'
@@ -1243,9 +1258,9 @@ async function draftEmpty(targets,end,signal){
         try{
           if(unload)await library.load(episode,i)
           feedback('ร่างตอน '+(i+1)+' · บันทึกแล้ว '+saved+' / '+targets.length)
-          const shots=await requestDraft(signal,{},3,saved+1<targets.length,context(project,i))
+          const {shots,model}=await requestDraft(signal,{},3,saved+1<targets.length,context(project,i))
           signal.throwIfAborted()
-          const candidate={...episode,shots}
+          const candidate={...episode,shots,draftWriter:model}
           const episodes=project.episodes.slice()
           episodes[i]=candidate
           const next={...project,episodes}
@@ -1255,6 +1270,7 @@ async function draftEmpty(targets,end,signal){
           project.episodes[i]=candidate
           saved++
           if(i===index){
+            showDraftModel()
             clearSource()
             for(let j=0;j<3;j++)$('s'+j).value=shots[j]
             update()

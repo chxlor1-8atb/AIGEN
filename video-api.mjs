@@ -15,7 +15,7 @@ import {renderZoom,renderTela,capabilities,execute,finishEpisode} from './render
 
 import {h3Options,renderH3,makePrompt} from './h3.mjs'
 import {convertModel,modelStatus} from './models.mjs'
-import {writerSetup,writer,draftShots,releaseWriter} from './writer.mjs'
+import {writerSetup,writer,draftShots,releaseWriter,writerIdentity,assertWriter} from './writer.mjs'
 
 import {recommendedFormat} from './public/models.js'
 import {createQueue} from './queue.mjs'
@@ -282,13 +282,18 @@ export async function videoRequest(req,res) {
       return res.end(JSON.stringify({text}))
     }
     if (draft) {
-      const shots=await draftShots(req,controller.signal).catch(async()=>{
+      try{
+        const model=await writerIdentity(controller.signal)
+        const previous=req.headers['x-aigen-writer-digest']
+        if(previous&&previous!==model.digest)throw Error('รุ่น Ollama เปลี่ยนระหว่างร่างบท ตรวจโมเดลก่อนดำเนินการต่อ')
+        const shots=await draftShots(req,controller.signal)
+        await assertWriter(model,controller.signal)
+        res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+        return res.end(JSON.stringify({shots,model}))
+      }catch(err){
         await releaseWriter().catch(()=>{})
-        return null
-      })
-      if (!shots) return fail(502,'ตรวจสอบ Ollama และจำนวนช็อตในคำตอบ แล้วลองอีกครั้ง')
-      res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
-      return res.end(JSON.stringify({shots}))
+        return fail(502,/[ก-๙]/.test(err.message)?err.message:'ตรวจสอบ Ollama และจำนวนช็อตในคำตอบ แล้วลองอีกครั้ง')
+      }
     }
     const options = convert ? {} : await readOptions(req).catch(() => null)
     stillRequest=options?.output==='image.png'
