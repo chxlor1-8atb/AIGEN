@@ -287,6 +287,13 @@
    </details>
    <small>เฉพาะคิว · ครั้งละ 1 ช็อต · ใช้ช่วงเฟรมและงบ VRAM ที่เลือกด้านบน · ใช้เสียงพากย์จีนแทนเสียง H3 ใช้ภาพเปิดหรือสร้างจากบทโดยตรงได้ เปิดใช้ SDXL ได้ในไฟล์ตั้งค่า</small>
   </div>
+  <details class="advisor">
+    <summary>เลือกชุดวิดีโอตามเครื่อง</summary>
+    <small>ตรวจไฟล์ในเครื่อง อาจเปิด ComfyUI ที่ติดตั้งไว้ ไม่มีการดาวน์โหลดหรือเริ่มเรนเดอร์</small>
+    <button type="button" id="probeModels">ตรวจและแนะนำชุดสำหรับคิว</button>
+    <div id="modelAdvice" aria-live="polite"></div>
+    <a href="/library.html">จัดการโมเดล</a>
+  </details>
   <label for="generator">เอนจินเฉพาะคิวซีรีส์</label>
   <select id="generator"><option value="tela">Tela · H3</option><option value="identity">Tela · Ref2VA ใช้ภาพตัวละครทุกช็อต</option><option value="wan">ComfyUI · Wan 2.2 5B</option></select>
   <small id="identityHint" hidden></small>

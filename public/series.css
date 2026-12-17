@@ -117,3 +117,8 @@ header{flex-wrap:wrap;gap:12px}
 .compareFrame img:last-child{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split) / 2) 0 0)}
 .compareFrame::after{content:"";position:absolute;inset:0 auto 0 var(--split);width:1px;background:white;box-shadow:0 0 4px #000}
 .shotCompare input[type=range]{display:block;width:100%;cursor:ew-resize}
+
+.advisor {padding:12px;border:1px solid #8296ad55;border-radius:10px}
+.advisor summary {cursor:pointer;font-weight:600}
+.advisor small,.advisor button {display:block;margin:10px 0}
+.advisor section {padding:10px 0;border-top:1px solid #8296ad44;overflow-wrap:anywhere}

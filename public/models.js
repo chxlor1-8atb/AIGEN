@@ -48,3 +48,23 @@ export async function readEvents(response,handle) {
     }
   }
 }
+
+export function queueChoices(device,comfy,pins,reference){
+  const low=(device.vramTotalMiB>0&&device.vramTotalMiB<=8192)||
+    (device.ramAvailableMiB!=null&&device.ramAvailableMiB<=8192)||
+    (device.vramFreeMiB!=null&&device.vramFreeMiB<=6144)
+  const selected=comfy?.selected||[]
+  const missing=[...(comfy?.missing||[])]
+  if(selected.length!==3)missing.push('ตรวจรายการ Wan ทั้งสามไฟล์ไม่ได้')
+  if(pins&&(!Array.isArray(pins)||pins.length!==3))missing.push('เลือกไฟล์ Wan ใหม่ในคลัง')
+  selected.forEach(({choices,name,loader},i)=>{
+    if(pins?.[i]?!choices?.includes(pins[i]):!name)missing.push(loader+' ไม่พบไฟล์ที่เลือก')
+  })
+  if(!device.mp4)missing.push('ต้องมี FFmpeg และ ffprobe')
+  const format=recommendedFormat(device)
+  const tela={id:'tela',label:'Tela · FL2VA',format,issue:device.telaIssue||(!format?'ขาด H3':'')}
+  const ref={id:'identity',label:'Tela · Ref2VA',issue:[device.ref?.telaIssue??'ไม่พบ Ref2VA',!reference&&'เพิ่มภาพตัวละคร'].filter(Boolean).join(' · ')}
+  const wan={id:'wan',label:'Wan 2.2 · 5B',issue:missing.join(' · ')}
+  const options=low?[wan,tela,ref]:reference?[ref,tela,wan]:[tela,ref,wan]
+  return {low,options}
+}

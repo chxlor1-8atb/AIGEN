@@ -5,7 +5,7 @@ import {openSeries} from './storage.js'
 import {shotId,shotDirection,hasShotData,setShotDirection,previewTiming} from './shot-timing.js'
 import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
 import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
-import {engineSummary,fillFormats,readEvents} from './models.js'
+import {engineSummary,fillFormats,readEvents,queueChoices} from './models.js'
 import {renderVideo} from './video.js'
 import {initQueue,enqueue,refresh,pendingJobs,reviewBeforeNext} from './jobs.js'
 
@@ -1398,3 +1398,77 @@ function enqueueEpisodes(auto){
 await openEpisode(index)
 configure(await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})}))
 initQueue(items=>{savedJobs=items;showPrevious();showRange()})
+
+$('probeModels').onclick=()=>job('ตรวจชุดวิดีโอในเครื่อง',async signal=>{
+  const panel=$('modelAdvice')
+  panel.replaceChildren()
+  const scan=await fetch('/api/image-models',{method:'POST',signal,headers:{'X-Aigen-Scan':'1','X-Aigen-Pack':'ref'}})
+  let scanned=false
+  await readEvents(scan,event=>{if(event.status)scanned=true})
+  if(!scanned)throw Error('ไม่ได้รับผลตรวจโมเดล')
+  const device=await fetch('/api/status',{signal}).then(r=>r.json())
+  const comfy=await fetch('/api/comfy',{signal}).then(r=>r.json()).catch(()=>null)
+  signal.throwIfAborted()
+  const saved=localStorage.getItem('aigen.wan.files')
+  let pins
+  try{pins=JSON.parse(saved)}catch{pins=true}
+  const {low,options}=queueChoices(device,comfy,pins,project.reference)
+  const summary=document.createElement('small')
+  const mib=value=>value==null?'ไม่ทราบ':Math.round(value)+' MiB'
+  summary.textContent='VRAM ว่าง '+mib(device.vramFreeMiB)+' · RAM ว่าง '+mib(device.ramAvailableMiB)+
+    (low?' · ให้ Wan 5B มาก่อนเมื่อหน่วยความจำจำกัด':' · ให้ Tela มาก่อนตามภาพอ้างอิง')+
+    ' · ประเมินจากไฟล์และสเปก ยังไม่ยืนยันว่าเรนเดอร์ได้'
+  panel.append(summary)
+  let first=true
+  for(const choice of options){
+    const row=document.createElement('section'),title=document.createElement('strong')
+    title.textContent=choice.label+(choice.format?' · '+choice.format.toUpperCase():'')
+    row.append(title)
+    panel.append(row)
+    if(choice.issue||!device.smoothModes?.length){
+      const reason=document.createElement('small')
+      reason.textContent=choice.issue||'ต้องมีตัวเพิ่มเฟรมสำหรับ 60 fps'
+      row.append(reason)
+      continue
+    }
+    const apply=document.createElement('button')
+    apply.type='button'
+    apply.textContent=first?'ใช้ชุดแนะนำ':'ใช้ชุดนี้'
+    first=false
+    row.append(apply)
+    apply.onclick=()=>{
+      if(current)return
+      if((choice.id==='identity'&&!project.reference)||(choice.id==='wan'&&saved!==localStorage.getItem('aigen.wan.files'))){
+        panel.textContent='ภาพหรือไฟล์ที่เลือกเปลี่ยนไป กรุณาตรวจอีกครั้ง'
+        return
+      }
+      if($('pipeline').checked&&(!device.pipeline?.configured||!device.audioExport)){
+        panel.textContent='ชุดพากย์ห้าขั้นยังไม่พร้อม ตรวจคลังหรือปิดโหมดนี้ก่อน'
+        return
+      }
+      if($('audio').checked&&!$('pipeline').checked&&(choice.id!=='tela'||!device.audioVae||!device.audioExport)){
+        panel.textContent='ชุดนี้ใช้เสียง H3 ที่เลือกไม่ได้ ปิดเสียง H3 หรือเลือกโหมดพากย์ก่อน'
+        return
+      }
+      clearSource()
+      const picture={resolution:$('resolution').value,smoothing:$('smoothing').value,clarity:$('clarity').checked}
+      const oldFormat=$('format').value
+      $('generator').value=choice.id
+      configure(device)
+      if(device.upscale)$('resolution').value=picture.resolution
+      if(device.smoothModes.includes(picture.smoothing))$('smoothing').value=picture.smoothing
+      if(device.clarity)$('clarity').checked=picture.clarity
+      smoothHint()
+      if(choice.format){
+        $('format').value=choice.format
+        $('format').dispatchEvent(new Event('change'))
+      }else if(device.formats?.includes(oldFormat)){
+        $('format').value=oldFormat
+        applyProfile()
+      }
+      $('generator').dispatchEvent(new Event('change'))
+      panel.textContent='เลือก '+title.textContent+' สำหรับคิวแล้ว ตรวจบท ภาพ และเสียงก่อนเข้าคิว'
+    }
+  }
+  return 'ตรวจชุดวิดีโอแล้ว เลือกชุดที่ต้องการในส่วนคิว'
+})
