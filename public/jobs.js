@@ -58,6 +58,35 @@ function card(item){
   }
   if(item.series)add('small',item.series+' · '+id.slice(0,6))
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
+  if(item.generator==='wan'){
+    const models=add('details','')
+    const summary=document.createElement('summary')
+    summary.textContent='ไฟล์ Wan ของงานนี้'
+    models.append(summary)
+    for(const file of item.wanModels||[]){
+      const row=document.createElement('p')
+      row.textContent=file.name+' · '+(file.count===1?'มีข้อมูลตัวอย่าง':file.count?'พบหลายพาธ':'ยืนยันไฟล์ในเครื่องไม่ได้')
+      models.append(row)
+    }
+    if(!item.wanModels)models.append('งานเก่าไม่มีข้อมูลตัวอย่างไฟล์')
+    else{
+      const check=document.createElement('button')
+      check.textContent='ตรวจเทียบไฟล์ปัจจุบัน'
+      const note=document.createElement('small')
+      note.setAttribute('role','status')
+      check.onclick=async()=>{
+        check.disabled=true
+        note.textContent='กำลังอ่านตัวอย่างไฟล์'
+        try{
+          const result=await request('/'+id+'/models','POST')
+          note.textContent=result.changed.length?'พบการเปลี่ยนแปลง · '+result.changed.join(' · '):
+            result.uncertain?'มีไฟล์ที่ระบุพาธไม่ได้แน่ชัด ตรวจ ComfyUI เพิ่มเติม':'ข้อมูลไฟล์และตัวอย่างตรงกับตอนส่งงาน'
+        }catch(err){note.textContent=err.message}
+        finally{check.disabled=false}
+      }
+      models.append(check,note)
+    }
+  }
   if(item.episodeRest)add('small','เว้นช่วง '+item.episodeRest+' วินาทีหลังงานก่อนหน้า')
   if(item.heatLimit)add('small','พักที่ '+item.heatLimit+' °C · ทำต่อที่ '+(item.heatLimit-5)+' °C')
   if(status==='running'){

@@ -108,6 +108,13 @@ async function inspect(signal,pinned){
  return {files,options,missing,rife:info['RIFE VFI']?.input?.required,
    dynamic:info.SaveVideo?.input?.required?.format?.[0]==='COMFY_DYNAMICCOMBO_V3'}
 }
+export async function resolveWanFiles(signal){
+ return withComfy(async()=>{
+   const {files,missing}=await inspect(signal)
+   if(missing.length)throw Error('ComfyUI ยังขาด '+missing.join(', '))
+   return files
+ })
+}
 export async function comfyStatus(){
  try{
    const {files,options,missing,rife}=await withComfy(()=>inspect(AbortSignal.timeout(10000)))

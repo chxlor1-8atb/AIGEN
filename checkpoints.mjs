@@ -1,3 +1,4 @@
+import {assertWanIdentity} from './wan-identity.mjs'
 import {renderWan,releaseWan} from './comfy.mjs'
 import {preparePipeline,waitForGpu} from './pipeline.mjs'
 import {createHash} from 'node:crypto'
@@ -175,6 +176,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress,cool=
       else if(input.image&&(!identity||job.previousId))await writeFile(join(work,'source.png'),input.image)
       await releaseWriter()
       await cool()
+      if(wan)await assertWanIdentity(input)
       const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,profile):await profile()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')
