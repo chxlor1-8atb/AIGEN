@@ -9,7 +9,7 @@ import {cpus,totalmem,freemem} from 'node:os'
 export function monitor(previous={},dir,onLowSpace){
   const stats=structuredClone(previous)
   let current,started=performance.now(),busy=false,closed=false,missing=false
-  let checking=false,lastCpu
+  let checking=false,lastCpu,lastPower,epoch=0
   const live={}
   function cpuUsage(){
     const totals=cpus().reduce((sum,{times})=>{
@@ -42,10 +42,13 @@ export function monitor(previous={},dir,onLowSpace){
     row.ramMiB=Math.max(row.ramMiB||0,live.ram)
     if(busy||missing||closed)return
     busy=true
+    const generation=epoch
     execFile('nvidia-smi',['--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw','--format=csv,noheader,nounits'],{timeout:2000,windowsHide:true},(err,out)=>{
       busy=false
       if(err?.code==='ENOENT')missing=true
-      if(closed||current!==row)return
+      if(closed||generation!==epoch)return
+      const prior=lastPower
+      lastPower=undefined
       live.gpu=null
       if(err||out.trim().includes('\n'))return
       const [used,total,load,temp]=out.trim().split(/,\s*/).map(x=>/^\d+$/.test(x)?Number(x):null)
@@ -53,7 +56,18 @@ export function monitor(previous={},dir,onLowSpace){
       const watts=Number(out.trim().split(',')[4]?.trim()||NaN)
       live.gpu={used,total,load,temp,watts:Number.isFinite(watts)?watts:null}
       if(temp!=null)row.peakC=Math.max(row.peakC??0,temp)
-      if(Number.isFinite(watts))row.peakWatts=Math.max(row.peakWatts??0,watts)
+      if(Number.isFinite(watts)&&watts>=0){
+        const at=performance.now()
+        row.peakWatts=Math.max(row.peakWatts??0,watts)
+        // Integrate adjacent samples only. Never extrapolate across missing
+        // telemetry, long sleeps, stage transitions or process restarts.
+        if(prior&&at-prior.at<=5000){
+          const elapsed=at-prior.at
+          row.powerMs=(row.powerMs||0)+elapsed
+          row.energyWh=(row.energyWh||0)+(prior.watts+watts)*elapsed/7200000
+        }
+        lastPower={at,watts}
+      }
       row.vramMiB=Math.max(row.vramMiB||0,used)
       row.samples++
     })
@@ -66,6 +80,8 @@ export function monitor(previous={},dir,onLowSpace){
   function stage(name){
     if(!name||(current&&current===stats[name]))return
     record()
+    epoch++
+    lastPower=undefined
     current=stats[name]??={ms:0,samples:0,vramMiB:null}
     sample()
   }

@@ -74,17 +74,25 @@ function card(item){
     const labels={rest:'พักระหว่างงาน',cooldown:'รออุณหภูมิ',wan:'Wan 5B',prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
     const panel=add('details','')
     const summary=document.createElement('summary')
-    summary.textContent='เวลาและหน่วยความจำแต่ละขั้น'
+    const rows=Object.values(item.resources)
+    const sum=key=>rows.reduce((n,r)=>n+(r[key]||0),0)
+    const covered=sum('powerMs'),elapsed=sum('ms')
+    summary.textContent='เวลา หน่วยความจำ และพลังงานแต่ละขั้น'
+    if(covered>0&&elapsed>0){
+      add('small','GPU ประมาณ '+sum('energyWh').toFixed(3)+' Wh · มีข้อมูล '+
+        Math.min(100,covered/elapsed*100).toFixed(1)+'% · ขาดข้อมูล '+(Math.max(0,elapsed-covered)/1000).toFixed(1)+' วิ')
+    }
     panel.append(summary)
     for(const [name,r] of Object.entries(item.resources)){
       const line=document.createElement('small')
       line.textContent=(labels[name]||name)+' · '+(r.ms/1000).toFixed(1)+' วิ · RAM '+r.ramMiB+' MiB · VRAM '+(r.vramMiB==null?'ไม่มีข้อมูล':r.vramMiB+' MiB')
       if(r.peakC!=null)line.textContent+=' · GPU '+r.peakC+' °C'
       if(r.peakWatts!=null)line.textContent+=' · '+r.peakWatts.toFixed(1)+' W'
+      if(r.powerMs>0)line.textContent+=' · '+r.energyWh.toFixed(3)+' Wh จาก '+(r.powerMs/1000).toFixed(1)+' วิ'
       if(r.minFreeMiB!=null)line.textContent+=' · ดิสก์ว่างต่ำสุด '+r.minFreeMiB+' MiB'
       panel.append(line)
     }
-    panel.append('ค่าสูงสุดจากตัวอย่างทั้งเครื่องทุก 3 วินาที รวมโปรแกรมอื่น อาจพลาดช่วงสั้น')
+    panel.append('พลังงาน GPU รวมโปรแกรมอื่นบนการ์ดเดียวกัน เฉพาะช่วงที่มีข้อมูลของรอบนี้ ไม่รวมรุ่นก่อนซ่อม · ค่าสูงสุดจากตัวอย่างทั้งเครื่องทุก 3 วินาที รวมโปรแกรมอื่น อาจพลาดช่วงสั้น')
   }
   const bar=add('progress','')
   bar.max=total
