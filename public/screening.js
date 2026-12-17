@@ -80,6 +80,17 @@ export function screening(box,url,seconds){
   }
 }
 
+// Keep a small set of recent automatic reports for immediate shot review.
+const reports=new Map()
+export function rememberReport(id,version,report){
+  reports.delete(id)
+  reports.set(id,{version,report})
+  if(reports.size>4)reports.delete(reports.keys().next().value)
+}
+export function recentReport(item){
+  const entry=reports.get(item.id)
+  return entry?.version===item.version?entry.report:undefined
+}
 export function fullScreening(controls,box,item,token,field,preview){
   const types={freeze:'ภาพนิ่ง ≥ 1 วินาที',flash:'แสงกระพริบ',cut:'รอยต่อเปลี่ยนมาก',jump:'ภาพเปลี่ยนฉับพลัน'}
   const trigger=document.createElement('button')
@@ -121,6 +132,11 @@ export function fullScreening(controls,box,item,token,field,preview){
       }
       list.append(link)
     }
+  }
+  const recent=recentReport(item)
+  if(recent){
+    panel.hidden=false
+    render(recent)
   }
   trigger.onclick=async()=>{
     if(controller){controller.abort();return}

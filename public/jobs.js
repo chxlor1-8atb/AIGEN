@@ -1,5 +1,5 @@
 import {readEvents} from './models.js'
-import {screening,fullScreening,exportSize} from './screening.js'
+import {screening,fullScreening,exportSize,rememberReport,recentReport} from './screening.js'
 import {videoForm} from './video.js'
 import {timecode} from './plan.js'
 
@@ -228,7 +228,7 @@ export async function refresh(){
         }
       }
       const prev=list.querySelector('[data-job="'+item.id+'"]')
-      const state=JSON.stringify({...item,live:undefined})
+      const state=JSON.stringify({...item,live:undefined,review:!!recentReport(item)})
       if(prev?.dataset.state===state){showUsage(prev,item.live);continue}
       const next=card(item)
       next.dataset.state=state
@@ -276,6 +276,7 @@ export async function reviewBeforeNext(item,signal,report){
   })
   if(!result||result.version!==state.version)throw Error('ตรวจภาพไม่ครบหรือรุ่นเปลี่ยน โปรดตรวจอีกครั้ง')
   const {freeze,flash,jump}=result.report.counts
+  if(freeze||flash||jump)rememberReport(item.id,state.version,result.report)
   if(freeze||flash||jump)throw Error('พบภาพค้าง '+freeze+' · กะพริบ '+flash+' · กระโดด '+jump+
     ' จุด ตรวจงานในคิวแล้วซ่อมหรืออนุมัติวิดีโอรุ่นนี้ จากนั้นเลือกช่วงที่ยังส่งไม่ครบ')
 }

@@ -349,7 +349,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         return reply(200,await change(()=>{
           const job=jobs.get(id)
           if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
-          return {status:job.status,version:job.version,message:details(job).message,previousId:job.previousId}
+          return {status:job.status,version:job.version,message:details(job).message,previousId:needsOpening(job)?job.previousId:undefined}
         }))
       }
       if(id&&['quality','variant'].includes(action)&&req.method==='POST'){
