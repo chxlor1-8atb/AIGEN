@@ -49,7 +49,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {dialogueWriter:job.dialogueWriter,hashMismatch:job.hashMismatch,hashDate:job.fullHashes?.time,modelRevision:job.modelRevision||job.wanRevision,modelFiles:storedModels(job)?.map(f=>({directory:f.directory,name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {imageRevision:job.imageRevision,dialogueWriter:job.dialogueWriter,hashMismatch:job.hashMismatch,hashDate:job.fullHashes?.time,modelRevision:job.modelRevision||job.wanRevision,modelFiles:storedModels(job)?.map(f=>({directory:f.directory,name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -195,7 +195,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     if(pending>=12)throw failure('มีงานที่ยังไม่เสร็จครบ 12 งานแล้ว รอให้เสร็จหรือจัดการงานที่พักไว้',429)
   }
   async function add(owner,options,signal=AbortSignal.timeout(150000)){
-    const {image,music,reuseDone,episodeRest,heatLimit,expectedRevision,...input}=options
+    const {image,music,reuseDone,episodeRest,heatLimit,expectedRevision,expectedImage,expectedWriter,...input}=options
     if(music)input.musicDigest=digest(music)
     const {board,format,budget}=input
     if(board.generator==='wan'){
@@ -221,6 +221,11 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     // A chained episode consumes its parent's frame instead of running SDXL.
     // The optional opening stage belongs to the job key, not the common range.
     const modelRevision=digest(JSON.stringify(storedModels(input).filter(f=>f.directory!=='image')))
+    const imageRevision=input.trackImage?digest(JSON.stringify(input.stageIdentity.filter(f=>f.directory==='image'))):undefined
+    if(expectedImage&&imageRevision&&expectedImage!==imageRevision)
+      throw failure('ชุดภาพเปิด SDXL หรือ LoRA เปลี่ยนระหว่างส่งช่วงนี้')
+    if(expectedWriter&&input.dialogueWriter&&expectedWriter!==input.dialogueWriter.digest)
+      throw failure('รุ่น Ollama สำหรับบทพูดเปลี่ยนระหว่างส่งช่วงนี้')
     if(expectedRevision&&expectedRevision!==modelRevision)
       throw failure('ชุดโมเดลเปลี่ยนหลังเริ่มส่งช่วงนี้ ตรวจไฟล์หรือเริ่มช่วงใหม่ด้วยโมเดลที่ต้องการ')
     const {episode,schedule,picture,previousId,series}=board
@@ -252,7 +257,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
       const profile={requestedBudget:budget,resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
-      const job={dialogueWriter:input.dialogueWriter,trackImage:input.trackImage,stageIdentity:input.stageIdentity,telaIdentity:input.telaIdentity,modelRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const job={imageRevision,dialogueWriter:input.dialogueWriter,trackImage:input.trackImage,stageIdentity:input.stageIdentity,telaIdentity:input.telaIdentity,modelRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}

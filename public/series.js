@@ -1321,13 +1321,15 @@ function enqueueEpisodes(auto){
   const firstParent=$('previousJob').value
   const count=end-start+1
   const targets=auto?emptyScripts(start-1,end):[]
-  let wanSelection=$('generator').value==='wan'?localStorage.getItem('aigen.wan.files'):null,expectedRevision
+  let wanSelection=$('generator').value==='wan'?localStorage.getItem('aigen.wan.files'):null,expectedRevision,expectedImage,expectedWriter
   const review=auto&&$('reviewRange').checked
   const old=auto&&readCheckpoint()
   if(old?.expectedRevision&&old.next===start&&old.end===end&&$('generator').value===old.generator&&
       $('restoreWan').checked){
     wanSelection=old.wanSelection
     expectedRevision=old.expectedRevision
+    expectedImage=old.expectedImage
+    expectedWriter=old.expectedWriter
   }
   const summary=(expectedRevision?'ตรวจเทียบกับชุดโมเดลที่บันทึกไว้ก่อนส่งต่อ\n':'')+(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
     (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
@@ -1343,7 +1345,7 @@ function enqueueEpisodes(auto){
       if(!auto)return
       try{
         if(next>end)localStorage.removeItem(key)
-        else localStorage.setItem(key,JSON.stringify({next,end,wanSelection,expectedRevision,parent:parent||'',chain,ratio,review,
+        else localStorage.setItem(key,JSON.stringify({next,end,wanSelection,expectedRevision,expectedImage,expectedWriter,parent:parent||'',chain,ratio,review,
           heatLimit:$('heatLimit').value,episodeRest:$('episodeRest').value,
           aspect:$('ratio').selectedOptions[0].textContent,generator:$('generator').value,
           resolution:$('resolution').value,format:$('format').value,budget:$('budget').value}))
@@ -1366,12 +1368,14 @@ function enqueueEpisodes(auto){
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedRevision,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
+        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedRevision,expectedImage,expectedWriter,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
         if(item.modelRevision&&!expectedRevision){
           if(item.generator==='wan')wanSelection=JSON.stringify(item.modelFiles.slice(0,3).map(file=>file.name))
           expectedRevision=item.modelRevision
-          savePosition(number,previousId)
         }
+        expectedImage??=item.imageRevision
+        expectedWriter??=item.dialogueWriter?.digest
+        savePosition(number,previousId)
         if(item.status==='done')reused++
         if(auto&&['paused','failed'].includes(item.status))throw Error('มีงานเดิมหยุดอยู่ ตรวจคิวแล้วกดทำต่อ')
         if(review)await reviewBeforeNext(item,signal,message=>feedback('ตอน '+number+' / '+end+' · '+message))

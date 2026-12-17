@@ -54,7 +54,7 @@ export function updatePlan(ratio) {
   $('explain').textContent = details+' · '+fps+' fps · ไม่มีเสียง ประมวลผลบนเครื่องที่รัน AIGEN'
 }
 
-export async function videoForm({canvas,text,ratio,seconds,board,reuseDone,wanSelection,expectedRevision}) {
+export async function videoForm({canvas,text,ratio,seconds,board,reuseDone,wanSelection,expectedRevision,expectedImage,expectedWriter}) {
   const engine = board ? 'tela' : $('renderer').value
   const body = new FormData()
   if(board&&$('episodeRest'))body.set('episodeRest',$('episodeRest').value)
@@ -68,6 +68,8 @@ export async function videoForm({canvas,text,ratio,seconds,board,reuseDone,wanSe
     const pinned=wanSelection===undefined?localStorage.getItem('aigen.wan.files'):wanSelection
     if(pinned)body.set('wanFiles',pinned)
   }
+  if(expectedImage)body.set('expectedImage',expectedImage)
+  if(expectedWriter)body.set('expectedWriter',expectedWriter)
   if(expectedRevision)body.set('expectedRevision',expectedRevision)
   if(engine.startsWith('wan'))body.set('text',text)
   if (engine === 'tela') {
