@@ -22,9 +22,11 @@ async function request(path='',method='GET',body,signal,shot,cooling){
   return data
 }
 
+const hashCleanup=new WeakMap()
 const scanCleanup=new WeakMap()
 const reviewCleanup=new WeakMap()
 function releaseMedia(container){
+  hashCleanup.get(container)?.()
   scanCleanup.get(container)?.()
   reviewCleanup.get(container)?.()
   for(const video of container.querySelectorAll('video')){
@@ -85,8 +87,43 @@ function card(item){
         finally{check.disabled=false}
       }
       models.append(check,note)
+      if(status==='done'&&item.modelFiles.every(f=>f.count===1)){
+        const audit=document.createElement('button'),state=document.createElement('small')
+        state.setAttribute('role','status')
+        let controller
+        const label='ตรวจ SHA-256 ทั้งไฟล์'
+        audit.textContent=label
+        state.textContent=item.hashDate?'บันทึกค่าเริ่มต้น '+new Date(item.hashDate).toLocaleString('th-TH'):
+          'ครั้งแรกบันทึกค่าเริ่มต้นในงาน ครั้งถัดไปเทียบกับค่านี้ คิวจะรอระหว่างอ่านไฟล์'
+        audit.onclick=async()=>{
+          if(controller){controller.abort();return}
+          controller=new AbortController()
+          const {signal}=controller
+          state.textContent='กำลังเตรียมอ่านไฟล์'
+          audit.textContent='หยุดตรวจ SHA-256'
+          check.disabled=true
+          try{
+            const response=await fetch('/api/jobs/'+id+'/hashes',{method:'POST',headers:{'X-Aigen-Queue':token()},signal})
+            if(!response.ok)throw Error((await response.json()).error)
+            let complete=false
+            await readEvents(response,e=>{
+              if(e.total)state.textContent=e.name+' · '+Math.floor(e.done/e.total*100)+'%'
+              if(e.files){
+                complete=true
+                state.textContent=e.first?'บันทึกค่าเริ่มต้นแล้ว · ดูค่าแฮชในประวัติช็อต JSON':
+                  e.changed.length?'ผลไม่ตรง · '+e.changed.join(' · '):'SHA-256 ตรงกับค่าเริ่มต้นทุกไฟล์'
+              }
+            })
+            if(!complete)throw Error('ไม่ได้รับผลการตรวจครบ')
+          }catch(err){state.textContent=signal.aborted?'หยุดตรวจแล้ว':err.message}
+          finally{controller=null;check.disabled=false;audit.textContent=label}
+        }
+        hashCleanup.set(box,()=>controller?.abort())
+        models.append(audit,state)
+      }
     }
   }
+  if(item.hashMismatch)add('small','ผล SHA-256 ไม่ตรงกับค่าเริ่มต้น ตรวจไฟล์ก่อนซ่อมหรือใช้ซ้ำ')
   if(item.episodeRest)add('small','เว้นช่วง '+item.episodeRest+' วินาทีหลังงานก่อนหน้า')
   if(item.heatLimit)add('small','พักที่ '+item.heatLimit+' °C · ทำต่อที่ '+(item.heatLimit-5)+' °C')
   if(status==='running'){

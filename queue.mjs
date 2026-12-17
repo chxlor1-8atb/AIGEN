@@ -1,5 +1,5 @@
 import {resolveWanFiles} from './comfy.mjs'
-import {wanIdentity,telaIdentity,currentIdentity,assertModelIdentity} from './model-identity.mjs'
+import {wanIdentity,telaIdentity,currentIdentity,assertModelIdentity,fullModelHashes} from './model-identity.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {episodeSize} from './public/plan.js'
@@ -48,7 +48,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {wanRevision:job.wanRevision,modelFiles:(job.wanIdentity||job.telaIdentity)?.map(f=>({name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {hashMismatch:job.hashMismatch,hashDate:job.fullHashes?.time,wanRevision:job.wanRevision,modelFiles:(job.wanIdentity||job.telaIdentity)?.map(f=>({name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -228,7 +228,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const existing=[...jobs.values()].find(j=>j.owner===owner&&j.key===key&&j.status!=='done')
       if(existing)return details(existing)
       if(reuseDone&&(input.wanIdentity||input.telaIdentity).every(f=>f.candidates.length===1)){
-        const done=[...jobs.values()].reverse().find(j=>j.owner===owner&&j.key===key&&j.status==='done'&&
+        const done=[...jobs.values()].reverse().find(j=>j.owner===owner&&j.key===key&&!j.hashMismatch&&j.status==='done'&&
           (!previousId||(parentOf(j)?.status==='done'&&j.previousVersion===parentOf(j).version)))
         if(done)return details(done)
       }
@@ -267,6 +267,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         return details(job)
       }
       if(scan?.id===id)throw failure('หยุดตรวจภาพก่อนแก้ไขงาน')
+      if(action==='repair'&&job.hashMismatch)throw failure('ผลตรวจ SHA-256 ไม่ตรง กรุณาตรวจไฟล์อีกครั้งก่อนซ่อม')
       if(job.status==='running')throw failure('กรุณาพักงานก่อน')
       if((action==='remove'||(action==='repair'&&job.status==='done'))&&
         [...jobs.values()].some(j=>j.previousId===id&&needsOpening(j)))
@@ -420,7 +421,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
           return {status:job.status,version:job.version,message:details(job).message,previousId:needsOpening(job)?job.previousId:undefined}
         }))
       }
-      if(id&&['quality','variant','compare'].includes(action)&&req.method==='POST'){
+      if(id&&['quality','variant','compare','hashes'].includes(action)&&req.method==='POST'){
         const controller=new AbortController()
         const version=await change(()=>{
           const job=jobs.get(id)
@@ -443,6 +444,23 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
             return
           }
           res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
+          if(action==='hashes'){
+            const job=jobs.get(id)
+            try{
+              const files=await fullModelHashes(job,controller.signal,send)
+              const first=!job.fullHashes
+              const baseline=job.fullHashes||{time:Date.now(),files}
+              const changed=files.filter((f,i)=>f.sha256!==baseline.files[i]?.sha256).map(f=>f.name)
+              const patch={fullHashes:baseline,hashMismatch:changed.length>0}
+              controller.signal.throwIfAborted()
+              await save(dir,{...job,...patch})
+              Object.assign(job,patch)
+              send({first,changed,files,baseline:baseline.time})
+            }catch(err){
+              if(!controller.signal.aborted)send({error:/[ก-๙]/.test(err.message)?err.message:'บันทึกผลตรวจไม่ได้'})
+            }
+            return
+          }
           if(action==='variant'){
             const url=await variant(dir,jobs.get(id),board,req.headers['x-aigen-resolution'],
               controller.signal,progress=>send({progress}))
@@ -483,7 +501,8 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         const report=await change(async()=>{
           const job=jobs.get(id)
           if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
-          if(job.status==='running')throw failure('พักงานก่อนดาวน์โหลดประวัติ')
+          if(action==='repair'&&job.hashMismatch)throw failure('ผลตรวจ SHA-256 ไม่ตรง กรุณาตรวจไฟล์อีกครั้งก่อนซ่อม')
+      if(job.status==='running')throw failure('พักงานก่อนดาวน์โหลดประวัติ')
           const log=await readFile(join(folder(id),'history.jsonl'),'utf8').catch(err=>{
             if(err.code==='ENOENT')return ''
             throw err
@@ -496,7 +515,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
               shots.push({...row,matchesCurrentClip:job.hashes[row.shot-1]===row.clip})
             }catch{ /* Ignore a partial record from a hard stop. */ }
           }
-          return {episode:job.episode,version:job.version,telaIdentity:job.telaIdentity,wanIdentity:job.wanIdentity,resources:job.resources,shots}
+          return {episode:job.episode,version:job.version,fullHashes:job.fullHashes,hashMismatch:job.hashMismatch,telaIdentity:job.telaIdentity,wanIdentity:job.wanIdentity,resources:job.resources,shots}
         })
         return reply(200,report)
       }
