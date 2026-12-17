@@ -73,6 +73,13 @@ class Cleanup {
             }
             Clean(@"\\?\"+app,true);
             return 0;
-        } catch(Exception ex){Console.Error.WriteLine(ex.Message);return 1;}
+        } catch(Exception ex){
+            Console.Error.WriteLine(ex.Message);
+            try {
+                File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"blocked.txt"),
+                    ex.Message,System.Text.Encoding.Unicode);
+            } catch(IOException) {}
+            return 1;
+        }
     }
 }
