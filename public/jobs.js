@@ -6,14 +6,15 @@ import {timecode} from './plan.js'
 const $=id=>document.getElementById(id)
 const labels={queued:'รอคิว',running:'กำลังทำงาน',paused:'พักไว้',failed:'ต้องตรวจสอบ',done:'เสร็จแล้ว'}
 const seenFailures=new Map()
-let timer,sequence=0,onChange
+let timer,refreshController,onChange
 function token(){
   const key='aigen.queue.key'
   if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID())
   return localStorage.getItem(key)
 }
-async function request(path='',method='GET',body,signal,shot,cooling){
+async function request(path='',method='GET',body,signal,{shot,cooling,cursor}={}){
   const headers={'X-Aigen-Queue':token()}
+  if(cursor)headers['X-Aigen-Cursor']=cursor
   if(cooling)headers['X-Aigen-Cooling']=cooling
   if(shot!==undefined)headers['X-Aigen-Shot']=String(shot)
   const response=await fetch('/api/jobs'+path,{method,headers,body,signal})
@@ -270,7 +271,7 @@ function card(item){
       if(action==='repair'&&!confirm('สร้างช็อต '+field.value+' ใหม่ด้วย seed ใหม่และภาพข้างเคียง แล้วส่งออกทั้งตอนอีกครั้ง? ดาวน์โหลดรุ่นเดิมก่อนหากต้องการเก็บไว้'))return
       button.disabled=true
       try{
-        await request('/'+id+(action==='remove'?'':'/'+action),action==='remove'?'DELETE':'POST',undefined,undefined,field?.value,cooling)
+        await request('/'+id+(action==='remove'?'':'/'+action),action==='remove'?'DELETE':'POST',undefined,undefined,{shot:field?.value,cooling})
         await refresh()
       }catch(err){window.aigenError('คิว',err);$('queueStatus').textContent=err.message}
       finally{button.disabled=false}
@@ -314,14 +315,46 @@ function card(item){
   return box
 }
 
-let archivePage=0
-export async function refresh(){
-  const current=++sequence
+function updateCard(list,item){
+  if(item.status==='failed'){
+    const key='aigen.failure.'+item.id
+    const stamp=String(item.failedAt||item.created)
+    let seen=seenFailures.get(key)
+    try{seen??=sessionStorage.getItem(key)}catch{}
+    if(seen!==stamp){
+      window.aigenError('คิวเรนเดอร์',{code:item.failureCode||'ERROR',site:item.failureSite},
+        'ตอน '+item.episode+' · จบแล้ว '+item.done+'/'+item.total+' ช็อต · '+item.format)
+      seenFailures.set(key,stamp)
+      try{sessionStorage.setItem(key,stamp)}catch{}
+    }
+  }
+  const prev=list.querySelector('[data-job="'+item.id+'"]')
+  const state=JSON.stringify({...item,live:undefined,review:!!recentReport(item)})
+  if(prev?.dataset.state===state){showUsage(prev,item.live);return}
+  const next=card(item)
+  next.dataset.state=state
+  if(prev){releaseMedia(prev);prev.replaceWith(next)}
+  else list.append(next)
+}
+
+let archivePage=0,cursor
+const schedulePoll=()=>{timer=setTimeout(()=>refresh(true),2000)}
+export async function refresh(periodic=false){
+  refreshController?.abort()
   clearTimeout(timer)
   if(document.hidden)return
+  refreshController=new AbortController()
+  const {signal}=refreshController
   try{
-    const all=await request()
-    if(current!==sequence)return
+    const response=await request('','GET',undefined,signal,{cursor:periodic===true&&cursor||'full'})
+    if(signal.aborted)return
+    if(response.running){
+      updateCard($('jobs'),response.running)
+      schedulePoll()
+      return
+    }
+    const all=Array.isArray(response)?response:response.items
+    cursor=response.cursor
     onChange?.(all)
     const pending=all.filter(j=>j.status!=='done')
     const archive=all.filter(j=>j.status==='done').reverse()
@@ -344,34 +377,14 @@ export async function refresh(){
     $('queueStatus').textContent='ยังไม่เสร็จ '+pending.length+' / 12 · คลังงานเสร็จ '+archive.length+
       (pages?' งาน · หน้า '+(archivePage+1)+' / '+pages:'')+' · ไฟล์ยังอยู่บนดิสก์'
     for(const node of [...list.children])if(!items.some(item=>item.id===node.dataset.job)){releaseMedia(node);node.remove()}
-    for(const item of items){
-      if(item.status==='failed'){
-        const key='aigen.failure.'+item.id
-        const stamp=String(item.failedAt||item.created)
-        let seen=seenFailures.get(key)
-        try{seen??=sessionStorage.getItem(key)}catch{}
-        if(seen!==stamp){
-          window.aigenError('คิวเรนเดอร์',{code:item.failureCode||'ERROR',site:item.failureSite},
-            'ตอน '+item.episode+' · จบแล้ว '+item.done+'/'+item.total+' ช็อต · '+item.format)
-          seenFailures.set(key,stamp)
-          try{sessionStorage.setItem(key,stamp)}catch{}
-        }
-      }
-      const prev=list.querySelector('[data-job="'+item.id+'"]')
-      const state=JSON.stringify({...item,live:undefined,review:!!recentReport(item)})
-      if(prev?.dataset.state===state){showUsage(prev,item.live);continue}
-      const next=card(item)
-      next.dataset.state=state
-      if(prev){releaseMedia(prev);prev.replaceWith(next)}
-      else list.append(next)
-    }
+    for(const item of items)updateCard(list,item)
     items.forEach((item,i)=>{
       const node=list.querySelector('[data-job="'+item.id+'"]')
       if(node&&node!==list.children[i])list.insertBefore(node,list.children[i]||null)
     })
-    if(items.some(j=>['queued','running'].includes(j.status)))timer=setTimeout(refresh,2000)
+    if(items.some(j=>['queued','running'].includes(j.status)))schedulePoll()
   }catch(err){
-    if(current!==sequence)return
+    if(signal.aborted)return
     window.aigenError('เชื่อมต่อคิว',err)
     $('queueStatus').textContent='เชื่อมต่อคิวไม่ได้ กดรีเฟรชเมื่อเซิร์ฟเวอร์พร้อม'
   }

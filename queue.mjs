@@ -101,8 +101,20 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     pending=result.catch(()=>{})
     return result
   }
-  const list=owner=>change(()=>[...jobs.values()].filter(j=>j.owner===owner)
-    .sort((a,b)=>a.created-b.created).map(details))
+  // Between queue transitions only the running job changes. Scope cursors to
+  // this process and owner so a restart or account switch forces a snapshot.
+  let revision=randomUUID()
+  const snapshot=owner=>[...jobs.values()].filter(j=>j.owner===owner)
+    .sort((a,b)=>a.created-b.created).map(details)
+  const list=owner=>change(()=>snapshot(owner))
+  function poll(owner,cursor){
+    return change(()=>{
+      const key=digest(owner+revision)
+      if(cursor===key&&active?.job.owner===owner)
+        return {cursor:key,running:details(active.job)}
+      return {cursor:key,items:snapshot(owner)}
+    })
+  }
   function kick(){
     if(!closed&&!active&&ready)setImmediate(()=>void change(start).catch(e=>console.error('Queue unavailable',e.code)))
   }
@@ -113,6 +125,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     if(!job||!acquire())return
     const controller=new AbortController()
     active={job,controller}
+    revision=randomUUID()
     job.status='running'
     job.message='กำลังเปิดงาน'
     void run(job,controller.signal)
@@ -185,6 +198,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       console.error('Cannot save queue state',err.code)
     }finally{
       active=null
+      revision=randomUUID()
       release()
       kick()
     }
@@ -270,6 +284,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         await save(dir,job)
       }catch(err){await rm(dir,{recursive:true,force:true});throw err}
       jobs.set(id,job)
+      revision=randomUUID()
       kick()
       return details(job)
     })
@@ -293,6 +308,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         if(readers.has(id))throw failure('รอให้ดาวน์โหลดเสร็จก่อนลบ')
         await rm(folder(id),{recursive:true,force:true,maxRetries:3})
         jobs.delete(id)
+        revision=randomUUID()
         return {}
       }
       let patch
@@ -306,6 +322,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       if(job.status==='done'&&patch.status==='queued')checkCapacity(owner)
       await save(folder(id),{...job,...patch})
       Object.assign(job,patch)
+      revision=randomUUID()
       kick()
       return details(job)
     })
@@ -487,6 +504,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
               controller.signal.throwIfAborted()
               await save(dir,{...job,...patch})
               Object.assign(job,patch)
+              revision=randomUUID()
               send({first,changed,files,baseline:baseline.time})
             }catch(err){
               if(!controller.signal.aborted)send({error:/[ก-๙]/.test(err.message)?err.message:'บันทึกผลตรวจไม่ได้'})
@@ -550,7 +568,10 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         })
         return reply(200,report)
       }
-      if(!id&&req.method==='GET')return reply(200,await list(owner))
+      if(!id&&req.method==='GET'){
+        const cursor=req.headers['x-aigen-cursor']
+        return reply(200,cursor?await poll(owner,cursor):await list(owner))
+      }
       if(!id&&req.method==='POST'){
         const options=await readOptions(req).catch(()=>null)
         if(!options?.board||options.board.sourceId)throw failure('ตรวจโมเดลและข้อมูลตอนก่อนเข้าคิว',400)
