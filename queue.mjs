@@ -207,7 +207,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const id=randomUUID(),dir=folder(id),created=Date.now()
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
-      const profile={resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
+      const profile={requestedBudget:budget,resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
       const job={profile,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,

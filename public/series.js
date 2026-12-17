@@ -1088,16 +1088,16 @@ function showPrevious(){
   select.disabled=!jobs.length
   if(jobs.some(j=>j.id===selected))select.value=selected
 }
-function rangeEstimate(duration){
+function rangeEstimate(duration,longest){
   const generator=$('generator').value,pipeline=$('pipeline').checked
   const audio=generator==='tela'&&!pipeline&&$('audio').checked
   const samples=savedJobs.filter(j=>j.status==='done'&&j.version===1&&j.seconds>0&&j.outputBytes>0&&
     (j.generator||'tela')===generator&&j.ratio===$('ratio').selectedIndex&&
-    j.format===$('format').value&&j.budget===$('budget').value&&
+    j.format===$('format').value&&(j.profile?.requestedBudget??j.budget)===$('budget').value&&
     j.profile?.resolution===$('resolution').value&&j.profile.smoothing===$('smoothing').value&&
     j.profile.pipeline===pipeline&&j.profile.audio===audio)
   if(!samples.length)return 'ยังไม่มีงานสำเร็จที่ตั้งค่าใกล้เคียงสำหรับประมาณเวลาและพื้นที่'
-  let seconds=0,bytes=0,timed=0,ms=0,stored=0,measured=0
+  let seconds=0,bytes=0,timed=0,ms=0,stored=0,measured=0,headroom=null
   for(const j of samples){
     seconds+=j.seconds
     bytes+=j.outputBytes
@@ -1105,13 +1105,21 @@ function rangeEstimate(duration){
       stored+=j.end.retainedBytes
       measured+=j.seconds
     }
+    // Episodes run serially, so reserve scratch space for one episode only.
+    const low=Math.min(...Object.values(j.resources||{}).map(r=>r.minFreeMiB??Infinity))
+    if(Number.isFinite(low)&&Number.isFinite(j.end?.diskFreeMiB)){
+      const delta=Math.max(0,j.end.diskFreeMiB-low)
+      headroom=Math.max(headroom??0,Math.ceil(delta*Math.max(1,longest/j.seconds)))
+    }
     const elapsed=Object.values(j.resources||{}).reduce((sum,r)=>sum+r.ms,0)
     if(elapsed>0){timed+=j.seconds;ms+=elapsed}
   }
   const time=timed?'เรนเดอร์ประมาณ '+Math.ceil(duration*ms/timed/60000)+' นาที · ':''
   const storage=measured?'พื้นที่เก็บทั้งงานรวม MP4 ประมาณ '+Math.ceil(duration*stored/measured/1024**2)+' MiB · ':''
+  const extra=headroom===null?'ยังไม่มีข้อมูลพื้นที่ชั่วคราว':
+    'เผื่อชั่วคราวตามการใช้ดิสก์ทั้งเครื่องประมาณ '+headroom+' MiB และพื้นที่สำรองอย่างน้อย 1 GiB'
   return time+storage+'MP4 ประมาณ '+Math.ceil(duration*bytes/seconds/1024**2)+' MiB จาก '+samples.length+
-    ' งาน หากสร้างใหม่ทั้งหมด ไม่รวมเวลารอคิว ร่างบท และไฟล์ชั่วคราว'
+    ' งาน หากสร้างใหม่ทั้งหมด ไม่รวมเวลารอคิวและร่างบท · '+extra
 }
 for(const id of ['generator','pipeline','audio','resolution','smoothing','budget','ratio','format'])
   $(id).addEventListener('change',showRange)
@@ -1173,7 +1181,7 @@ function showRange(){
   }
   const duration=project.episodes.slice(start-1,end).reduce((total,e)=>total+e.seconds,0)
   const drafts=Math.max(0,end-Math.max(start-1,project.approved))
-  const estimate=rangeEstimate(duration)
+  const estimate=rangeEstimate(duration,Math.max(...project.episodes.slice(start-1,end).map(e=>e.seconds)))
   info.textContent=count+' ตอน · รวม '+timecode(duration)+' นาที · ร่าง '+drafts+' ตอน · ใช้คิวแล้ว '+savedJobs.filter(j=>j.status!=='done').length+' / 12'+
     (count>12?' · ใช้ปุ่มสร้างซีรีส์เพื่อทยอยส่ง เปิดหน้านี้ไว้จนส่งครบ':'')+
     (unavailable?' · ดูสิ่งที่ยังขาดในส่วนโมเดลและการเรนเดอร์':' · '+estimate)
