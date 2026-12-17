@@ -147,11 +147,13 @@ async function readOptions(req) {
     wanFiles=JSON.parse(form.get('wanFiles'))
     if(!validWanFiles(wanFiles))throw Error()
   }
+  const expectedWan=form.get('expectedWan')
+  if(expectedWan!==null&&(!wanFiles||typeof expectedWan!=='string'||!/^[a-f0-9]{64}$/.test(expectedWan)))throw Error()
   const episodeRest=Number(form.get('episodeRest')||0)
   if(![0,30,60,180].includes(episodeRest))throw Error()
   const heatLimit=Number(form.get('heatLimit')||0)
   if(![0,75,80,85].includes(heatLimit))throw Error()
-  return {plan,text,budget,image:png,wanFiles,format,board,music,episodeRest,heatLimit,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
+  return {plan,text,budget,image:png,wanFiles,expectedWan,format,board,music,episodeRest,heatLimit,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})

@@ -48,7 +48,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {wanModels:job.wanIdentity?.map(f=>({name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {wanRevision:job.wanRevision,wanModels:job.wanIdentity?.map(f=>({name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -194,7 +194,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     if(pending>=12)throw failure('มีงานที่ยังไม่เสร็จครบ 12 งานแล้ว รอให้เสร็จหรือจัดการงานที่พักไว้',429)
   }
   async function add(owner,options,signal=AbortSignal.timeout(150000)){
-    const {image,music,reuseDone,episodeRest,heatLimit,...input}=options
+    const {image,music,reuseDone,episodeRest,heatLimit,expectedWan,...input}=options
     if(music)input.musicDigest=digest(music)
     const {board,format,budget}=input
     if(board.generator==='wan'){
@@ -204,6 +204,9 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         signal.throwIfAborted()
       }catch(err){throw failure(/[ก-๙]/.test(err.message)?err.message:'ตรวจการเชื่อมต่อ ComfyUI และโมเดล Wan ก่อนเข้าคิว')}
     }
+    const wanRevision=input.wanIdentity&&digest(JSON.stringify(input.wanIdentity))
+    if(expectedWan&&expectedWan!==wanRevision)
+      throw failure('ชุด Wan เปลี่ยนหลังเริ่มส่งช่วงนี้ ตรวจไฟล์หรือเริ่มช่วงใหม่ด้วยโมเดลที่ต้องการ')
     const {episode,schedule,picture,previousId,series}=board
     const seriesSeed=series?board.seed-(episode-1)*10000:undefined
     if(board.pipeline){
@@ -233,7 +236,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
       const profile={requestedBudget:budget,resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
-      const job={wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const job={wanRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}

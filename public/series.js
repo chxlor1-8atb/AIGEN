@@ -1136,6 +1136,11 @@ function readCheckpoint(){
 function showCheckpoint(){
   const r=readCheckpoint()
   $('rangeRecovery').hidden=!r
+  $('restoreWanOption').hidden=!r?.expectedWan
+  if($('restoreWan').dataset.revision!==(r?.expectedWan||'')){
+    $('restoreWan').dataset.revision=r?.expectedWan||''
+    $('restoreWan').checked=true
+  }
   if(r)$('recoveryInfo').textContent='ยังไม่ยืนยันการส่งตอน '+r.next+'–'+r.end+
     ' · '+r.generator+' · '+r.resolution+' · '+r.format+' · '+r.budget+
     (r.parent?' · ต่อจาก '+r.parent.slice(0,6):'')+
@@ -1299,10 +1304,15 @@ function enqueueEpisodes(auto){
   const firstParent=$('previousJob').value
   const count=end-start+1
   const targets=auto?emptyScripts(start-1,end):[]
-  const wanSelection=localStorage.getItem('aigen.wan.files')
+  let wanSelection=$('generator').value==='wan'?localStorage.getItem('aigen.wan.files'):null,expectedWan
   const review=auto&&$('reviewRange').checked
   const old=auto&&readCheckpoint()
-  const summary=(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
+  if(old?.expectedWan&&old.next===start&&old.end===end&&$('generator').value==='wan'&&
+      $('restoreWan').checked){
+    wanSelection=old.wanSelection
+    expectedWan=old.expectedWan
+  }
+  const summary=(expectedWan?'ตรวจเทียบกับชุด Wan ที่บันทึกไว้ก่อนส่งต่อ\n':'')+(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
     (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
     (count>1?(chain?'\nต่อภาพระหว่างตอน':'\nเริ่มภาพใหม่แต่ละตอน'):'')+
     (end>project.approved?'\nมีตอนที่ยังไม่ได้อนุมัติ การเข้าคิวจะไม่ล็อกบท':'')
@@ -1316,7 +1326,7 @@ function enqueueEpisodes(auto){
       if(!auto)return
       try{
         if(next>end)localStorage.removeItem(key)
-        else localStorage.setItem(key,JSON.stringify({next,end,parent:parent||'',chain,ratio,review,
+        else localStorage.setItem(key,JSON.stringify({next,end,wanSelection,expectedWan,parent:parent||'',chain,ratio,review,
           heatLimit:$('heatLimit').value,episodeRest:$('episodeRest').value,
           aspect:$('ratio').selectedOptions[0].textContent,generator:$('generator').value,
           resolution:$('resolution').value,format:$('format').value,budget:$('budget').value}))
@@ -1339,7 +1349,12 @@ function enqueueEpisodes(auto){
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await admitEpisode({reuseDone:auto,wanSelection,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
+        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedWan,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
+        if(item.wanRevision&&!expectedWan){
+          wanSelection=JSON.stringify(item.wanModels.map(file=>file.name))
+          expectedWan=item.wanRevision
+          savePosition(number,previousId)
+        }
         if(item.status==='done')reused++
         if(auto&&['paused','failed'].includes(item.status))throw Error('มีงานเดิมหยุดอยู่ ตรวจคิวแล้วกดทำต่อ')
         if(review)await reviewBeforeNext(item,signal,message=>feedback('ตอน '+number+' / '+end+' · '+message))
