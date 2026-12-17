@@ -192,3 +192,55 @@ $('saveVoice').onclick=async()=>{
 $('voiceSlot').onchange=()=>{
  $('voiceFile').value=$('voiceText').value=$('voiceStatus').textContent=''
 }
+
+$('findCopies').onclick=async()=>{
+ if(current)return
+ const job=current=new AbortController()
+ const summary=$('storageSummary'),list=$('storageGroups'),meter=$('meter')
+ list.replaceChildren()
+ summary.textContent='กำลังรวบรวมขนาดไฟล์…'
+ message('กำลังค้นหาไฟล์ซ้ำ')
+ meter.hidden=true
+ controls()
+ try{
+   const response=await fetch('/api/image-models',{method:'POST',signal:job.signal,headers:{'X-Aigen-Pack':'storage'}})
+   let result
+   await readEvents(response,event=>{
+     if(event.size){
+       meter.hidden=false
+       meter.max=event.size
+       meter.value=event.bytes
+       message(event.label+' · '+gb(event.bytes)+' / '+gb(event.size))
+     }
+     if(event.storage)result=event.storage
+   })
+   if(!result)throw Error('ไม่ได้รับรายงานครบ')
+   const {groups,count,skipped,bytes}=result
+   groups.sort((a,b)=>b.potential-a.potential)
+   summary.textContent='พบ '+count+' ไฟล์ · ซ้ำ '+groups.length+' กลุ่ม · อาจคืนได้ '+gb(groups.reduce((n,g)=>n+g.potential,0))+
+     (skipped?' · ข้าม '+skipped+' รายการที่อ่านไม่ได้หรือเปลี่ยนระหว่างตรวจ':'')
+   for(const g of groups){
+     const panel=document.createElement('details')
+     const title=document.createElement('summary')
+     title.textContent=g.files.length+' สำเนา × '+gb(g.size)+' · อาจคืนได้ '+gb(g.potential)
+     panel.append(title)
+     for(const file of g.files){
+       const row=document.createElement('p')
+       row.textContent=file.path+(file.shared?' · มีฮาร์ดลิงก์':'')
+       panel.append(row)
+     }
+     const digest=document.createElement('small')
+     digest.textContent='SHA-256 · '+g.digest
+     panel.append(digest)
+     list.append(panel)
+   }
+   message('ตรวจเสร็จ · อ่าน '+gb(bytes)+' · ไม่ได้แก้ไขไฟล์')
+ }catch(err){
+   summary.textContent=job.signal.aborted?'หยุดค้นหาแล้ว':err.message
+   message(summary.textContent)
+ }finally{
+   current=null
+   meter.hidden=true
+   controls()
+ }
+}

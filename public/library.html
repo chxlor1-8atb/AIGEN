@@ -35,6 +35,14 @@
     <progress hidden id="meter"></progress>
     <button hidden id="cancel">หยุด</button>
   </div>
+  <details class="plan" style="overflow-wrap:anywhere">
+   <summary>พื้นที่โมเดลและไฟล์ซ้ำ</summary>
+   <p>ตรวจไฟล์โมเดลตั้งแต่ 1 MiB ในโฟลเดอร์ Tela, ComfyUI และชุดเสริมที่แอปดูแล อ่านเฉพาะในเครื่อง คิวเรนเดอร์จะรอระหว่างตรวจ</p>
+   <button id="findCopies">ค้นหาไฟล์ซ้ำด้วย SHA-256</button>
+   <p id="storageSummary" role="status"></p>
+   <div id="storageGroups"></div>
+   <small>พื้นที่ที่อาจคืนได้เป็นค่าประมาณตามขนาดไฟล์ แต่ละเอนจินอาจต้องใช้พาธของตัวเอง ระบบไม่ลบหรือย้ายไฟล์</small>
+  </details>
   <p><a id="go" href="/series.html">เปิดซีรีส์</a></p>
  </section>
  <div>

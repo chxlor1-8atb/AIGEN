@@ -1,3 +1,4 @@
+import {inspectStorage} from './model-storage.mjs'
 import {voiceReference} from './local-assets.mjs'
 import {renderWan,releaseWan} from './comfy.mjs'
 import {installImages} from './image-install.mjs'
@@ -219,6 +220,10 @@ export async function videoRequest(req,res) {
       res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
       heartbeat=setInterval(()=>report({}),15000)
       try{
+        if(req.url==='/api/image-models'&&req.headers['x-aigen-pack']==='storage'){
+          await inspectStorage(controller.signal,report)
+          return
+        }
         if(req.headers['x-aigen-pack']==='voice-reference'){
           await voiceReference(req)
           report({saved:true})
