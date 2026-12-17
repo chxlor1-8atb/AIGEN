@@ -215,7 +215,12 @@ let closeComparison
 export function compareShot(controls,box,item,token,field){
   const trigger=document.createElement('button')
   trigger.textContent='เทียบต้นฉบับกับ MP4'
-  controls.append(trigger)
+  const position=document.createElement('select')
+  position.setAttribute('aria-label','ตำแหน่งเทียบภายในช็อต')
+  for(const [i,label] of ['ต้นช็อต','25%','กลางช็อต','75%','ท้ายช็อต'].entries())
+    position.add(new Option(label,String(i*25)))
+  position.value='50'
+  controls.append(position,trigger)
   const panel=document.createElement('div')
   panel.className='shotCompare'
   panel.hidden=true
@@ -236,15 +241,15 @@ export function compareShot(controls,box,item,token,field){
     if(!field.reportValidity())return
     closeComparison?.()
     closeComparison=close
-    const shot=field.value
+    const shot=field.value,percent=position.value
     controller=new AbortController()
     const {signal}=controller
     panel.hidden=false
     trigger.textContent='ปิดภาพเทียบ'
-    panel.textContent='กำลังอ่านภาพกลางช็อต '+shot
+    panel.textContent='กำลังอ่านภาพช็อต '+shot+' ที่ '+percent+'%'
     try{
       const response=await fetch('/api/jobs/'+item.id+'/compare',{method:'POST',signal,
-        headers:{'X-Aigen-Queue':token(),'X-Aigen-Shot':shot,'X-Aigen-Version':String(item.version)}})
+        headers:{'X-Aigen-Queue':token(),'X-Aigen-Shot':shot,'X-Aigen-Position':percent,'X-Aigen-Version':String(item.version)}})
       if(!response.ok)throw Error((await response.json()).error)
       const blob=await response.blob()
       signal.throwIfAborted()
@@ -256,7 +261,7 @@ export function compareShot(controls,box,item,token,field){
       await Promise.all([left.decode(),right.decode()])
       signal.throwIfAborted()
       const title=document.createElement('small')
-      title.textContent='ช็อต '+shot+' · ซ้าย ต้นฉบับปรับขนาดให้เท่ากัน · ขวา MP4 หลังส่งออก · '+left.naturalWidth/2+' × '+left.naturalHeight
+      title.textContent='ช็อต '+shot+' ที่ '+percent+'% · ซ้าย ต้นฉบับปรับขนาดให้เท่ากัน · ขวา MP4 หลังส่งออก · '+left.naturalWidth/2+' × '+left.naturalHeight
       const viewport=document.createElement('div')
       const frame=document.createElement('div')
       viewport.className='compareViewport'
@@ -276,5 +281,6 @@ export function compareShot(controls,box,item,token,field){
       if(!signal.aborted)panel.textContent=err.message
     }
   }
+  position.onchange=()=>{if(!panel.hidden){close();trigger.click()}}
   return close
 }

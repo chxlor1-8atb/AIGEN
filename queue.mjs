@@ -299,7 +299,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       else readers.set(id,readers.get(id)-1)
     }
   }
-  async function compareFrame(dir,job,board,index,signal){
+  async function compareFrame(dir,job,board,index,position,signal){
     const {shots,target}=board.schedule
     const shot=shots[index]
     if(!Number.isInteger(index)||index<0||!shot)throw failure('เลือกหมายเลขช็อตก่อน',400)
@@ -309,12 +309,15 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     if(board.pipeline&&job.sync?.[index]!==file)throw failure('ไม่พบช็อตหลังซิงก์ปาก')
     const source=join(dir,board.pipeline?'synced':'clips',file)
     const {width,height}=episodeSize(board.picture.ratio,board.picture.resolution)
-    // Even 24 fps source frame indices land on exact 60 fps timestamps.
-    const offset=Math.max(0,2*Math.floor(Math.min(shot.frames,target-shot.start)/4))
-    const take=(path,frame)=>['-threads','1','-ss',String(Math.floor(frame*1000000/24)/1000000),'-i',path]
+    // Seek to the closest output frame without crossing the last source frame.
+    if(!Number.isInteger(position)||position<0||position>100)throw failure('ตำแหน่งภาพไม่ถูกต้อง',400)
+    const last=Math.min(shot.frames,target-shot.start)-1
+    const offset=Math.min(last,Math.max(0,Math.round(last*position/100)))
+    const output=Math.round((shot.start+offset)*board.schedule.outputFps/24)/board.schedule.outputFps
+    const take=(path,seconds)=>['-threads','1','-ss',String(Math.floor(seconds*1000000)/1000000),'-i',path]
     const scale='scale='+width+':'+height+':flags=bicubic,setsar=1,format=rgb24'
     const {stdout}=await promisify(execFile)('ffmpeg',['-nostdin','-v','error','-filter_complex_threads','1',
-      ...take(source,offset),...take(join(dir,'episode.mp4'),shot.start+offset),
+      ...take(source,offset/24),...take(join(dir,'episode.mp4'),output),
       '-filter_complex','[0:v]'+scale+'[a];[1:v]'+scale+'[b];[a][b]hstack=inputs=2:shortest=1',
       '-frames:v','1','-threads','1','-c:v','png','-f','image2pipe','pipe:1'],
       {encoding:'buffer',windowsHide:true,maxBuffer:20*1024**2,timeout:30000,signal})
@@ -405,7 +408,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
           const {board}=JSON.parse(await readFile(join(dir,'input.json'),'utf8'))
           if(action==='compare'){
             if(Number(req.headers['x-aigen-version'])!==version)throw failure('รุ่นเปลี่ยนแล้ว กดรีเฟรชคิว')
-            const png=await compareFrame(dir,jobs.get(id),board,Number(req.headers['x-aigen-shot'])-1,controller.signal)
+            const png=await compareFrame(dir,jobs.get(id),board,Number(req.headers['x-aigen-shot'])-1,Number(req.headers['x-aigen-position']??50),controller.signal)
             res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'})
             res.write(png)
             return
