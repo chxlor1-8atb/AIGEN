@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
-import {createWriteStream} from 'node:fs'
-import {readFile,rm,mkdir,readdir,statfs,rename} from 'node:fs/promises'
+import {createReadStream,createWriteStream} from 'node:fs'
+import {lstat,readFile,rm,mkdir,readdir,statfs,rename} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
 import {spawn} from 'node:child_process'
 import {join,resolve} from 'node:path'
@@ -49,11 +49,21 @@ async function latest(current,signal){
      asset.size<1||asset.size>512*1024**2)throw Error('รุ่นใหม่ยังไม่มีตัวติดตั้งพร้อม SHA-256 บน GitHub')
   return {next,size:asset.size,digest:asset.digest,url:'https://github.com/'+repo+'/releases/download/'+prefix+next+'/AIGEN-Setup.exe'}
 }
+const installerPath=asset=>join(stage,'setup-'+asset.next+'.exe')
+async function verifiedFile(asset,signal){
+  const info=await lstat(asset.file).catch(err=>{
+    if(err.code!=='ENOENT')throw err
+  })
+  if(!info?.isFile()||info.size!==asset.size)return false
+  const hash=createHash('sha256')
+  for await(const chunk of createReadStream(asset.file,{signal}))hash.update(chunk)
+  return 'sha256:'+hash.digest('hex')===asset.digest
+}
 async function download(asset,signal,report){
   await mkdir(stage,{recursive:true})
   const disk=await statfs(stage)
   if(disk.bavail*disk.bsize<asset.size+512*1024**2)throw Error('พื้นที่ไม่พอ กรุณาเหลือพื้นที่เพิ่มอีก 512 MiB หลังดาวน์โหลด')
-  const file=join(stage,'setup-'+asset.next+'.exe')
+  const file=installerPath(asset)
   const part=file+'.part'
   const response=await fetch(asset.url,{signal})
   if(!response.ok||new URL(response.url).protocol!=='https:')throw Error('ดาวน์โหลดตัวติดตั้งไม่สำเร็จ')
@@ -92,6 +102,13 @@ export async function updateRequest(req,res,build,canRestart){
     if(req.url==='/api/update/check'){
       ready=offered=null
       offered=await latest(build,signal)
+      if(offered){
+        const candidate={...offered,file:installerPath(offered)}
+        if(await verifiedFile(candidate,signal)){
+          ready=candidate
+          return report({verified:ready.next,cached:true})
+        }
+      }
       report({current:build,next:offered?.next,size:offered?.size})
     }else if(req.url==='/api/update/download'&&offered&&String(offered.next)===req.headers['x-aigen-build']){
       ready=null
@@ -99,10 +116,9 @@ export async function updateRequest(req,res,build,canRestart){
       ready={...offered,file}
       report({verified:ready.next})
     }else if(req.url==='/api/update/install'&&ready&&String(ready.next)===req.headers['x-aigen-build']){
-      const hash=createHash('sha256')
-      const {createReadStream}=await import('node:fs')
-      for await(const chunk of createReadStream(ready.file,{signal}))hash.update(chunk)
-      if('sha256:'+hash.digest('hex')!==ready.digest)throw Error('ไฟล์เปลี่ยนไป กรุณาตรวจรุ่นใหม่')
+      if(!await verifiedFile(ready,signal))throw Error('ไฟล์เปลี่ยนไป กรุณาตรวจรุ่นใหม่')
+      const disk=await statfs(stage)
+      if(disk.bavail*disk.bsize<512*1024**2)throw Error('กรุณาเหลือพื้นที่ว่าง 512 MiB ก่อนรีสตาร์ท')
       if(!canRestart())return report({waiting:true})
       signal.throwIfAborted()
       restarting=true

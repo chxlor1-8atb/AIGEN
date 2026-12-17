@@ -201,3 +201,4 @@ main.view-series{max-width:1740px;width:96%;padding-top:18px}
 #updateDialog .row{justify-content:flex-end;flex-wrap:wrap;margin-top:22px}
 #updateDialog progress{accent-color:var(--accent)}
 #updateDialog [hidden]{display:none}
+.updateReceipt{position:fixed;z-index:12;bottom:22px;left:50%;transform:translateX(-50%);max-width:92vw;background:var(--surface);border:1px solid var(--accent);border-radius:8px;padding:10px 16px;box-shadow:0 6px 24px #0006;pointer-events:none}

@@ -18,6 +18,15 @@ if(native){
         }
       }
       if(saved.episode===undefined)localStorage.removeItem(key)
+      if(saved.build<build||saved.target>build){
+        const note=document.createElement('div')
+        note.className='updateReceipt'
+        note.role='status'
+        note.textContent=saved.build<build?'อัปเดตเป็น Preview '+build+' แล้ว':
+          'ยังใช้ Preview '+build+' อยู่ · กดอัปเดตเพื่อลองใหม่'
+        document.body.append(note)
+        setTimeout(()=>note.remove(),7000)
+      }
       window.addEventListener('load',()=>window.scrollTo(0,saved.top||0),{once:true})
     }
   }
@@ -62,7 +71,7 @@ function installButton(){
     try{
       if(installing){
         if(document.querySelector('main[inert],main [inert]'))throw Error('รอให้งานปัจจุบันเสร็จก่อนอัปเดต')
-        const state={page:location.pathname,top:scrollY,build}
+        const state={page:location.pathname,top:scrollY,build,target:next}
         if(document.querySelector('.view-series')){
           if(!window.saveForUpdate)throw Error('รอให้เปิดโปรเจกต์เสร็จก่อน')
           Object.assign(state,await window.saveForUpdate())
@@ -91,7 +100,8 @@ function installButton(){
           message.textContent='พบ Preview '+event.next+' · '+(event.size/1048576).toFixed(1)+' MiB จาก GitHub ของ AIGEN'
           offer('ดาวน์โหลดอัปเดต','download')
         }else if(event.verified){
-          message.textContent='Preview '+event.verified+' · ตรวจ SHA-256 ตรงกับ GitHub แล้ว\nโปรเจกต์และคิวจะอยู่ที่เดิม โปรดบันทึกผลลัพธ์ชั่วคราวก่อนรีสตาร์ท ไฟล์ที่เลือกจากเครื่องต้องเลือกใหม่ รุ่นทดลองอาจมีคำเตือนจาก Windows'
+          next=event.verified
+          message.textContent=(event.cached?'ใช้ไฟล์ที่ดาวน์โหลดไว้ · ':'')+'Preview '+event.verified+' · ตรวจ SHA-256 ตรงกับ GitHub แล้ว\nโปรเจกต์และคิวจะอยู่ที่เดิม โปรดบันทึกผลลัพธ์ชั่วคราวก่อนรีสตาร์ท ไฟล์ที่เลือกจากเครื่องต้องเลือกใหม่ รุ่นทดลองอาจมีคำเตือนจาก Windows'
           offer('อัปเดตและรีสตาร์ท','install')
         }else if(event.waiting){
           localStorage.removeItem(key)
