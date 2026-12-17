@@ -1,4 +1,4 @@
-AIGEN Studio · Windows x64 · Preview 46
+AIGEN Studio · Windows x64 · Preview 47
 
 1. เปิด AIGEN Studio จากเมนู Start หรือแตก ZIP ทั้งโฟลเดอร์แล้วเปิด AIGEN.exe
 2. เขียนบทหรือวางแผนตอนได้ทันที เปิดเมนู ส่วนเสริม ในโปรแกรมเมื่อต้องการติดตั้งเครื่องมือ

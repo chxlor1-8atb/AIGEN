@@ -6,18 +6,18 @@
  document.body.append(wrap)
  const ui=wrap.attachShadow({mode:'open'})
  ui.innerHTML=`<style>
- :host{font:14px/1.5 system-ui;color:#eeeaf9}
- button{cursor:pointer;background:#262c31;color:inherit;border:1px solid #414952;border-radius:6px;font:inherit;padding:8px 12px}
- button:hover{background:#39424b}button:disabled{opacity:.5;cursor:default}
- #open{position:fixed;bottom:12px;right:12px;z-index:1000;box-shadow:0 3px 16px #0006}
- #open.warn{color:#ffd1c2;background:#532a31;border-color:#e58b83}
- dialog{width:min(560px,90vw);background:#191d21;color:inherit;border:1px solid #414952;border-radius:9px;padding:18px;box-sizing:border-box}
- dialog::backdrop{background:#05040bb0}
+ :host{font:13.5px/1.55 "Segoe UI Variable Text","Segoe UI",Tahoma,system-ui,sans-serif;color:#eef1f5}
+ button{cursor:pointer;background:rgba(22,26,31,.92);color:inherit;border:1px solid rgba(255,255,255,.1);border-radius:8px;font:inherit;padding:7px 12px}
+ button:hover{background:#232830;border-color:rgba(255,255,255,.18)}button:disabled{opacity:.45;cursor:default}
+ #open{position:fixed;bottom:14px;right:14px;z-index:1000;box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(8px);font-size:12.5px;color:#9aa4b2}
+ #open.warn{color:#f09c96;background:rgba(44,24,26,.94);border-color:rgba(240,156,150,.38)}
+ dialog{width:min(540px,90vw);background:#161a1f;color:inherit;border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:22px;box-sizing:border-box;box-shadow:0 20px 48px rgba(0,0,0,.55)}
+ dialog::backdrop{background:rgba(6,8,11,.74);backdrop-filter:blur(4px)}
  header,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
- strong{font-size:18px;margin-right:auto}small{display:block;color:#c0bbcf;margin:10px 0}
- #list{max-height:46vh;overflow:auto}article{background:#101417;padding:12px;margin:6px 0;border-radius:6px;overflow-wrap:anywhere}
- b{color:#ffa899}footer{margin-top:12px}#clear{margin-left:auto}textarea{width:95%}
- @media(max-width:720px){#open{bottom:8px;right:4px;font-size:12px;padding:5px}}
+ strong{font-size:16px;font-weight:600;margin-right:auto}small{display:block;color:#8f99a8;margin:10px 0}
+ #list{max-height:46vh;overflow:auto}article{background:#12151a;border:1px solid rgba(255,255,255,.07);padding:12px;margin:8px 0;border-radius:8px;overflow-wrap:anywhere}
+ b{color:#f09c96}footer{margin-top:14px}#clear{margin-left:auto}textarea{width:95%;background:#12151a;color:inherit;border:1px solid rgba(255,255,255,.1);border-radius:7px;padding:8px}
+ @media(max-width:720px){#open{bottom:8px;right:6px;font-size:12px;padding:5px 9px}}
  </style><button id="open" aria-live="polite" aria-haspopup="dialog"></button>
  <dialog aria-labelledby="title"><header><strong id="title">บันทึกข้อผิดพลาด</strong><button id="close">ปิด</button></header>
  <small>เก็บ 50 รายการล่าสุดในแท็บนี้ · ไม่มีพรอมต์ ภาพ หรือคีย์ API</small>

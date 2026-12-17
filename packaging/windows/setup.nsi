@@ -29,10 +29,10 @@ Var Updating
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Thai"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIGENStudioPreview"
-VIProductVersion "0.1.0.46"
+VIProductVersion "0.1.0.47"
 VIAddVersionKey "ProductName" "AIGEN Studio"
 VIAddVersionKey "FileDescription" "AIGEN Studio Windows Setup"
-VIAddVersionKey "FileVersion" "0.1.0.46"
+VIAddVersionKey "FileVersion" "0.1.0.47"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
 !macro CheckClosed
   StrCmp "$INSTDIR" "$LOCALAPPDATA\Programs\AIGEN Studio" +2
@@ -96,6 +96,7 @@ Section "AIGEN Studio"
   Abort
   owned:
   SetOutPath "$INSTDIR"
+  Delete "$INSTDIR\MicrosoftEdgeWebview2Setup.exe"
   FileOpen $1 "$INSTDIR\.aigen-setup" w
   FileWrite $1 "AIGEN-Setup-v1"
   FileClose $1
@@ -106,22 +107,38 @@ Section "AIGEN Studio"
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "AIGEN Studio (Preview)"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.46"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.47"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
 SectionEnd
 
+!define WEBVIEW2_REGKEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 Section "Microsoft WebView2 Runtime"
   SectionIn RO
+  ReadRegStr $0 HKLM "${WEBVIEW2_REGKEY}" "pv"
+  StrCmp $0 "" +2
+  StrCmp $0 "0.0.0.0" +1 webview_ready
+  ReadRegStr $0 HKCU "${WEBVIEW2_REGKEY}" "pv"
+  StrCmp $0 "" +2
+  StrCmp $0 "0.0.0.0" +1 webview_ready
+  SetRegView 64
+  ReadRegStr $0 HKLM "${WEBVIEW2_REGKEY}" "pv"
+  SetRegView 32
+  StrCmp $0 "" +2
+  StrCmp $0 "0.0.0.0" +1 webview_ready
   DetailPrint "Installing Microsoft WebView2 Runtime..."
   SetOutPath "$TEMP"
-  File "setup-files\MicrosoftEdgeWebview2Setup.exe"
+  File "MicrosoftEdgeWebview2Setup.exe"
   nsExec::Exec '"$TEMP\MicrosoftEdgeWebview2Setup.exe" /silent /install'
   Pop $0
   DetailPrint "WebView2 installation status: $0"
   Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+  Goto webview_done
+  webview_ready:
+  DetailPrint "Microsoft WebView2 Runtime ($0) is already installed."
+  webview_done:
 SectionEnd
 Section -Restart
   StrCmp $Updating "yes" 0 +2

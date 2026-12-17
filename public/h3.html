@@ -4,16 +4,23 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/studio.css">
 <style>
-header,.row{flex-wrap:wrap}main{max-width:1230px;grid-template-columns:minmax(300px,1fr) minmax(0,1.35fr);gap:18px;align-items:start}
-h1{margin-bottom:2px}section{min-width:0}section+section{margin-top:16px}small{display:block;font-size:13px}
-textarea{height:120px}#prompt{height:265px}#seed,input[type=number],input[type=file]{width:100%}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:13px}
-video,img{width:100%;max-height:60vh;object-fit:contain;border-radius:12px}
-#phase{color:#a4efd7;overflow-wrap:anywhere}#download{display:inline-block;margin-top:8px}
-#convert{margin:12px 0}#hint{margin-top:9px;overflow-wrap:anywhere}#run{margin-top:20px}
-#stop{margin-top:12px}#result[hidden],#stop[hidden]{display:none}textarea:focus-visible{outline-color:#caabff}
-#ratio label,#audioBox{margin-top:14px}#status{color:#d5c5ff}#promptSave{color:#ccc5fa}
-@media(max-width:850px){section{margin-top:14px}header{gap:8px}header a{padding:7px}}
+.view-h3 section+section{margin-top:16px}
+.view-h3 textarea{height:110px}
+.view-h3 #prompt{height:240px}
+.view-h3 #seed,.view-h3 input[type=number],.view-h3 input[type=file]{width:100%}
+.view-h3 .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.view-h3 video,.view-h3 img{width:100%;max-height:60vh;object-fit:contain;border-radius:var(--radius-sm)}
+.view-h3 #phase{color:var(--ok);overflow-wrap:anywhere}
+.view-h3 #download{display:inline-block;margin-top:8px}
+.view-h3 #convert{margin:12px 0}
+.view-h3 #hint{margin-top:8px;overflow-wrap:anywhere}
+.view-h3 #run{margin-top:16px}
+.view-h3 #stop{margin-top:12px}
+.view-h3 #result[hidden],.view-h3 #stop[hidden]{display:none}
+.view-h3 #ratio label,.view-h3 #audioBox{margin-top:14px}
+.view-h3 #status{color:var(--muted)}
+.view-h3 #promptSave{color:var(--accent)}
+@media(max-width:850px){.view-h3 section{margin-top:14px}}
 </style>
 <link rel="stylesheet" href="/workspace.css">
 <header class="mast">

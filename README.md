@@ -4,7 +4,7 @@
 
 สร้างซีรีส์วิดีโอ AI บน Windows ตั้งแต่นำเข้านิยาย วางสตอรีบอร์ด กำกับตัวละคร ไปจนถึงจัดคิวเรนเดอร์หลายตอนและส่งออก MP4 ที่ 60 fps
 
-**[ดาวน์โหลดสำหรับ Windows x64 · Setup](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/v0.1.0-preview.46/downloads/AIGEN-Setup.exe)**　·　[รุ่นพกพา ZIP](https://github.com/chxlor1-8atb/AIGEN/raw/refs/tags/v0.1.0-preview.46/downloads/AIGEN-Windows-x64.zip)　·　[รายละเอียด Preview 46](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.46)　·　[SHA-256](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.46/downloads/SHA256SUMS.txt)
+**[ดาวน์โหลดสำหรับ Windows x64 · Setup](https://github.com/chxlor1-8atb/AIGEN/releases/download/v0.1.0-preview.47/AIGEN-Setup.exe)**　·　[รุ่นพกพา ZIP](https://github.com/chxlor1-8atb/AIGEN/releases/download/v0.1.0-preview.47/AIGEN-Windows-x64.zip)　·　[รายละเอียด Preview 47](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.47)　·　[SHA-256](https://github.com/chxlor1-8atb/AIGEN/releases/download/v0.1.0-preview.47/SHA256SUMS.txt)
 
 > **รุ่นทดลองสำหรับ Windows 10/11 แบบ 64 บิต** ตัวติดตั้งยังไม่ได้ลงนามดิจิทัลและยังไม่ได้ทดสอบบน Windows จริง จึงอาจเห็นคำเตือน SmartScreen ตรวจแหล่งที่มาและค่า SHA-256 ก่อนใช้งาน
 

@@ -10,8 +10,14 @@ signed=len(sys.argv)==4
 if signed and (sys.platform!='win32' or not re.fullmatch('[0-9a-fA-F]{40}',os.getenv('AIGEN_SIGN_THUMBPRINT',''))):
     raise SystemExit('Signed builds require Windows and AIGEN_SIGN_THUMBPRINT')
 compiler='mcs'
+makensis=shutil.which('makensis') or 'makensis'
 if sys.platform=='win32':
     compiler=str(Path(os.environ['SystemRoot'])/'Microsoft.NET'/'Framework64'/'v4.0.30319'/'csc.exe')
+    if not shutil.which('makensis'):
+        for base in [os.environ.get('ProgramFiles(x86)'), os.environ.get('ProgramFiles')]:
+            if base and (Path(base)/'NSIS'/'makensis.exe').is_file():
+                makensis=str(Path(base)/'NSIS'/'makensis.exe')
+                break
 def sign(path):
     if signed:
         subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-File',str(here/'Sign.ps1'),str(path)],check=True)
@@ -46,10 +52,10 @@ with tempfile.TemporaryDirectory() as tmp:
             (app / 'runtime' / name).write_bytes(src.read('node-v22.24.0-win-x64/'+member))
     for name in ['install-extras.mjs','install-tela.mjs','AIGEN.cmd','AIGEN.ico','START-HERE.txt']:
         shutil.copy(here/name,app/name)
-    # Download and bundle WebView2 Runtime installer
-    webview2_setup_url = "https://go.microsoft.com/fwlink/?linkid=2124701"
-    webview2_setup = app / "MicrosoftEdgeWebview2Setup.exe"
-    print("Downloading WebView2 Runtime installer...")
+    # Download and bundle WebView2 Evergreen Bootstrapper outside setup-files so it is not copied into $INSTDIR or the portable ZIP
+    webview2_setup_url = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+    webview2_setup = folder / "MicrosoftEdgeWebview2Setup.exe"
+    print("Downloading WebView2 Runtime bootstrapper...")
     subprocess.run(['curl','-fL','-o',str(webview2_setup),webview2_setup_url],check=True)
     files = subprocess.check_output(['git','ls-files','-z','--','server.mjs','start.mjs','src/*.mjs','public','examples','LICENSES','package.json','docs/THIRD_PARTY.md','docs/LOW-VRAM.md','pipeline.example.json','tools/stage.py'],cwd=root).decode().split('\0')
     for name in files:
@@ -61,8 +67,8 @@ with tempfile.TemporaryDirectory() as tmp:
         (app/name).parent.mkdir(exist_ok=True,parents=True)
         shutil.copy(root/name,app/name)
     shutil.copy(here/'launcher.nsi',folder)
-    subprocess.run(['makensis','-V2','launcher.nsi'],cwd=folder,check=True)
-    subprocess.run(['makensis','-V2','-DBROWSER','launcher.nsi'],cwd=folder,check=True)
+    subprocess.run([makensis,'-V2','-INPUTCHARSET','UTF8','launcher.nsi'],cwd=folder,check=True)
+    subprocess.run([makensis,'-V2','-INPUTCHARSET','UTF8','-DBROWSER','launcher.nsi'],cwd=folder,check=True)
     subprocess.run([compiler,'-platform:x64','-optimize+','-out:'+str(folder/'Cleanup.exe'),str(here/'Cleanup.cs')],check=True)
     for exe in [app/'AIGEN.exe',app/'AIGEN-Browser.exe',runtime/'AigenWindow.exe',folder/'Cleanup.exe']:
         sign(exe)
@@ -78,7 +84,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as package:
         for file in paths:
             if file.is_file(): package.write(file,Path('AIGEN')/file.relative_to(app))
-    subprocess.run(['makensis','-V2',*(['-DAIGEN_SIGN'] if signed else []),'setup.nsi'],cwd=folder,check=True)
+    subprocess.run([makensis,'-V2','-INPUTCHARSET','UTF8',*(['-DAIGEN_SIGN'] if signed else []),'setup.nsi'],cwd=folder,check=True)
     sign(folder/'AIGEN-Setup.exe')
     with (out/'SHA256SUMS.txt').open('w',encoding='ascii') as sums:
         for file in [folder/'AIGEN-Setup.exe', archive]:
