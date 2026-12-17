@@ -209,10 +209,13 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       catch(err){throw failure(err.message)}
     }
     if(board.pipeline){
-      try{input.stageIdentity=await stageIdentity()}
-      catch(err){throw failure(err.code?'ตรวจไฟล์ CosyVoice, LatentSync และโมเดลอัปสเกลในหน้าโมเดล':err.message,400)}
+      input.trackImage=!image&&!previousId
+      try{input.stageIdentity=await stageIdentity(undefined,undefined,input.trackImage)}
+      catch(err){throw failure(err.code?'ตรวจไฟล์ SDXL, LoRA, CosyVoice, LatentSync และโมเดลอัปสเกลในหน้าโมเดล':err.message,400)}
     }
-    const modelRevision=digest(JSON.stringify(storedModels(input)))
+    // A chained episode consumes its parent's frame instead of running SDXL.
+    // The optional opening stage belongs to the job key, not the common range.
+    const modelRevision=digest(JSON.stringify(storedModels(input).filter(f=>f.directory!=='image')))
     if(expectedRevision&&expectedRevision!==modelRevision)
       throw failure('ชุดโมเดลเปลี่ยนหลังเริ่มส่งช่วงนี้ ตรวจไฟล์หรือเริ่มช่วงใหม่ด้วยโมเดลที่ต้องการ')
     const {episode,schedule,picture,previousId,series}=board
@@ -244,7 +247,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
       const profile={requestedBudget:budget,resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
-      const job={stageIdentity:input.stageIdentity,telaIdentity:input.telaIdentity,modelRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const job={trackImage:input.trackImage,stageIdentity:input.stageIdentity,telaIdentity:input.telaIdentity,modelRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}

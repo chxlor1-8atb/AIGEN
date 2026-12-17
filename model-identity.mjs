@@ -1,7 +1,7 @@
 import {variants,refVariants} from './models.mjs'
 import {createHash} from 'node:crypto'
 import {stageConfig} from './stage-config.mjs'
-import {open,realpath,readdir} from 'node:fs/promises'
+import {open,realpath,readdir,stat} from 'node:fs/promises'
 import {join,relative,isAbsolute,sep,dirname,basename} from 'node:path'
 import {managed,portable} from './local-runtime.mjs'
 import {locations} from './model-location.mjs'
@@ -93,7 +93,7 @@ async function collect(files,tela,full){
   return result
 }
 
-export async function stageIdentity(only,full){
+export async function stageIdentity(only,full,includeImage=false){
   const c=await stageConfig()
   const rows=[]
   async function add(stage,path,label){
@@ -102,6 +102,31 @@ export async function stageIdentity(only,full){
     const candidate=await sample(dirname(path),'.',name,full)
     if(!candidate)throw Error('อ่านไฟล์โมเดลไม่ได้ · '+name)
     rows.push({directory:stage,name:label||name,candidates:[candidate]})
+  }
+  if(only==='image'||(!only&&includeImage)){
+    async function component(source,role){
+      if(!isAbsolute(source||''))throw Error('ตรวจพาธ '+role)
+      const info=await stat(source)
+      if(info.isFile())return add('image',source,role+'/'+basename(source))
+      const dirs=role==='SDXL'?['','unet','vae','text_encoder','text_encoder_2','scheduler','tokenizer','tokenizer_2']:['']
+      let weights=0
+      for(const dir of dirs){
+        const items=await readdir(join(source,dir),{withFileTypes:true}).catch(e=>{
+          if(e.code==='ENOENT')return []
+          throw e
+        })
+        const names=items.filter(f=>f.isFile()&&/\.(safetensors|bin|json|txt)$/i.test(f.name)).map(f=>f.name).sort()
+        for(const name of names){
+          if(/\.(safetensors|bin)$/i.test(name))weights++
+          await add('image',join(source,dir,name),[role,dir,name].filter(Boolean).join('/'))
+        }
+      }
+      if(!weights)throw Error('ไม่พบไฟล์น้ำหนัก '+role)
+    }
+    if(c.sdxl||c.imagePython){
+      await component(c.sdxl,'SDXL')
+      if(c.lora)await component(c.lora,'LoRA')
+    }
   }
   if(!only||only==='voice'){
     if(!isAbsolute(c.cosyModel||''))throw Error('ตรวจพาธ cosyModel')
@@ -139,7 +164,7 @@ function verify(original,actual){
   throw Error('ไฟล์โมเดลเปลี่ยนหรือหายไป · '+changed.name+' · กรุณาตรวจโฟลเดอร์แล้วส่งงานใหม่')
 }
 export async function assertStage(input,stage){
-  if(!input.stageIdentity||stage==='image')return
+  if(!input.stageIdentity||(stage==='image'&&!input.trackImage))return
   verify(input.stageIdentity.filter(f=>f.directory===stage),await stageIdentity(stage))
 }
 
@@ -148,7 +173,7 @@ export async function currentIdentity(input,full,includeStages=true){
     await wanIdentity(input.wanFiles||input.wanIdentity.map(f=>f.name),full):
     await telaIdentity(input.format,input.generator==='identity'||input.board?.generator==='identity',
       input.telaIdentity.length===4,full)
-  if(includeStages&&input.stageIdentity)primary.push(...await stageIdentity(undefined,full))
+  if(includeStages&&input.stageIdentity)primary.push(...await stageIdentity(undefined,full,input.trackImage))
   return primary
 }
 export async function assertModelIdentity(input,includeStages=false){
