@@ -106,8 +106,13 @@ export async function checkWeights(path,target) {
     const bytes = Buffer.alloc(n)
     if ((await file.read(bytes,0,n,8)).bytesRead!==n) throw Error('Short header')
     const {__metadata__:meta,...weights} = JSON.parse(bytes.toString())
-    if (meta?.format!==variants[target].metadata || meta.self_contained!=='true') throw Error('Incorrect format')
-    const ranges = Object.values(weights).map(t=>t.data_offsets).sort((a,b)=>a[0]-b[0])
+    if (target && (meta?.format!==variants[target].metadata || meta?.self_contained!=='true')) throw Error('Incorrect format')
+    const ranges = Object.values(weights).map(t=>{
+      if(!Array.isArray(t.shape)||!t.shape.every(d=>Number.isSafeInteger(d)&&d>=0)||
+         typeof t.dtype!=='string'||!Array.isArray(t.data_offsets)||t.data_offsets.length!==2)
+        throw Error('Invalid tensor')
+      return t.data_offsets
+    }).sort((a,b)=>a[0]-b[0]||a[1]-b[1])
     let end = 0
     for (const [lo,hi] of ranges) {
       if (lo!==end || !Number.isSafeInteger(hi) || hi<lo) throw Error('Invalid offsets')

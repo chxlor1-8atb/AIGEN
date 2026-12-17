@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto'
 import {createReadStream,createWriteStream} from 'node:fs'
 import {opendir,mkdir,lstat,statfs,link,unlink} from 'node:fs/promises'
 import {pipeline} from 'node:stream/promises'
-import {imageCheckpoint,variants,refVariants} from './models.mjs'
+import {checkWeights,imageCheckpoint,variants,refVariants} from './models.mjs'
 
 const base='Comfy-Org/MiniMax-H3'
 const catalog=[
@@ -43,7 +43,7 @@ async function hasWanFile(folder,names,signal){
      if(item.isSymbolicLink())continue
      const path=join(current,item.name)
      if(item.isDirectory())pending.push(path)
-     else if(item.isFile()&&allowed.has(item.name.toLowerCase())&&(await entry(path))?.size>0)return true
+     else if(item.isFile()&&allowed.has(item.name.toLowerCase())&&(await entry(path))?.size>0)return path
    }
  }
  return false
@@ -171,33 +171,50 @@ async function transfer(root,files,limit,signal,report){
 
 // Inspect known asset names locally. Existence does not establish compatibility.
 export async function modelChecklist(tela,comfy,signal){
- const result=[]
+ const result=[],checked=new Map()
+ async function header(path){
+   if(!checked.has(path)){
+     signal.throwIfAborted()
+     try{await checkWeights(path);checked.set(path,true)}
+     catch{checked.set(path,false)}
+   }
+   return checked.get(path)
+ }
  for(const [pack,entries] of packs){
    const files=[]
    for(const [,dir,name] of entries){
      signal.throwIfAborted()
      const names=[name]
+     if(pack==='image'&&dir==='vae')names.push('minimax_h3_image_vae_fp16.safetensors')
      if(pack==='wan'&&dir==='text_encoders')names.push('umt5_xxl_fp16.safetensors')
      if((pack==='fl'||pack==='ref')&&dir==='diffusion_models'){
        const variantsForPack=pack==='fl'?variants:refVariants
        names.push(variantsForPack.int4.file,variantsForPack.nvfp4.file)
      }
      let found='',unreadable=false
+     const invalid=[]
      try{
        if(pack==='wan'){
-         if(await hasWanFile(join(comfy,dir),names,signal))found='ComfyUI'
+         const path=await hasWanFile(join(comfy,dir),names,signal)
+         if(path){
+           if(await header(path))found='ComfyUI · '+path
+           else invalid.push(path)
+         }
        }else{
          for(const [root,label] of [[tela,'Tela'],[comfy,'ComfyUI']]){
            if(!(await entry(join(root,dir)))?.isDirectory())continue
            for(const file of names){
              const info=await entry(join(root,dir,file))
-             if(info?.isFile()&&info.size){found=label+' · '+file;break}
+             if(info?.isFile()){
+               if(await header(join(root,dir,file)))found||=label+' · '+file
+               else invalid.push(label+' · '+file)
+             }
            }
            if(found)break
          }
        }
      }catch{signal.throwIfAborted();unreadable=true}
-     files.push({dir,names,found,unreadable})
+     files.push({dir,names,found,unreadable,invalid})
    }
    result.push({pack,files})
  }

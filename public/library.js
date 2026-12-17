@@ -288,6 +288,11 @@ async function locationAction(mode){
        const line=document.createElement('p')
        line.textContent=file.dir+' / '+file.names.join(' หรือ ')+' · '+(file.unreadable?'อ่านโฟลเดอร์ไม่ได้':file.found||'ไม่พบ')
        panel.append(line)
+       for(const fileName of file.invalid||[]){
+         const warning=document.createElement('p')
+         warning.textContent='ตรวจส่วนหัวไม่ผ่าน · '+fileName+' · ตรวจสิทธิ์อ่านและไฟล์ที่ดาวน์โหลด หากมีดัชนีให้ใช้ชุดตรวจและซ่อม'
+         panel.append(warning)
+       }
      }
      if(missing&&option){
        const choose=document.createElement('button')
