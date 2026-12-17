@@ -1,4 +1,4 @@
-﻿AIGEN Studio 0.1.0 Preview 40 • Windows 10/11 x64
+﻿AIGEN Studio 0.1.0 Preview 41 • Windows 10/11 x64
 
 1. ใช้ AIGEN-Setup.exe หรือแตกชุดพกพาแล้วเปิด AIGEN.exe
 2. เปิด AIGEN Studio ได้โดยตรง ใช้ WebView2 Runtime หรือ Microsoft Edge หรือ Google Chrome
@@ -13,7 +13,7 @@
 สำหรับ H3 ต้องมี NVIDIA CUDA เลือก Tela และ FFmpeg ในตัวติดตั้ง แล้วโหลดโมเดลแยกในแอป สำหรับคิว Ref2VA ให้เพิ่มภาพอ้างอิงในโครงการ
 ตัวติดตั้ง EXE ดาวน์โหลด Tela ให้ได้ในขั้นตอนเลือกส่วนประกอบ รุ่น ZIP ต้องมี Tela ใน PATH หรือกำหนด TELA_BIN
 ถ้าใช้ ComfyUI อยู่แล้ว ตั้ง COMFYUI_MODELS ให้ชี้ไปที่โฟลเดอร์โมเดล
-คู่มือและรายการไฟล์ https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.40/START-HERE.md
+คู่มือและรายการไฟล์ https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.41/START-HERE.md
 การสร้างเอนจินจากซอร์สใช้ชุด Source code ที่หน้า Releases เท่านั้น
 โหมด 5 ขั้นต้องเตรียม Python และโมเดลเพิ่ม ดู LOW-VRAM.md
 
@@ -92,3 +92,5 @@ Preview 38 ถอนผ่าน Settings > Apps เลือก No เพื่
 Preview 39 แสดงไฟล์ที่ลบไม่ได้ และให้ลองลบโฟลเดอร์อีกครั้ง
 
 Preview 40 จอพรีวิวตามช็อตและโหมดซ่อนแผนตอนสำหรับจอกว้าง
+
+Preview 41 ระหว่างเรนเดอร์ หากคิวไม่เปลี่ยน ระบบจะอัปเดตเฉพาะงานที่กำลังทำ
