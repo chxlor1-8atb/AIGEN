@@ -1,2 +1,2 @@
-2a373fc3a416c76394651b31f00141075dcaba7e416fe4a62baf2295a76d4e97  AIGEN-Setup.exe
-af3487524ef54fa656ffb39f0dc926640aabb09ed1fddce3b6fcfea99b1e80f2  AIGEN-Windows-x64.zip
+ef84d88e3a7a47fff0e56ec84466d27d17405ac86cb125b66eaea9bced6231e9  AIGEN-Setup.exe
+e0e9a2af69bb3b23b42aa40c3ddd812ef9dfe2a2579140e4eb60f3c124665341  AIGEN-Windows-x64.zip
