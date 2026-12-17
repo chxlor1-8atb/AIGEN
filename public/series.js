@@ -278,6 +278,38 @@ const strip=shotStrip(()=>({episode:ep(),shots:schedule?.shots,target:schedule?.
   cast:project.cast,reference:project.reference,k:$('shotList').selectedIndex,locked:locked()}),
   i=>{$('shotList').selectedIndex=i;showShot()},
   i=>{$('shotList').selectedIndex=i;showShot();record(true)})
+function monitorShot(k,parts){
+  const shot=schedule.shots[k]
+  if(!shot)return
+  const episode=ep(),slot=episode.castIds?.[shotId(episode,k)]
+  const castPhoto=project.cast?.[slot]?.photo
+  const photo=castPhoto||project.reference
+  const img=$('shotPhoto')
+  if(photo){
+    if(img.getAttribute('src')!==photo)img.src=photo
+  }else img.removeAttribute('src')
+  img.hidden=!photo
+  $('frameKind').textContent=castPhoto?'ภาพตัวละคร':photo?'ภาพเปิดเรื่อง':'ภาพประกอบ · ยังไม่มีภาพอ้างอิง'
+  $('frameInfo').textContent='EP '+String(index+1).padStart(2,'0')+'  /  '+timecode(Math.floor(shot.start/24))
+  $('frameIndex').textContent='ช็อต '+(k+1)+' / '+schedule.shots.length
+  $('shotBack').disabled=k===0
+  $('shotNext').disabled=k===schedule.shots.length-1
+  $('playhead').style.width=100*Math.min(1,(shot.start+shot.frames)/schedule.target)+'%'
+  $('frameStory').textContent=[names[shot.part],parts[shot.part],shotDirection(episode,k)].filter(Boolean).join(' · ')
+}
+for(const [id,step] of [['shotBack',-1],['shotNext',1]]){
+  $(id).onclick=()=>{
+    const next=$('shotList').selectedIndex+step
+    if(!schedule.shots[next])return
+    $('shotList').selectedIndex=next
+    showShot()
+    const player=$('result').querySelector('video')
+    if(!$('result').hidden&&player.readyState>=1){
+      player.pause()
+      player.currentTime=schedule.shots[next].start/24
+    }
+  }
+}
 function showShot(){
   strip.render()
   const k=$('shotList').selectedIndex
@@ -297,6 +329,7 @@ function showShot(){
   $('speechTip').textContent='แนะนำไม่เกิน '+Math.floor(Math.min(shot.frames,schedule.target-shot.start)/8)+' ตัวอักษรจีน · AI เติมช่องว่างให้ ตั้งค่าเสียงที่มีสิทธิ์ใช้ในคลังโมเดล'
   $('direction').value=shotDirection(ep(),k)||''
   showUnmatched()
+  monitorShot(k,beats(project,index))
   $('prompts').textContent=shotText(project,index).prompt(schedule.shots[k],k)
 }
 function timeline(){
@@ -352,6 +385,7 @@ function update(textOnly=false){
   const fallback=beats(project,index)
   for(let j=0;j<3;j++)$('s'+j).placeholder=fallback[j]
   const k=$('shotList').selectedIndex
+  monitorShot(k,fallback)
   $('prompts').textContent=text.prompt(schedule.shots[k],k)
   const errors=issues(state,text)
   $('conflicts').textContent=errors.slice(0,3).join('\n')
@@ -1507,3 +1541,15 @@ function showStageAdvice(panel,device,assets){
   note(device.pipeline?.issue||'ตรวจเฉพาะการตั้งค่าและไฟล์ กดตรวจใหม่หลังเปลี่ยนตอนหรือแก้บท')
   panel.append(row)
 }
+
+function focusDesk(enabled){
+  document.querySelector('.view-series').classList.toggle('focused',enabled)
+  $('focusDesk').setAttribute('aria-pressed',String(enabled))
+  $('focusDesk').textContent=enabled?'แสดงแผนตอน':'ซ่อนแผนตอน'
+}
+$('focusDesk').onclick=()=>focusDesk($('focusDesk').getAttribute('aria-pressed')!=='true')
+for(const link of document.querySelectorAll('.cutbar a[href="#plan"],.cutbar a[href="#models"]'))
+  link.addEventListener('click',()=>focusDesk(false))
+window.addEventListener('hashchange',()=>{
+  if(['#plan','#models','#credits'].includes(location.hash))focusDesk(false)
+})

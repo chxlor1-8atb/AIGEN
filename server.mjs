@@ -25,7 +25,7 @@ const machine=new Promise(resolve=>execFile('nvidia-smi',['--query-gpu=driver_ve
   resolve({driver:!err&&/^[0-9.]+$/.test(driver)?driver:null,ram:Math.round(totalmem()/1073741824),arch:arch()})
 }))
 const key=process.env.OPENAI_API_KEY
-const licenses=new Set(['Tela-BUSL-1.1.txt','Tela-Studio-MIT.txt','THIRD_PARTY_NOTICES.txt','Apache-2.0.txt','LGPL-2.1.txt'].map(file=>'/LICENSES/'+file))
+const licenses=new Set(['Lucide.txt','Tela-BUSL-1.1.txt','Tela-Studio-MIT.txt','THIRD_PARTY_NOTICES.txt','Apache-2.0.txt','LGPL-2.1.txt'].map(file=>'/LICENSES/'+file))
 export const server=createServer(async(req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
  const path=req.url==='/'?'/series.html':req.url

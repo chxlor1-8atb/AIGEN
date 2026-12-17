@@ -125,3 +125,70 @@ progress,#jobs progress,input[type=checkbox]{accent-color:var(--accent)}
 #shotStrip b,#shotStrip small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #shotStrip span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.5;height:3em;overflow-wrap:anywhere}
 @media(max-width:660px){#shotStrip{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Editing desk · matte graphite, copper selection and quiet timecode */
+:root{--base:#101215;--surface:#191c20;--edge:#34383e;--well:#111317;--accent:#ffb47b;--muted:#b1b8c3}
+body{font-family:"Segoe UI","Leelawadee UI",Tahoma,sans-serif}
+.mast{flex-wrap:wrap;gap:8px 22px}
+.pages a{display:inline-flex;align-items:center;gap:8px}
+.mast .pages svg{color:inherit;flex:none}
+.mast .pages{min-width:0;flex:1 1 auto}
+.mast .pages a[aria-current]{background:#ffb47b0b}
+main.view-series{max-width:1740px;width:96%;padding-top:18px}
+.view-series .heading{margin-bottom:14px}
+.view-series h1{font-size:clamp(21px,1.6vw,27px)}
+.view-series .cutbar{z-index:5;gap:4px;padding-block:5px}
+.view-series .cutbar a{padding:6px 12px;border-radius:5px}
+.view-series .cutbar a:hover{background:#2a3036}
+.view-series .columns{gap:14px}
+.view-series .columns>aside>section,.editor>section,#monitor{padding:16px;margin-bottom:14px}
+#episodes{gap:5px;max-height:34vh;overflow:auto}
+#episodes button{padding:8px 0}
+#monitor{min-width:0;background:#16191d}
+#monitor .bar{margin:0 0 12px}
+#frameInfo,#frameIndex{font:13px/1.6 var(--mono);color:var(--accent)}
+.storyFrame{position:relative;aspect-ratio:16/9;background:#07090c;border-radius:5px;overflow:hidden}
+.storyFrame>svg,.storyFrame>img{width:100%;height:100%;object-fit:contain;display:block}
+.storyFrame:has(img:not([hidden])) svg,.storyFrame img[hidden],#monitor:has(#result:not([hidden])) .storyFrame{display:none}
+#frameKind{position:absolute;bottom:8px;left:9px;background:#0a1016dc;border-radius:4px;padding:3px 8px;color:#e2e6ec;font-size:12px}
+#monitor video{width:100%;background:#07090c;border-radius:5px}
+.transport,.monitorActions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.transport button{font:23px/1 system-ui;padding:3px 15px 6px}
+.filmTrack{margin-top:12px;height:4px;background:#3c4249}
+#playhead{display:block;background:var(--accent);height:100%;padding:0;border-radius:0}
+#frameStory{font-size:14px;line-height:1.75;overflow-wrap:anywhere;max-height:9em;overflow:auto}
+.monitorActions a{flex:1;text-align:center;font-size:13px}
+.monitorActions a:last-child{color:var(--accent);background:#30251f;border-color:#674931}
+#stage:has(#emptyStage){background:radial-gradient(ellipse at center,#1c242a,transparent 70%),#0d1014}
+#emptyStage:before{content:"";display:block;width:66px;height:42px;border:2px dashed #8794a3;border-radius:6px;margin:0 auto 16px}
+@media(min-width:1280px){
+ .view-series .columns{grid-template-columns:clamp(270px,21vw,340px) minmax(0,1fr) clamp(310px,26vw,435px);grid-template-areas:"rail edit monitor"}
+ .columns>aside{grid-area:rail}
+ .columns>.editor{grid-area:edit}
+ #monitor{grid-area:monitor;position:sticky;top:62px;max-height:calc(100vh - 76px);overflow:auto}
+ .columns>aside{position:sticky;top:62px;max-height:calc(100vh - 76px);overflow:auto;scrollbar-width:thin}
+}
+@media(min-width:851px) and (max-width:1279px){
+ .view-series .columns{grid-template-rows:auto 1fr}
+ #monitor{grid-area:1/1;margin:0}
+ .columns>aside{grid-area:2/1}
+ .columns>.editor{grid-area:1/2/3/3}
+}
+@media(max-width:850px){
+ #monitor{grid-row:1}
+ .mast .pages{flex-basis:100%}
+ .view-series .columns{gap:0}
+ .view-series .cutbar a{padding:6px 9px}
+}
+@media(max-width:520px){.mast .pages a{flex-direction:column;gap:2px;padding:7px 5px;font-size:12px}}
+@media(prefers-reduced-motion:no-preference){
+ .pages a,button{transition:background-color .14s,border-color .14s}
+ #playhead{transition:width .14s}
+}
+#focusDesk{display:none}
+@media(min-width:1280px){
+ #focusDesk{display:block;font-size:13px;white-space:nowrap;padding:4px 10px;margin-left:12px}
+ #focusDesk[aria-pressed=true]{color:var(--accent)}
+ .view-series.focused .columns{grid-template-columns:minmax(0,1fr) minmax(360px,38%);grid-template-areas:"edit monitor"}
+ .view-series.focused aside{display:none}
+}

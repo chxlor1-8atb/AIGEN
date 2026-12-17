@@ -8,15 +8,15 @@
 <link rel="stylesheet" href="/workspace.css">
 <header class="mast">
  <strong><svg width="29" height="29" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M0 29 14 3h6L6 29zm10 0 11-20 11 20h-7l-4-8-4 8z"/></svg>AIGEN</strong>
- <div class="pages" role="navigation" aria-label="พื้นที่ทำงาน"><a href="/series.html" aria-current="page">ซีรีส์</a><a href="/index.html">ภาพและคลิป</a><a href="/h3.html">MiniMax H3</a><a href="/library.html">โมเดล</a><a href="/credits.html">เครดิต</a></div><small id="stored">บันทึกในเบราว์เซอร์</small></header>
+ <div class="pages" role="navigation" aria-label="พื้นที่ทำงาน"><a href="/series.html" aria-current="page"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="m12.296 3.464 3.02 3.956" /> <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3z" /> <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /> <path d="m6.18 5.276 3.1 3.899" /> </svg> ซีรีส์</a><a href="/index.html"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /> </svg> ภาพและคลิป</a><a href="/h3.html"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M2 10v3" /> <path d="M6 6v11" /> <path d="M10 3v18" /> <path d="M14 8v7" /> <path d="M18 5v13" /> <path d="M22 10v3" /> </svg> MiniMax H3</a><a href="/library.html"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z" /> <path d="m7 16.5-4.74-2.85" /> <path d="m7 16.5 5-3" /> <path d="M7 16.5v5.17" /> <path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z" /> <path d="m17 16.5-5-3" /> <path d="m17 16.5 4.74-2.85" /> <path d="M17 16.5v5.17" /> <path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z" /> <path d="M12 8 7.26 5.15" /> <path d="m12 8 4.74-2.85" /> <path d="M12 13.5V8" /> </svg> โมเดล</a><a href="/credits.html"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M15 12h-5" /> <path d="M15 8h-5" /> <path d="M19 17V5a2 2 0 0 0-2-2H4" /> <path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3" /> </svg> เครดิต</a></div><small id="stored">บันทึกในเบราว์เซอร์</small></header>
 <main class="view-series">
 <div class="heading">
  <div><small>โครงการซีรีส์</small><h1 id="name"></h1></div>
  <div class="row"><button id="newSeries" class="primary">+ สร้างซีรีส์</button><button id="backup">บันทึก JSON</button><button id="restore">นำเข้า</button><input hidden type="file" id="json" accept=".json"></div>
 </div>
 <div class="cutbar" role="navigation" aria-label="ขั้นตอนการผลิต">
- <a href="#plan">แผนตอน</a><a href="#episode">บท</a><a href="#board">สตอรีบอร์ด</a><a href="#render">เรนเดอร์</a><a href="#queue">คิวงาน</a><a href="#models">เอนจิน</a>
- <output id="cutTime"></output>
+ <a href="#monitor">พรีวิว</a><a href="#plan">แผนตอน</a><a href="#episode">บท</a><a href="#board">สตอรีบอร์ด</a><a href="#render">เรนเดอร์</a><a href="#queue">คิวงาน</a><a href="#models">เอนจิน</a>
+ <button id="focusDesk" aria-pressed="false">ซ่อนแผนตอน</button><output id="cutTime"></output>
 </div>
 <dialog id="continuity" aria-labelledby="auditTitle">
  <div class="bar"><h2 id="auditTitle">ความต่อเนื่องทั้งเรื่อง</h2><button id="auditClose">ปิด</button></div>
@@ -87,7 +87,7 @@
   <small id="reason"></small>
   <details><summary>ก่อนแปลงโมเดล</summary><small>RTX 50 ใช้ NVFP4 ส่วน RTX 30 และ 40 ใช้ INT4 ระบบเก็บ INT8 ไว้และต้องมีพื้นที่ว่าง 15 GiB สำหรับไฟล์ใหม่ ทดสอบด้วยฉากและ seed เดียวกันก่อนเปลี่ยนทั้งซีรีส์</small></details>
  </section>
- <section id="credits">
+ <section id="credits"><details><summary>ข้อมูลเพิ่มเติมและสิทธิ์</summary>
   <b>เอนจินและสิทธิ์ใช้งาน</b>
   <a href="/LICENSES/Tela-BUSL-1.1.txt" target="_blank" rel="noopener">Tela · Business Source License 1.1</a>
   <small>© 2026 ScrapeGraphAI Inc. (Sfumato AI)</small>
@@ -98,8 +98,38 @@
    <a href="/LICENSES/Apache-2.0.txt" target="_blank" rel="noopener">Apache 2.0</a>
    <a href="/LICENSES/LGPL-2.1.txt" target="_blank" rel="noopener">LGPL 2.1</a>
   </details>
- </section>
+ </details></section>
 </aside>
+<section id="monitor" aria-label="จอพรีวิว">
+ <div class="bar"><b>จอพรีวิว</b><small id="frameInfo"></small></div>
+ <div class="storyFrame">
+  <svg viewBox="0 0 480 270" aria-hidden="true">
+   <rect width="480" height="270" fill="#182329"/>
+   <circle cx="298" cy="103" r="49" fill="#f4b787"/>
+   <path fill="#56686a" d="M0 172 98 88 186 168 258 125 292 149 376 76 480 157V270H0Z"/>
+   <path fill="#33484d" d="M0 112 52 129 147 188 191 169 273 205 360 142 405 154 480 101V270H0Z"/>
+   <path fill="#101b21" d="M0 160 124 198 204 229 275 246 372 207 480 172V270H0Z"/>
+   <path fill="none" stroke="#e3e5dc" stroke-width="2" d="m24 44v-20h20m392 0h20v20M24 226v20h20m392 0h20v-20"/>
+  </svg>
+  <img id="shotPhoto" alt="ภาพอ้างอิงของช็อต" hidden>
+  <span id="frameKind"></span>
+ </div>
+  <div id="result" hidden>
+    <small id="metrics"></small>
+    <video controls playsinline preload="metadata"></video>
+    <a id="save" download></a>
+    <small>ดาวน์โหลดเก็บไว้ก่อนเปลี่ยนงาน ไฟล์บนเครื่องเซิร์ฟเวอร์หมดอายุหลังไม่มีการอ่าน 30 นาที หรือเมื่อมีไฟล์ใหม่ครบ 2 ตอน</small>
+  </div>
+
+ <div class="transport">
+  <button id="shotBack" aria-label="ช็อตก่อนหน้า">‹</button>
+  <output id="frameIndex"></output>
+  <button id="shotNext" aria-label="ช็อตถัดไป">›</button>
+ </div>
+ <div class="filmTrack"><i id="playhead"></i></div>
+ <p id="frameStory"></p>
+ <div class="monitorActions"><a href="#board">แก้ช็อต</a><a href="#render">ตั้งค่าเรนเดอร์</a></div>
+</section>
 <div class="editor">
  <section id="episode">
   <div class="bar">
@@ -258,12 +288,6 @@
   <small id="videoHint"></small>
   <button id="reexport" hidden>ส่งออกซ้ำจากต้นฉบับ · ใช้ CPU</button>
   <small id="sourceHint"></small>
-  <div id="result" hidden>
-    <small id="metrics"></small>
-    <video controls playsinline preload="metadata"></video>
-    <a id="save" download></a>
-    <small>ดาวน์โหลดเก็บไว้ก่อนเปลี่ยนงาน ไฟล์บนเครื่องเซิร์ฟเวอร์หมดอายุหลังไม่มีการอ่าน 30 นาที หรือเมื่อมีไฟล์ใหม่ครบ 2 ตอน</small>
-  </div>
  </section>
  <section id="queue">
   <div class="bar"><b>คิวเรนเดอร์</b><button id="refreshJobs">รีเฟรช</button></div>
