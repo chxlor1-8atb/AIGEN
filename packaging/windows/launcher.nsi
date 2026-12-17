@@ -11,9 +11,9 @@ OutFile "setup-files\AIGEN-Browser.exe"
 OutFile "setup-files\AIGEN.exe"
 !define MODE "--desktop"
 !endif
-VIProductVersion "0.1.0.39"
+VIProductVersion "0.1.0.40"
 VIAddVersionKey "FileDescription" "AIGEN Studio"
-VIAddVersionKey "FileVersion" "0.1.0.39"
+VIAddVersionKey "FileVersion" "0.1.0.40"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio"
 Section
   SetOutPath "$EXEDIR"
