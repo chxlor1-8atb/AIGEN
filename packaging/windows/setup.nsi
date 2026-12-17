@@ -112,6 +112,17 @@ Section "AIGEN Studio"
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
   WriteRegDWORD HKCU "${REGKEY}" "NoRepair" 1
 SectionEnd
+
+Section "Microsoft WebView2 Runtime"
+  SectionIn RO
+  DetailPrint "Installing Microsoft WebView2 Runtime..."
+  SetOutPath "$TEMP"
+  File "setup-files\MicrosoftEdgeWebview2Setup.exe"
+  nsExec::Exec '"$TEMP\MicrosoftEdgeWebview2Setup.exe" /silent /install'
+  Pop $0
+  DetailPrint "WebView2 installation status: $0"
+  Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+SectionEnd
 Section -Restart
   StrCmp $Updating "yes" 0 +2
   Call Launch

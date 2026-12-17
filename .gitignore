@@ -8,6 +8,11 @@
 /tela-ui-settings.json
 /pipeline.local.json
 
+# Pre-built binaries (use GitHub Releases instead)
+/downloads/*.exe
+/downloads/*.zip
+/downloads/SHA256SUMS.txt
+
 # Local model files and credentials
 /.tela/
 /.env

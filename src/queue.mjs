@@ -321,7 +321,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         patch={status:'queued',message:'รอทำต่อ',order:Date.now(),...limits}
       else if(action==='repair'&&job.status==='done'&&Number.isInteger(index)&&index>=0&&index<job.total)
         patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false,resources:{},
-          previousMs:(job.previousMs||0)+Object.values(job.resources||{}).reduce((n,r)=>n+r.ms,0)}}
+          previousMs:(job.previousMs||0)+Object.values(job.resources||{}).reduce((n,r)=>n+r.ms,0)}
       else throw failure('สถานะงานหรือหมายเลขช็อตไม่ถูกต้อง')
       if(job.status==='done'&&patch.status==='queued')checkCapacity(owner)
       await save(folder(id),{...job,...patch})

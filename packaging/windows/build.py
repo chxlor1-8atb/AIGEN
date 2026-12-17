@@ -46,6 +46,11 @@ with tempfile.TemporaryDirectory() as tmp:
             (app / 'runtime' / name).write_bytes(src.read('node-v22.24.0-win-x64/'+member))
     for name in ['install-extras.mjs','install-tela.mjs','AIGEN.cmd','AIGEN.ico','START-HERE.txt']:
         shutil.copy(here/name,app/name)
+    # Download and bundle WebView2 Runtime installer
+    webview2_setup_url = "https://go.microsoft.com/fwlink/?linkid=2124701"
+    webview2_setup = app / "MicrosoftEdgeWebview2Setup.exe"
+    print("Downloading WebView2 Runtime installer...")
+    subprocess.run(['curl','-fL','-o',str(webview2_setup),webview2_setup_url],check=True)
     files = subprocess.check_output(['git','ls-files','-z','--','server.mjs','start.mjs','src/*.mjs','public','examples','LICENSES','package.json','docs/THIRD_PARTY.md','docs/LOW-VRAM.md','pipeline.example.json','tools/stage.py'],cwd=root).decode().split('\0')
     for name in files:
         if not name: continue
