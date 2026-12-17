@@ -1053,8 +1053,7 @@ function renderBoard(i,queued,sourceId=null){
     throw Error('เลือก MP3 ไม่เกิน 8 MiB หรือปิดเพลงประกอบ')
   let castRefs
   const episode=project.episodes[i]
-  const lines=pipeline?episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>
-    episode.speech?.[shotId(episode,k)]||{slot:0,zh:'',th:''}):[]
+  const lines=pipeline?speechLines(episode):[]
   if(generator==='identity'&&episode.castIds){
     const photos=[],slots=new Map()
     const ids=episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>{
@@ -1249,7 +1248,17 @@ $('toEpisode').oninput=showRange
 
 // Preflight the entire range before admitting a job. Load one episode at a
 // time on each pass, preserving any unsaved directions still in the editor.
-async function rangeEpisode(i,prepare){
+async function seriesAssets(signal){
+  const res=await fetch('/api/series-assets',{signal})
+  if(!res.ok)throw Error('อ่านรายการช่องเสียงไม่ได้ โปรดตรวจคลังโมเดล')
+  const data=await res.json()
+  if(!Array.isArray(data.voices))throw Error('ไม่พบรายการช่องเสียง')
+  return data
+}
+function speechLines(episode,shots=episodePlan(episode.seconds,episode.cadence).shots){
+  return shots.map((_,k)=>episode.speech?.[shotId(episode,k)]||{slot:0,zh:'',th:''})
+}
+async function rangeEpisode(i,prepare,voices){
   const e=project.episodes[i]
   const unloaded=library&&!library.hasDetails(e)
   try{
@@ -1260,6 +1269,12 @@ async function rangeEpisode(i,prepare){
     const state=assess(project,i)
     if(state.errors.length)throw Error(state.errors[0])
     const {shots}=episodePlan(e.seconds,e.cadence)
+    if(voices){
+      speechLines(e,shots).forEach(({slot},k)=>{
+        if(!voices.available.includes(slot)&&!voices.missing.has(slot))
+          voices.missing.set(slot,'ช่อง '+slot+' · ตอน '+(i+1)+' ช็อต '+(k+1))
+      })
+    }
     if(shotText(project,i,state).invalid(shots))throw Error('คำสั่งภาพยาวเกิน 1,500 ตัวอักษร หรือขึ้นต้นด้วย @')
   }finally{
     if(unloaded&&i!==index)library.release(e)
@@ -1390,10 +1405,16 @@ function enqueueEpisodes(auto){
     if(targets.length)await draftEmpty(targets,end,signal)
     let number=start,sent=0,reused=0,previousId=firstParent
     try{
+      const voices=$('pipeline').checked?
+        {available:(await seriesAssets(signal)).voices,missing:new Map()}:null
       for(number=start;number<=end;number++){
         signal.throwIfAborted()
         feedback('ตรวจบทและช็อตตอน '+number+' / '+end)
-        await rangeEpisode(number-1,false)
+        await rangeEpisode(number-1,false,voices)
+      }
+      if(voices?.missing.size){
+        number=start
+        throw Error('ตรวจ WAV และข้อความในคลังเสียงก่อนส่งคิว · พบครั้งแรกที่ '+[...voices.missing.values()].join(' / '))
       }
       number=start
       const opening=!firstParent||!chain||$('generator').value==='identity'?await openingPNG(await openingPicture(ratio)):undefined
@@ -1441,7 +1462,7 @@ $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอใน�
   await readEvents(scan,event=>{if(event.status)scanned=true})
   if(!scanned)throw Error('ไม่ได้รับผลตรวจโมเดล')
   const device=await fetch('/api/status',{signal}).then(r=>r.json())
-  const assets=await fetch('/api/series-assets',{signal}).then(r=>r.ok?r.json():null).catch(()=>null)
+  const assets=await seriesAssets(signal).catch(()=>null)
   const comfy=await fetch('/api/comfy',{signal}).then(r=>r.json()).catch(()=>null)
   signal.throwIfAborted()
   const saved=localStorage.getItem('aigen.wan.files')
@@ -1511,8 +1532,7 @@ $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอใน�
 
 function showStageAdvice(panel,device,assets){
   const episode=ep()
-  const lines=episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>
-    episode.speech?.[shotId(episode,k)])
+  const lines=speechLines(episode)
   const incomplete=lines.filter(line=>!line?.th?.trim()||!line?.zh?.trim()).length
   const slots=new Set(lines.map(line=>Number(line?.slot??0)))
   const unavailable=[...slots].filter(slot=>!assets?.voices?.includes(slot))
