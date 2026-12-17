@@ -16,7 +16,7 @@ function inventory(){
  }
  if(custom){
    $('inventory').textContent=pack==='span'?'ใช้ ONNX แบบ RGB NCHW float32 ขนาดไดนามิก x2 หรือ x4':'เลือก LoRA ที่ใช้กับ SDXL นามสกุล .safetensors'
-   $('device').textContent='ใช้กับ Python ที่เลือกติดตั้งใน Windows Setup'
+   $('device').textContent='ใช้กับ Python ที่ติดตั้งผ่านเมนูส่วนเสริม'
    $('go').href=pack==='span'?'/series.html':'/index.html'
    $('go').textContent=pack==='span'?'เปิดซีรีส์':'สร้างภาพ'
    return

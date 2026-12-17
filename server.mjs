@@ -8,7 +8,7 @@ import {comfyStatus} from './src/comfy.mjs'
 import {componentStatus,pipelineStatus,voiceAvailability} from './src/pipeline.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {busy,engines,videoRequest,closeVideoFiles,safeToRestart} from './src/video-api.mjs'
+import {installAddons,busy,engines,videoRequest,closeVideoFiles,safeToRestart} from './src/video-api.mjs'
 import {writer} from './src/writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
@@ -30,6 +30,8 @@ const licenses=new Set(['Lucide.txt','Tela-BUSL-1.1.txt','Tela-Studio-MIT.txt','
 const build=desktop?await installedBuild():0
 if(build)await cleanupUpdates(build)
 let requests=0
+const packaged=desktop&&process.platform==='win32'&&!!await readFile(new URL('./runtime/build.txt',import.meta.url),'utf8').catch(()=>null)
+types.set('/addons.js','text/javascript')
 types.set('/update.js','text/javascript')
 export const server=createServer(async(req,res)=>{
  const send=(code,type,data)=>{res.writeHead(code,{'Content-Type':type,'Cache-Control':'no-store'});res.end(data)}
@@ -37,6 +39,16 @@ export const server=createServer(async(req,res)=>{
  try{
   if(restarting)return send(503,'text/plain','Restarting')
   if(desktop&&desktopRequest(req,res))return
+  if(packaged&&path==='/api/addons'){
+    if(req.headers['sec-fetch-site']!=='same-origin')return send(403,'text/plain','Forbidden')
+    const addons=await import('./src/addons.mjs')
+    if(req.method==='GET'&&req.headers.accept==='text/event-stream')return addons.watch(res)
+    if(req.method==='POST'){
+      if(req.headers.origin!=='http://127.0.0.1:3000'||!req.headers['x-aigen-install'])return send(403,'text/plain','Forbidden')
+      if(restarting||!installAddons(addons.start,req.headers['x-aigen-install'].split(',')))return send(409,'text/plain','Busy')
+    }else if(req.method!=='GET')return send(405,'text/plain','Method')
+    return send(200,'application/json',JSON.stringify(await addons.inventory()))
+  }
   if(desktop&&path.startsWith('/api/update/')){
     await updateRequest(req,res,build,()=>singleWindow()&&safeToRestart()&&!requests)
     if(restarting)setTimeout(shutdown,1800).unref()
@@ -48,7 +60,7 @@ export const server=createServer(async(req,res)=>{
   }
   if(desktop&&types.get(path)==='text/html'){
     const html=await readFile(new URL('./public'+path,import.meta.url),'utf8')
-    return send(200,'text/html; charset=utf-8',html+'<script>window.desktopSession=new EventSource("/api/desktop/window");window.installedBuild='+build+'</script><script type="module" src="/update.js"></script>')
+    return send(200,'text/html; charset=utf-8',html+'<script>window.desktopSession=new EventSource("/api/desktop/window");window.packaged='+packaged+';window.installedBuild='+build+'</script><script type="module" src="/update.js"></script>')
   }
   if(licenses.has(path))return send(200,'text/plain; charset=utf-8',await readFile(new URL('.'+path,import.meta.url)))
   if(types.has(path))return send(200,types.get(path)+'; charset=utf-8',await readFile(new URL('./public'+path,import.meta.url)))

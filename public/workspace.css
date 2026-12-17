@@ -202,3 +202,18 @@ main.view-series{max-width:1740px;width:96%;padding-top:18px}
 #updateDialog progress{accent-color:var(--accent)}
 #updateDialog [hidden]{display:none}
 .updateReceipt{position:fixed;z-index:12;bottom:22px;left:50%;transform:translateX(-50%);max-width:92vw;background:var(--surface);border:1px solid var(--accent);border-radius:8px;padding:10px 16px;box-shadow:0 6px 24px #0006;pointer-events:none}
+#addonPanel{width:min(720px,95vw);max-height:90vh;overflow:auto;background:var(--surface);border:1px solid var(--edge);color:var(--ink);border-radius:12px;padding:20px}
+#addonPanel::backdrop{background:#080a0dcc}
+#addonPanel h2{font-size:21px;margin:0}
+#addonPanel a{color:var(--accent);padding:0;border:0;background:none}
+.addonList{margin-top:16px}
+.addonList label{display:grid;grid-template-columns:auto 1fr minmax(100px,26%);align-items:center;gap:12px;border-top:1px solid var(--edge);margin:0;padding:12px 4px;cursor:pointer}
+.addonList label:has(:checked){background:#30251f}
+.addonList input{accent-color:var(--accent);width:18px;height:18px}
+.addonList small{display:block;font-size:13px}
+.addonState{text-align:right;overflow-wrap:anywhere;color:var(--muted);font-size:13px}
+.addonState[data-state=installed]{color:#8adbc3}
+.addonState[data-state=running]{color:var(--accent)}
+.addonState[data-state=failed]{color:#ffaba2}
+#addonPanel footer{position:sticky;bottom:-20px;background:var(--surface);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;border-top:1px solid var(--edge);padding:16px 0}
+#addonPanel output{font-size:13px}

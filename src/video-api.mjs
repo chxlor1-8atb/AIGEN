@@ -174,6 +174,15 @@ function handOff(dir,size,output) {
   return path
 }
 
+export function installAddons(start,ids){
+  if(!safeToRestart())return false
+  busy=true
+  const release=()=>{busy=false;queue.kick()}
+  if(start(ids,release))return true
+  release()
+  return false
+}
+
 export function safeToRestart(){return !busy&&!queue.hasWork()}
 
 export function closeVideoFiles(){

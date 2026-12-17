@@ -30,12 +30,14 @@ async function install(){
     const response=await fetch(url,{signal:AbortSignal.timeout(3600000)})
     if(!response.ok)throw Error('HTTP '+response.status)
     const hash=createHash('sha256')
-    let bytes=0
+    let bytes=0,percent=-1
     await pipeline(response.body,async function* (source){
       for await(const chunk of source){
         bytes+=chunk.length
         if(bytes>size)throw Error('Unexpected size')
         hash.update(chunk)
+        const next=Math.floor(bytes*20/size)*5
+        if(next!==percent){percent=next;console.log('tela.zip '+next+'%')}
         yield chunk
       }
     },createWriteStream(zip,{flags:'wx'}))

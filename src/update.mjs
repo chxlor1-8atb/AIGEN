@@ -99,7 +99,12 @@ export async function updateRequest(req,res,build,canRestart){
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(300000)])
   res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
   try{
-    if(req.url==='/api/update/check'){
+    if(req.url==='/api/update/restart'){
+      if(!canRestart())return report({waiting:true})
+      restarting=true
+      process.exitCode=4
+      report({restart:true})
+    }else if(req.url==='/api/update/check'){
       ready=offered=null
       offered=await latest(build,signal)
       if(offered){

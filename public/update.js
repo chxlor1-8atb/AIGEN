@@ -4,6 +4,17 @@ const build=window.installedBuild
 const key='aigen.update.resume'
 const pages=['/','/series.html','/library.html','/index.html','/h3.html','/credits.html']
 const native=build&&window.chrome?.webview
+let restartApp
+if(window.packaged){
+  const button=document.createElement('button')
+  button.textContent='ส่วนเสริม'
+  button.className='checkBuild'
+  document.querySelector('.mast')?.append(button)
+  button.onclick=async()=>{
+    try{(await import('./addons.js')).openAddons(restartApp)}
+    catch{alert('เปิดหน้าส่วนเสริมไม่ได้ ลองเปิดโปรแกรมใหม่')}
+  }
+}
 if(native){
   let saved
   try{saved=JSON.parse(localStorage.getItem(key))}catch{}
@@ -30,7 +41,7 @@ if(native){
       window.addEventListener('load',()=>window.scrollTo(0,saved.top||0),{once:true})
     }
   }
-  installButton()
+  restartApp=installButton()
 }
 
 function installButton(){
@@ -60,13 +71,13 @@ function installButton(){
   }
   async function run(phase){
     const task=controller=new AbortController()
-    installing=phase==='install'
+    installing=phase==='install'||phase==='restart'
     action.hidden=true
     cancel.disabled=installing
     cancel.textContent='ยกเลิก'
     progress.hidden=false
     progress.removeAttribute('value')
-    message.textContent={check:'กำลังตรวจรุ่นจาก GitHub…',download:'กำลังดาวน์โหลดตัวติดตั้ง…',install:'กำลังบันทึกงานและเตรียมรีสตาร์ท…'}[phase]
+    message.textContent={restart:'กำลังบันทึกงานและเปิดโปรแกรมใหม่…',check:'กำลังตรวจรุ่นจาก GitHub…',download:'กำลังดาวน์โหลดตัวติดตั้ง…',install:'กำลังบันทึกงานและเตรียมรีสตาร์ท…'}[phase]
     let restart=false,checkpoint=false
     try{
       if(installing){
@@ -106,10 +117,10 @@ function installButton(){
         }else if(event.waiting){
           localStorage.removeItem(key)
           message.textContent='ปิดหน้าต่าง AIGEN อื่นและรอให้คิวเสร็จหรือพักงานก่อนอัปเดต ไฟล์ที่ดาวน์โหลดไว้ยังใช้ได้'
-          offer('ลองรีสตาร์ทอีกครั้ง','install')
+          offer('ลองรีสตาร์ทอีกครั้ง',phase)
         }else if(event.restart){
           restart=true
-          message.textContent='กำลังเปิดตัวติดตั้ง แอปจะเปิดอีกครั้งเมื่อเสร็จ'
+          message.textContent=phase==='restart'?'กำลังเปิด AIGEN ใหม่…':'กำลังเปิดตัวติดตั้ง แอปจะเปิดอีกครั้งเมื่อเสร็จ'
           window.desktopSession.close()
           window.chrome.webview.postMessage('restart-after-update')
         }
@@ -119,7 +130,7 @@ function installButton(){
       if(controller!==task||task.signal.aborted||restart)return
       if(checkpoint)localStorage.removeItem(key)
       message.textContent=error.message
-      offer('ตรวจอีกครั้ง','check')
+      if(phase!=='restart')offer('ตรวจอีกครั้ง','check')
     }finally{
       if(controller===task&&!restart){
         installing=false
@@ -128,5 +139,10 @@ function installButton(){
         progress.hidden=true
       }
     }
+  }
+  return ()=>{
+    modal.showModal()
+    next=build
+    run('restart')
   }
 }
