@@ -15,13 +15,24 @@ const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
 const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
 // Read one authorized sample at a time. Bind the queue key to the same audio
 // and transcript that will actually be used, even after replacing a library slot.
-async function getVoice(slot){
+async function voiceSource(slot){
   const source=slot===0?await stageConfig():JSON.parse(await readFile(
     new URL('./runtime/reference/voice-'+slot+'.json',import.meta.url),'utf8'))
   const {voiceWav,voiceText}=source
   if(!isAbsolute(voiceWav)||!voiceText?.trim())throw Error('Missing voice')
   const info=await stat(voiceWav)
-  if(!info.isFile()||info.size>16*1024*1024)throw Error('Invalid sample')
+  if(!info.isFile()||!info.size||info.size>16*1024*1024)throw Error('Invalid sample')
+  return {voiceWav,voiceText}
+}
+export async function voiceAvailability(){
+  const available=[]
+  for(let slot=0;slot<=6;slot++){
+    try{await voiceSource(slot);available.push(slot)}catch{}
+  }
+  return available
+}
+async function getVoice(slot){
+  const {voiceWav,voiceText}=await voiceSource(slot)
   const data=await readFile(voiceWav)
   return {slot,voiceText,digest:signature(data),data}
 }

@@ -1407,6 +1407,7 @@ $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอใน�
   await readEvents(scan,event=>{if(event.status)scanned=true})
   if(!scanned)throw Error('ไม่ได้รับผลตรวจโมเดล')
   const device=await fetch('/api/status',{signal}).then(r=>r.json())
+  const assets=await fetch('/api/series-assets',{signal}).then(r=>r.ok?r.json():null).catch(()=>null)
   const comfy=await fetch('/api/comfy',{signal}).then(r=>r.json()).catch(()=>null)
   signal.throwIfAborted()
   const saved=localStorage.getItem('aigen.wan.files')
@@ -1419,6 +1420,7 @@ $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอใน�
     (low?' · ให้ Wan 5B มาก่อนเมื่อหน่วยความจำจำกัด':' · ให้ Tela มาก่อนตามภาพอ้างอิง')+
     ' · ประเมินจากไฟล์และสเปก ยังไม่ยืนยันว่าเรนเดอร์ได้'
   panel.append(summary)
+  showStageAdvice(panel,device,assets)
   let first=true
   for(const choice of options){
     const row=document.createElement('section'),title=document.createElement('strong')
@@ -1472,3 +1474,36 @@ $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอใน�
   }
   return 'ตรวจชุดวิดีโอแล้ว เลือกชุดที่ต้องการในส่วนคิว'
 })
+
+function showStageAdvice(panel,device,assets){
+  const episode=ep()
+  const lines=episodePlan(episode.seconds,episode.cadence).shots.map((_,k)=>
+    episode.speech?.[shotId(episode,k)])
+  const incomplete=lines.filter(line=>!line?.th?.trim()||!line?.zh?.trim()).length
+  const slots=new Set(lines.map(line=>Number(line?.slot??0)))
+  const unavailable=[...slots].filter(slot=>!assets?.voices?.includes(slot))
+  const row=document.createElement('section')
+  const heading=document.createElement('strong')
+  heading.textContent='โหมดพากย์ 5 ขั้น · ตอน '+(index+1)+' ณ เวลาตรวจ'
+  row.append(heading)
+  const note=text=>{
+    const line=document.createElement('small')
+    line.textContent=text
+    row.append(line)
+  }
+  const report=name=>{
+    const missing=assets?.groups?.[name]
+    return name+' · '+(!missing?'ตรวจไม่ได้':missing.length?'ตรวจ '+missing.join(', '):'พบพาธครบ')
+  }
+  note('1 · '+(!incomplete?'บทจีนและไทยครบทุกช็อต ใช้บทเองได้':
+    'บทไม่ครบ '+incomplete+' ช็อต · '+(device.writer?'ตั้งค่า Ollama แล้ว':'เติมบททั้งสองภาษาหรือเลือกโมเดลใน Ollama')))
+  note('2 · '+(project.reference?'ใช้ภาพอ้างอิงที่แนบไว้ ข้าม SDXL':
+    report('SDXL')+' · '+report('Donghua LoRA (เสริม)')+' · ใช้ภาพเปิดเองได้'))
+  note('3 · เลือกเอนจินวิดีโอจากรายการด้านล่าง')
+  note('4 · '+report('CosyVoice 3')+' · '+report('LatentSync'))
+  note(!assets?'ตรวจช่องเสียงไม่ได้':unavailable.length?
+    'ตรวจ WAV และข้อความถอดเสียงช่อง '+unavailable.join(', '):'พบตัวอย่างเสียงและข้อความช่อง '+[...slots].join(', '))
+  note('5 · '+report('SPAN ONNX')+(device.audioExport?'':' · ต้องมี FFmpeg พร้อม AAC'))
+  note(device.pipeline?.issue||'ตรวจเฉพาะการตั้งค่าและไฟล์ กดตรวจใหม่หลังเปลี่ยนตอนหรือแก้บท')
+  panel.append(row)
+}
