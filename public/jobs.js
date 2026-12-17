@@ -58,17 +58,17 @@ function card(item){
   }
   if(item.series)add('small',item.series+' · '+id.slice(0,6))
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
-  if(item.generator==='wan'){
+  {
     const models=add('details','')
     const summary=document.createElement('summary')
-    summary.textContent='ไฟล์ Wan ของงานนี้'
+    summary.textContent='ไฟล์ '+(item.generator==='wan'?'Wan':'Tela H3')+' ของงานนี้'
     models.append(summary)
-    for(const file of item.wanModels||[]){
+    for(const file of item.modelFiles||[]){
       const row=document.createElement('p')
       row.textContent=file.name+' · '+(file.count===1?'มีข้อมูลตัวอย่าง':file.count?'พบหลายพาธ':'ยืนยันไฟล์ในเครื่องไม่ได้')
       models.append(row)
     }
-    if(!item.wanModels)models.append('งานเก่าไม่มีข้อมูลตัวอย่างไฟล์')
+    if(!item.modelFiles)models.append('งานเก่าไม่มีข้อมูลตัวอย่างไฟล์')
     else{
       const check=document.createElement('button')
       check.textContent='ตรวจเทียบไฟล์ปัจจุบัน'
@@ -80,7 +80,7 @@ function card(item){
         try{
           const result=await request('/'+id+'/models','POST')
           note.textContent=result.changed.length?'พบการเปลี่ยนแปลง · '+result.changed.join(' · '):
-            result.uncertain?'มีไฟล์ที่ระบุพาธไม่ได้แน่ชัด ตรวจ ComfyUI เพิ่มเติม':'ข้อมูลไฟล์และตัวอย่างตรงกับตอนส่งงาน'
+            result.uncertain?'มีไฟล์ที่ระบุพาธไม่ได้แน่ชัด ตรวจโฟลเดอร์โมเดลเพิ่มเติม':'ข้อมูลไฟล์และตัวอย่างตรงกับตอนส่งงาน'
         }catch(err){note.textContent=err.message}
         finally{check.disabled=false}
       }

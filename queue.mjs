@@ -1,5 +1,5 @@
 import {resolveWanFiles} from './comfy.mjs'
-import {wanIdentity,assertWanIdentity} from './wan-identity.mjs'
+import {wanIdentity,telaIdentity,currentIdentity,assertModelIdentity} from './model-identity.mjs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {episodeSize} from './public/plan.js'
@@ -48,7 +48,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {wanRevision:job.wanRevision,wanModels:job.wanIdentity?.map(f=>({name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {wanRevision:job.wanRevision,modelFiles:(job.wanIdentity||job.telaIdentity)?.map(f=>({name:f.name,count:f.candidates.length})),episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
@@ -150,7 +150,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const image=job.hasImage?await readFile(join(dir,'opening.png')):undefined
       if(digest(text,image)!==job.key)throw Error('ข้อมูลตั้งต้นเสียหาย กรุณาสร้างงานใหม่')
       const input={...JSON.parse(text),image}
-      await assertWanIdentity(input)
+      await assertModelIdentity(input)
       if(input.musicDigest&&digest(await readFile(join(dir,'music.mp3')))!==input.musicDigest)
         throw Error('เพลงในคิวเสียหาย กรุณาสร้างงานใหม่')
       if(input.board.generator==='identity')input.identity=image
@@ -204,6 +204,10 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         signal.throwIfAborted()
       }catch(err){throw failure(/[ก-๙]/.test(err.message)?err.message:'ตรวจการเชื่อมต่อ ComfyUI และโมเดล Wan ก่อนเข้าคิว')}
     }
+    if(board.generator!=='wan'){
+      try{input.telaIdentity=await telaIdentity(format,board.generator==='identity',board.picture.audio)}
+      catch(err){throw failure(err.message)}
+    }
     const wanRevision=input.wanIdentity&&digest(JSON.stringify(input.wanIdentity))
     if(expectedWan&&expectedWan!==wanRevision)
       throw failure('ชุด Wan เปลี่ยนหลังเริ่มส่งช่วงนี้ ตรวจไฟล์หรือเริ่มช่วงใหม่ด้วยโมเดลที่ต้องการ')
@@ -223,7 +227,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       }
       const existing=[...jobs.values()].find(j=>j.owner===owner&&j.key===key&&j.status!=='done')
       if(existing)return details(existing)
-      if(reuseDone&&(!input.wanIdentity||input.wanIdentity.every(f=>f.candidates.length===1))){
+      if(reuseDone&&(input.wanIdentity||input.telaIdentity).every(f=>f.candidates.length===1)){
         const done=[...jobs.values()].reverse().find(j=>j.owner===owner&&j.key===key&&j.status==='done'&&
           (!previousId||(parentOf(j)?.status==='done'&&j.previousVersion===parentOf(j).version)))
         if(done)return details(done)
@@ -236,7 +240,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
       const profile={requestedBudget:budget,resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
-      const job={wanRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const job={telaIdentity:input.telaIdentity,wanRevision,wanIdentity:input.wanIdentity,profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}
@@ -399,12 +403,13 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
       if(id&&action==='models'&&req.method==='POST'){
-        const original=await change(()=>{
+        const record=await change(()=>{
           const job=jobs.get(id)
-          if(!job||job.owner!==owner||!job.wanIdentity)throw failure('ไม่พบข้อมูลโมเดล',404)
-          return job.wanIdentity
+          if(!job||job.owner!==owner||!(job.wanIdentity||job.telaIdentity))throw failure('ไม่พบข้อมูลโมเดล',404)
+          return job
         })
-        const actual=await wanIdentity(original.map(f=>f.name)).catch(()=>{throw failure('ตรวจสิทธิ์อ่านไฟล์ Wan')})
+        const original=record.wanIdentity||record.telaIdentity
+        const actual=await currentIdentity(record).catch(()=>{throw failure('ตรวจสิทธิ์อ่านไฟล์โมเดล')})
         const changed=actual.filter((f,i)=>JSON.stringify(f)!==JSON.stringify(original[i])).map(f=>f.name)
         return reply(200,{changed,uncertain:actual.some(f=>f.candidates.length!==1)})
       }
@@ -491,7 +496,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
               shots.push({...row,matchesCurrentClip:job.hashes[row.shot-1]===row.clip})
             }catch{ /* Ignore a partial record from a hard stop. */ }
           }
-          return {episode:job.episode,version:job.version,wanIdentity:job.wanIdentity,resources:job.resources,shots}
+          return {episode:job.episode,version:job.version,telaIdentity:job.telaIdentity,wanIdentity:job.wanIdentity,resources:job.resources,shots}
         })
         return reply(200,report)
       }
