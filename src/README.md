@@ -10,6 +10,6 @@
 | เชื่อมเอนจิน | [tela-engine.mjs](tela-engine.mjs) · [comfy.mjs](comfy.mjs) |
 | คลังและรุ่นโมเดล | [models.mjs](models.mjs) · [model-location.mjs](model-location.mjs) · [model-identity.mjs](model-identity.mjs) |
 | หน่วยความจำและคุณภาพ | [memory.mjs](memory.mjs) · [resources.mjs](resources.mjs) · [quality.mjs](quality.mjs) |
-| Windows และการอัปเดต | [desktop.mjs](desktop.mjs) · [update.mjs](update.mjs) · [packaging](../packaging/windows/) |
+| Windows และการอัปเดต | [addons.mjs](addons.mjs) · [desktop.mjs](desktop.mjs) · [update.mjs](update.mjs) · [packaging](../packaging/windows/) |
 
 เก็บ runtime, models และ pipeline.local.json ที่รากโครงการตามเดิม แพ็กเกจ Preview 45 ใช้โครงสร้างก่อนย้ายโค้ดเข้า src

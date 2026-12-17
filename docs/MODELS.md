@@ -46,7 +46,7 @@
 
 ## คลิป Wan 2.2 5B และ RIFE ในเครื่อง
 
-1. ถ้าเลือก ComfyUI ในตัวติดตั้ง AIGEN จะเปิดให้เมื่อใช้งานที่พอร์ต 8199 หากใช้ชุดของคุณเองให้ตั้ง COMFYUI_MODELS และเปิด [ComfyUI](https://github.com/Comfy-Org/ComfyUI) บนเครื่องเดียวกับ AIGEN ที่ `127.0.0.1:8188` ใช้รุ่นที่มี Wan22ImageToVideoLatent, VAEDecodeTiled, CreateVideo และ SaveVideo
+1. ถ้าเลือก ComfyUI ในเมนูส่วนเสริมของแอป AIGEN จะเปิดให้เมื่อใช้งานที่พอร์ต 8199 หากใช้ชุดของคุณเองให้ตั้ง COMFYUI_MODELS และเปิด [ComfyUI](https://github.com/Comfy-Org/ComfyUI) บนเครื่องเดียวกับ AIGEN ที่ `127.0.0.1:8188` ใช้รุ่นที่มี Wan22ImageToVideoLatent, VAEDecodeTiled, CreateVideo และ SaveVideo
 2. เข้า **โมเดล → ตรวจ ComfyUI** หากยังขาดไฟล์ ให้เลือก **คลิปสั้น · Wan 2.2 5B** แล้วกดดูขนาดและยืนยันดาวน์โหลด ตัวจัดการใช้โฟลเดอร์ models ที่มีอยู่แล้วใน ComfyUI ใต้โฮม หรือกำหนด COMFYUI_MODELS เป็นพาธเต็มแล้วเปิด AIGEN ใหม่ ระบบค้นหาไฟล์ในโฟลเดอร์ย่อยด้วย
 3. เปิด **ภาพและคลิป** เลือกข้อความหรือภาพเป็นวิดีโอ เลือก **Wan 2.2 5B** สำหรับ 20 fps หรือ **Wan 2.2 5B + RIFE** สำหรับ 60 fps โหมดหลังต้องมี [ComfyUI-Frame-Interpolation](https://github.com/Fannovel16/ComfyUI-Frame-Interpolation) และ rife49.pth ซึ่งโหนดอาจดาวน์โหลดในครั้งแรก
 4. พิมพ์คำบรรยายหนึ่งช็อต เลือก 2 หรือ 4 วินาที แล้วกดสร้างวิดีโอ แนะนำเริ่มที่ 2 วินาที ไม่เปิด RIFE หากหน่วยความจำจำกัด

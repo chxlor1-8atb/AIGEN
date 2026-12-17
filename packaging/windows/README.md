@@ -11,7 +11,7 @@ python3 packaging/windows/build.py /path/to/node-v22.24.0-win-x64.zip /tmp/webvi
 
 รุ่น Preview 46 ยังไม่ได้ลงนามดิจิทัลหรือรันทดสอบบน Windows และ GPU จริง
 
-Preview 46 รวม install-extras.mjs เพื่อโหลดส่วนเสริมที่เลือกจากหน้าติดตั้ง การสร้างแพ็กเกจไม่ได้ดาวน์โหลดโมเดลหรือยืนยันว่า Python และ CUDA ใช้ได้บนเครื่องปลายทาง
+Preview 46 รวม install-extras.mjs เพื่อโหลดส่วนเสริมที่เลือกในแอปหลังติดตั้งแล้ว การสร้างแพ็กเกจไม่ได้ดาวน์โหลดโมเดลหรือยืนยันว่า Python และ CUDA ใช้ได้บนเครื่องปลายทาง
 
 ## Windows Authenticode
 
