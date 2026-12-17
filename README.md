@@ -8,13 +8,23 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.30) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.31) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 30** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 31** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
 
 [สถานะงาน 100 ข้อและลำดับพัฒนาต่อ](ROADMAP-TH.md)
+
+### เลือกไฟล์ Wan ใน Preview 31
+
+1. ที่หน้า **โมเดล** กด **ตรวจ ComfyUI** เพื่อดูตัวเลือกที่เซิร์ฟเวอร์มองเห็น หากเปิด ComfyUI แยก ให้เปิดเซิร์ฟเวอร์ก่อน
+2. เลือก Wan 2.2 TI2V 5B, UMT5 และ VAE จากรายการของ UNETLoader, CLIPLoader และ VAELoader แล้วกด **บันทึกไฟล์ Wan สำหรับงานใหม่** หากไม่ระบุ ระบบเลือกตามที่ ComfyUI รายงาน โดยให้ UMT5 FP8 มาก่อน FP16
+3. สร้างคลิปหรือส่งซีรีส์ในโปรไฟล์เดิม คิวจะเก็บชื่อไฟล์ที่ระบุไว้กับงาน การเปลี่ยนค่าภายหลังไม่เปลี่ยนชื่อที่บันทึกในงานเก่า หากชื่อหายจาก ComfyUI ให้คืนไฟล์ที่พาธเดิมแล้วกดทำต่อ หรือเลือกไฟล์ใหม่แล้วส่งงานใหม่ กด **ใช้ไฟล์ Wan อัตโนมัติ** เพื่อกลับไปใช้การเลือกอัตโนมัติสำหรับงานถัดไป
+
+ตัวเลือกเป็นชื่อสัมพัทธ์ที่ ComfyUI รายงาน ไม่ล็อกเนื้อหาไฟล์ หากดิสก์สองลูกมีชื่อสัมพัทธ์ตรงกันทั้งหมด ComfyUI เป็นผู้เลือกตามลำดับพาธ ให้ใช้ชื่อโฟลเดอร์ย่อยต่างกันเพื่อแยกแต่ละชุด
+
+**ตรวจโฟลเดอร์** แสดงไฟล์ Wan ที่ชื่อเข้าเกณฑ์ในโฟลเดอร์ที่เลือก รวมถึงไฟล์ชื่อซ้ำ ตรวจขนาดข้อมูลเทียบกับมิติและชนิดเทนเซอร์ที่รู้จัก หากไม่รู้จักชนิดข้อมูลจะแจ้งข้อจำกัด การตรวจบนดิสก์แยกจากรายการที่เซิร์ฟเวอร์เห็นและไม่ได้คำนวณแฮชของน้ำหนักทั้งไฟล์
 
 ### ใช้โมเดลในเครื่องที่มีอยู่แล้วใน Preview 30
 
@@ -29,7 +39,7 @@
 
 กด **คืนค่าเริ่มต้นของเอนจินที่เลือก** แล้วเปิดโปรแกรมใหม่เพื่อเลิกใช้พาธที่บันทึกไว้ โปรแกรมไม่ย้ายหรือลบไฟล์ เลือกดิสก์ที่พร้อมใช้งานและมีสิทธิ์เขียนหากต้องการติดตั้งเพิ่ม
 
-**ขอบเขตการตรวจ** เมื่อกดตรวจโฟลเดอร์ แอปจะอ่านส่วนหัว SafeTensors สูงสุด 32 MiB ต่อไฟล์ ตรวจช่วงข้อมูลและความยาวเทียบกับขนาดไฟล์ โดยไม่โหลดน้ำหนักเข้า GPU สำหรับ H3 ตรวจชื่อในโฟลเดอร์ย่อยที่กำหนดของ Tela และ ComfyUI ส่วน Wan ค้นต่อในโฟลเดอร์ย่อยของ ComfyUI และตรวจไฟล์แรกที่พบตามรายการ หากขึ้นคำเตือนให้ตรวจสิทธิ์อ่านและความครบถ้วนของไฟล์ การตรวจส่วนหัวไม่ยืนยันเนื้อหาของน้ำหนักหรือความเข้ากันได้กับ GPU และไม่บังคับก่อนเรนเดอร์ทุกครั้ง
+**ขอบเขตการตรวจ** เมื่อกดตรวจโฟลเดอร์ แอปจะอ่านส่วนหัว SafeTensors สูงสุด 32 MiB ต่อไฟล์ ตรวจช่วงข้อมูลและความยาวเทียบกับขนาดไฟล์ โดยไม่โหลดน้ำหนักเข้า GPU สำหรับ H3 ตรวจชื่อในโฟลเดอร์ย่อยที่กำหนดของ Tela และ ComfyUI ส่วน Wan ค้นต่อในโฟลเดอร์ย่อยของ ComfyUI และตรวจทุกไฟล์ที่ชื่อตรงกับรายการ หากขึ้นคำเตือนให้ตรวจสิทธิ์อ่านและความครบถ้วนของไฟล์ การตรวจส่วนหัวไม่ยืนยันเนื้อหาของน้ำหนักหรือความเข้ากันได้กับ GPU และไม่บังคับก่อนเรนเดอร์ทุกครั้ง
 
 ### ตรวจพื้นที่โมเดลใน Preview 28
 
@@ -209,8 +219,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บงานที่ยังไม่เสร็จ 12 งานต่อโปรไฟล์ เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -226,13 +236,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.30) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.31) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.30/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.31/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 30 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 31 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 
