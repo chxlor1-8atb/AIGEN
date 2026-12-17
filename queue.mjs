@@ -5,7 +5,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {episodeSize} from './public/plan.js'
 import {setTimeout as delay} from 'node:timers/promises'
-import {planVoices,snapshotVoices} from './pipeline.mjs'
+import {planVoices} from './pipeline.mjs'
 import {inspectEpisode} from './quality.mjs'
 import {monitor,endSnapshot,waitForCooling} from './resources.mjs'
 import {errorCode,errorSite} from './diagnostics.mjs'
@@ -244,8 +244,12 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       throw failure('ชุดโมเดลเปลี่ยนหลังเริ่มส่งช่วงนี้ ตรวจไฟล์หรือเริ่มช่วงใหม่ด้วยโมเดลที่ต้องการ')
     const {episode,schedule,picture,previousId,series}=board
     const seriesSeed=series?board.seed-(episode-1)*10000:undefined
+    let samples
     if(board.pipeline){
-      try{input.voices=await planVoices(board)}
+      try{
+        samples=await planVoices(board,signal)
+        input.voices=samples.voices
+      }
       catch(err){throw failure(err.message,400)}
     }
     const text=JSON.stringify(input),key=digest(text,image)
@@ -265,7 +269,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       }
       checkCapacity(owner)
       const disk=await statfs(root)
-      if(disk.bavail*disk.bsize<1024**3+Buffer.byteLength(text)+(image?.length||0)+(music?.length||0))
+      if(disk.bavail*disk.bsize<1024**3+Buffer.byteLength(text)+(image?.length||0)+(music?.length||0)+(samples?.bytes||0))
         throw failure('พื้นที่คิวเหลือน้อย ต้องเหลืออย่างน้อย 1 GiB หลังบันทึกข้อมูลตอน',507)
       const id=randomUUID(),dir=folder(id),created=Date.now()
       const comparison=digest(JSON.stringify({...input,format:null}),image)
@@ -278,7 +282,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       await mkdir(dir,{mode:0o700})
       try{
         if(music)await writeFile(join(dir,'music.mp3'),music,{mode:0o600})
-        if(input.voices)await snapshotVoices(dir,input.voices)
+        if(samples)await samples.snapshot(dir)
         await writeFile(join(dir,'input.json'),text,{flush:true})
         if(image)await writeFile(join(dir,'opening.png'),image,{flush:true})
         await save(dir,job)

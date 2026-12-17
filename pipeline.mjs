@@ -1,3 +1,4 @@
+import {createReadStream} from 'node:fs'
 import {readFile,writeFile,rename,mkdir,rm,stat} from 'node:fs/promises'
 import {join,isAbsolute} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -22,7 +23,7 @@ async function voiceSource(slot){
   if(!isAbsolute(voiceWav)||!voiceText?.trim())throw Error('Missing voice')
   const info=await stat(voiceWav)
   if(!info.isFile()||!info.size||info.size>16*1024*1024)throw Error('Invalid sample')
-  return {voiceWav,voiceText}
+  return {voiceWav,voiceText,size:info.size,stamp:[info.dev,info.ino,info.mtimeMs,info.ctimeMs].join("/")}
 }
 export async function voiceAvailability(){
   const available=[]
@@ -31,29 +32,60 @@ export async function voiceAvailability(){
   }
   return available
 }
-async function getVoice(slot){
-  const {voiceWav,voiceText}=await voiceSource(slot)
-  const data=await readFile(voiceWav)
-  return {slot,voiceText,digest:signature(data),data}
+// The queue key contains only {slot,voiceText,digest}. Keep sample bytes
+// local to one admission, never serialize them or cache across owners.
+async function voiceDigest(source,signal,target){
+  const hash=createHash('sha256')
+  let size=0
+  async function* chunks(){
+    for await(const chunk of createReadStream(source.voiceWav,{signal,end:source.size})){
+      size+=chunk.length
+      if(size>source.size)throw Error('ขนาดเสียงเปลี่ยนระหว่างอ่าน')
+      hash.update(chunk)
+      yield chunk
+    }
+  }
+  if(target)await writeFile(target,chunks(),{flag:'wx',mode:0o600,signal})
+  else for await(const chunk of chunks()){ /* hash only */ }
+  if(size!==source.size)throw Error('อ่านเสียงอ้างอิงไม่ครบ')
+  return hash.digest('hex')
 }
-export async function planVoices(board){
-  const voices=[]
+export async function planVoices(board,signal){
+  const samples=[],voices=[]
+  let bytes=0,remaining=2*1024**2
   for(const slot of new Set(board.speakers||[0])){
     try{
-      const {voiceText,digest}=await getVoice(slot)
+      const source=await voiceSource(slot)
+      const {size,voiceText}=source
+      let data
+      if(size<=remaining){
+        data=await readFile(source.voiceWav,{signal})
+        if(data.length!==size)throw Error('Changed sample')
+        remaining-=size
+      }
+      const digest=data?signature(data):await voiceDigest(source,signal)
       voices.push({slot,voiceText,digest})
-    }catch{throw Error('ตรวจ WAV ไม่เกิน 16 MiB และข้อความของช่องเสียง '+slot+' ในคลังโมเดล')}
+      samples.push({source,data,slot,digest})
+      bytes+=size
+    }catch{
+      signal?.throwIfAborted()
+      throw Error('ตรวจ WAV ไม่เกิน 16 MiB และข้อความของช่องเสียง '+slot+' ในคลังโมเดล')
+    }
   }
-  return voices
-}
-export async function snapshotVoices(dir,voices){
-  for(const {slot,digest,voiceText} of voices){
-    const current=await getVoice(slot)
-    if(current.digest!==digest||current.voiceText!==voiceText)throw Error('เสียงเปลี่ยนไป กรุณาเข้าคิวใหม่')
-    await writeFile(join(dir,'reference-'+slot+'.wav'),current.data,{flag:'wx',mode:0o600})
+  async function snapshot(dir){
+    for(const {source,data,slot,digest} of samples){
+      signal?.throwIfAborted()
+      const current=await voiceSource(slot)
+      const changed='เสียงเปลี่ยนไป กรุณาเข้าคิวใหม่'
+      if(current.voiceText!==source.voiceText||current.voiceWav!==source.voiceWav||
+         current.size!==source.size||current.stamp!==source.stamp)throw Error(changed)
+      const target=join(dir,'reference-'+slot+'.wav')
+      if(data)await writeFile(target,data,{flag:'wx',mode:0o600,signal})
+      else if(await voiceDigest(source,signal,target)!==digest)throw Error(changed)
+    }
   }
+  return {voices,bytes,snapshot}
 }
-
 async function config(hasOpening=false,snapshot=false,manual=false){
   const c=await stageConfig()
   if(!manual&&!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
