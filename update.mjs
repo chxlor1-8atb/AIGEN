@@ -37,7 +37,15 @@ async function latest(current,signal){
   }
   if(!release)return
   const asset=release.assets.find(a=>a.name==='AIGEN-Setup.exe'&&a.state==='uploaded')
-  if(!asset||!/^sha256:[a-f0-9]{64}$/.test(asset.digest)||!Number.isSafeInteger(asset.size)||
+  // Some publishers can push a package but cannot upload release assets.
+  // Accept only a fixed path at an exact commit, never a URL from release notes.
+  if(!asset){
+    const record=/^AIGEN-Setup-v1 ([0-9a-f]{40}) ([1-9][0-9]{0,8}) ([0-9a-f]{64})$/m.exec(release.body||'')
+    if(!record||Number(record[2])>512*1024**2)throw Error('รุ่นใหม่ยังไม่มีข้อมูลยืนยันตัวติดตั้ง')
+    return {next,size:Number(record[2]),digest:'sha256:'+record[3],
+      url:'https://raw.githubusercontent.com/'+repo+'/'+record[1]+'/downloads/AIGEN-Setup.exe'}
+  }
+  if(!/^sha256:[a-f0-9]{64}$/.test(asset.digest)||!Number.isSafeInteger(asset.size)||
      asset.size<1||asset.size>512*1024**2)throw Error('รุ่นใหม่ยังไม่มีตัวติดตั้งพร้อม SHA-256 บน GitHub')
   return {next,size:asset.size,digest:asset.digest,url:'https://github.com/'+repo+'/releases/download/'+prefix+next+'/AIGEN-Setup.exe'}
 }

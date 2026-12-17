@@ -30,6 +30,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed. Do not distribute previous files
 
 ## ช่องทางอัปเดต Preview
 
-เลขรุ่นมาจาก VIProductVersion ใน setup.nsi และบันทึกลง runtime/build.txt ตอนแพ็ก ให้เพิ่มเลขท้ายใน setup.nsi และ launcher.nsi พร้อมกัน ใช้แท็ก v0.1.0-preview.N ที่ตรงกับเลขท้าย และแนบ downloads/AIGEN-Setup.exe เป็น release asset ชื่อ AIGEN-Setup.exe ก่อนเปิดเผยแพร่ พร้อม SHA256SUMS.txt สำหรับการตรวจด้วยตนเอง หาก GitHub ไม่คืนค่า digest ของ asset แอปจะหยุดอัปเดต การพุชไฟล์ขึ้น main อย่างเดียวไม่ประกาศรุ่นใหม่
+เลขรุ่นมาจาก VIProductVersion ใน setup.nsi และบันทึกลง runtime/build.txt ตอนแพ็ก ให้เพิ่มเลขท้ายใน setup.nsi และ launcher.nsi พร้อมกัน ใช้แท็ก v0.1.0-preview.N ที่ตรงกับเลขท้าย และหากรองรับให้แนบ downloads/AIGEN-Setup.exe เป็น release asset ชื่อ AIGEN-Setup.exe ก่อนเปิดเผยแพร่ พร้อม SHA256SUMS.txt สำหรับการตรวจด้วยตนเอง หาก GitHub ไม่คืนค่า digest ของ asset แอปจะหยุดอัปเดต การพุชไฟล์ขึ้น main อย่างเดียวไม่ประกาศรุ่นใหม่
 
 ตัวติดตั้งที่เริ่มด้วย /AIGENUPDATE ใช้เฉพาะการติดตั้งเดิมของบัญชีนี้ รอให้แอปปิด ข้ามส่วนเสริมและเปิดใหม่ ช่องทางนี้เชื่อถือผู้เผยแพร่บน GitHub ควรแยกช่องทางและบังคับตรวจผู้ลงนามก่อนเผยแพร่รุ่นลงนามจริง
+
+
+หากไม่มีสิทธิ์แนบไฟล์ ให้พุชตัวติดตั้งใน downloads ของคอมมิตที่เผยแพร่แล้วใส่บรรทัดต่อไปนี้ใน Release โดยแทนค่าในวงเล็บด้วยข้อมูลจริง ใช้ SHA ของคอมมิตเต็ม 40 ตัว ขนาดเป็นไบต์และ SHA-256 ของไฟล์เป็นเลขฐานสิบหกตัวเล็ก 64 ตัว ระบบจำกัดเส้นทางดาวน์โหลดไว้ที่ downloads/AIGEN-Setup.exe ภายใน AIGEN เท่านั้น
+
+```text
+AIGEN-Setup-v1 <commit> <bytes> <sha256>
+```
