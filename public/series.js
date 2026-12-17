@@ -1129,6 +1129,7 @@ function checkpointKey(){
 function readCheckpoint(){
   try{
     const r=JSON.parse(localStorage.getItem(checkpointKey()))
+    if(r?.expectedWan&&!r.expectedRevision)r.expectedRevision=r.expectedWan
     if(r&&Number.isInteger(r.next)&&Number.isInteger(r.end)&&r.next>=1&&r.next<=r.end&&
       r.end<=project.episodes.length&&typeof r.chain==='boolean'&&typeof r.parent==='string')return r
   }catch{}
@@ -1136,9 +1137,9 @@ function readCheckpoint(){
 function showCheckpoint(){
   const r=readCheckpoint()
   $('rangeRecovery').hidden=!r
-  $('restoreWanOption').hidden=!r?.expectedWan
-  if($('restoreWan').dataset.revision!==(r?.expectedWan||'')){
-    $('restoreWan').dataset.revision=r?.expectedWan||''
+  $('restoreWanOption').hidden=!r?.expectedRevision
+  if($('restoreWan').dataset.revision!==(r?.expectedRevision||'')){
+    $('restoreWan').dataset.revision=r?.expectedRevision||''
     $('restoreWan').checked=true
   }
   if(r)$('recoveryInfo').textContent='ยังไม่ยืนยันการส่งตอน '+r.next+'–'+r.end+
@@ -1304,15 +1305,15 @@ function enqueueEpisodes(auto){
   const firstParent=$('previousJob').value
   const count=end-start+1
   const targets=auto?emptyScripts(start-1,end):[]
-  let wanSelection=$('generator').value==='wan'?localStorage.getItem('aigen.wan.files'):null,expectedWan
+  let wanSelection=$('generator').value==='wan'?localStorage.getItem('aigen.wan.files'):null,expectedRevision
   const review=auto&&$('reviewRange').checked
   const old=auto&&readCheckpoint()
-  if(old?.expectedWan&&old.next===start&&old.end===end&&$('generator').value==='wan'&&
+  if(old?.expectedRevision&&old.next===start&&old.end===end&&$('generator').value===old.generator&&
       $('restoreWan').checked){
     wanSelection=old.wanSelection
-    expectedWan=old.expectedWan
+    expectedRevision=old.expectedRevision
   }
-  const summary=(expectedWan?'ตรวจเทียบกับชุด Wan ที่บันทึกไว้ก่อนส่งต่อ\n':'')+(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
+  const summary=(expectedRevision?'ตรวจเทียบกับชุดโมเดลที่บันทึกไว้ก่อนส่งต่อ\n':'')+(review?'รอผลและตรวจภาพทุกตอนก่อนส่งต่อ\n':'')+(old?'จะบันทึกจุดส่งต่อใหม่แทนช่วง '+old.next+'–'+old.end+' โดยใช้การตั้งค่าปัจจุบัน\n':'')+(auto?'ร่างและบันทึกบทใหม่ '+targets.length+' ตอน แล้วส่งเรนเดอร์โดยไม่หยุดตรวจบท ใช้ผลเดิมที่ตรงกันในคิว เปิดโปรแกรมไว้จนเสร็จ\n':'')+'เพิ่มตอน '+start+'–'+end+' เข้าคิวและเริ่มเรนเดอร์เมื่อเครื่องว่าง?\n'+$('rangeInfo').textContent+
     (firstParent?'\nเปิดด้วยเฟรมจากงาน '+firstParent.slice(0,6):'')+
     (count>1?(chain?'\nต่อภาพระหว่างตอน':'\nเริ่มภาพใหม่แต่ละตอน'):'')+
     (end>project.approved?'\nมีตอนที่ยังไม่ได้อนุมัติ การเข้าคิวจะไม่ล็อกบท':'')
@@ -1326,7 +1327,7 @@ function enqueueEpisodes(auto){
       if(!auto)return
       try{
         if(next>end)localStorage.removeItem(key)
-        else localStorage.setItem(key,JSON.stringify({next,end,wanSelection,expectedWan,parent:parent||'',chain,ratio,review,
+        else localStorage.setItem(key,JSON.stringify({next,end,wanSelection,expectedRevision,parent:parent||'',chain,ratio,review,
           heatLimit:$('heatLimit').value,episodeRest:$('episodeRest').value,
           aspect:$('ratio').selectedOptions[0].textContent,generator:$('generator').value,
           resolution:$('resolution').value,format:$('format').value,budget:$('budget').value}))
@@ -1349,10 +1350,10 @@ function enqueueEpisodes(auto){
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedWan,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
-        if(item.wanRevision&&!expectedWan){
-          wanSelection=JSON.stringify(item.modelFiles.map(file=>file.name))
-          expectedWan=item.wanRevision
+        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedRevision,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
+        if(item.modelRevision&&!expectedRevision){
+          if(item.generator==='wan')wanSelection=JSON.stringify(item.modelFiles.map(file=>file.name))
+          expectedRevision=item.modelRevision
           savePosition(number,previousId)
         }
         if(item.status==='done')reused++
