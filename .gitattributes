@@ -2,3 +2,5 @@
 /downloads/*.exe binary
 /downloads/*.zip binary
 /packaging/windows/*.cmd text eol=crlf
+/vendor/** linguist-vendored
+/downloads/** linguist-generated

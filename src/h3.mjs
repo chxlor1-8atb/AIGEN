@@ -5,7 +5,7 @@ import {writeFile} from 'node:fs/promises'
 import {imageCheckpoint,refVariants,variants} from './models.mjs'
 import {telaCommand} from './tela-engine.mjs'
 import {execute,finishEpisode} from './render.mjs'
-import {longTake} from './public/plan.js'
+import {longTake} from '../public/plan.js'
 import {writer} from './writer.mjs'
 
 const run=promisify(execFile)

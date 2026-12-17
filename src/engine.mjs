@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url'
 
 // Port of Tela Studio's installation and model discovery (AofAcoustic,
 // see LICENSES/Tela-Studio-MIT.txt). Never execute its UI or read its settings.
-const root=fileURLToPath(new URL('.',import.meta.url))
+const root=fileURLToPath(new URL('..',import.meta.url))
 export function locateModels(env=process.env,exists=existsSync){
   if(env.TELA_MODELS||env.COMFYUI_MODELS)return
   const dirs=[join(root,'models')]

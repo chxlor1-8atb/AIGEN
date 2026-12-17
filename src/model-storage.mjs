@@ -4,7 +4,7 @@ import {homedir} from 'node:os'
 import {join,resolve,isAbsolute} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-const app=fileURLToPath(new URL('.',import.meta.url))
+const app=fileURLToPath(new URL('..',import.meta.url))
 const roots=()=>[
   process.env.TELA_MODELS||join(homedir(),'.tela','models'),
   process.env.COMFYUI_MODELS||join(homedir(),'ComfyUI','models'),

@@ -3,7 +3,7 @@ import {existsSync} from 'node:fs'
 import {join,delimiter} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-const runtime=fileURLToPath(new URL('./runtime/',import.meta.url))
+const runtime=fileURLToPath(new URL('../runtime/',import.meta.url))
 const ff=join(runtime,'ffmpeg','bin')
 if(process.platform==='win32'&&existsSync(join(ff,'ffmpeg.exe')))
   process.env.PATH=ff+delimiter+process.env.PATH

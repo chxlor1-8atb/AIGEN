@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {homedir} from 'node:os'
 import {randomUUID} from 'node:crypto'
 
-const runtime=fileURLToPath(new URL('./runtime/',import.meta.url))
+const runtime=fileURLToPath(new URL('../runtime/',import.meta.url))
 const configFor=type=>join(runtime,type==='comfy'?'comfy-location.json':'model-location.json')
 function localPath(path){
   if(typeof path!=='string'||!isAbsolute(path)||/[\x00-\x1f]/.test(path))return false

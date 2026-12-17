@@ -7,8 +7,8 @@ import {join} from 'node:path'
 import {newProject,assess,context,boardFor,beats,validateProject,cueSheet} from '../public/story.js'
 import {previewTiming,shotDirection,shotId} from '../public/shot-timing.js'
 import {episodePlan,episodeSize,planVideo} from '../public/plan.js'
-import {targetFor,checkWeights} from '../models.mjs'
-import {telaArguments,finishEpisode} from '../render.mjs'
+import {targetFor,checkWeights} from '../src/models.mjs'
+import {telaArguments,finishEpisode} from '../src/render.mjs'
 
 test('120-episode plan carries state across the full season and JSON round-trip',()=>{
   const p=validateProject(JSON.parse(JSON.stringify(newProject())))

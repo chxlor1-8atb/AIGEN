@@ -7,11 +7,11 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {mkdtemp,stat,readFile,writeFile,mkdir,rm,unlink} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {episodeFiles,rangeFor,sourceCache} from '../episode-files.mjs'
+import {episodeFiles,rangeFor,sourceCache} from '../src/episode-files.mjs'
 import {episodePlan,planVideo,windowCount} from '../public/plan.js'
 import {newProject,shotText,boardFor,context,writerContext} from '../public/story.js'
 import {execFileSync} from 'node:child_process'
-import {telaArguments,finishEpisode} from '../render.mjs'
+import {telaArguments,finishEpisode} from '../src/render.mjs'
 
 async function workspace(t){
   const dir=await mkdtemp(join(tmpdir(),'aigen-test-'))

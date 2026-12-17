@@ -1,3 +1,5 @@
+[AIGEN Studio](../README.md)　/　[สารบัญคู่มือ](README.md)
+
 # ผลตรวจ AIGEN Engine บน Windows
 
 ตรวจเมื่อ 15 ธันวาคม 2026 จากสาขา `engine-local` ที่คอมมิต `4f6d8e8` และพัฒนาบน `feat/local-engine`

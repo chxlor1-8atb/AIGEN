@@ -14,7 +14,7 @@ export async function voiceReference(req){
   for await(const chunk of req)chunks.push(chunk)
   const wav=Buffer.concat(chunks)
   if(wav.toString('ascii',0,4)!=='RIFF'||wav.toString('ascii',8,12)!=='WAVE')throw Error('ไฟล์ต้องเป็น WAV')
-  const root=fileURLToPath(new URL('./runtime/reference/',import.meta.url))
+  const root=fileURLToPath(new URL('../runtime/reference/',import.meta.url))
   await mkdir(root,{recursive:true})
   const voiceWav=join(root,randomUUID()+'.wav')
   const settings=join(root,slot==='0'?'settings.json':'voice-'+slot+'.json')

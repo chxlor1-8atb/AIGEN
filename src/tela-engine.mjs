@@ -3,7 +3,7 @@ import {constants} from 'node:fs'
 import {delimiter,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-export const root=fileURLToPath(new URL('.',import.meta.url))
+export const root=fileURLToPath(new URL('..',import.meta.url))
 export const executable=process.platform==='win32'?'tela.exe':'tela'
 export const localRuntime=join('.runtime','tela','bin',executable)
 

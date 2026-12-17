@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 238" width="1200" height="238" role="img" aria-labelledby="title">
+<title id="title">AIGEN Studio — Local AI video production</title>
+<rect width="1200" height="238" rx="16" fill="#13171b"/>
+<g transform="translate(54 65) scale(2.55)" fill="#ffb47b"><path d="M0 29 14 3h6L6 29zm10 0 11-20 11 20h-7l-4-8-4 8z"/></g>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#f5f5f3">
+<text x="158" y="130" font-size="68" font-weight="700" letter-spacing="-2">AIGEN <tspan font-weight="400">Studio</tspan></text>
+<text x="59" y="178" font-size="16" letter-spacing="5" fill="#bac5cc">LOCAL AI VIDEO PRODUCTION</text>
+</g>
+<defs>
+<pattern id="ticks" width="20" height="9" patternUnits="userSpaceOnUse"><path d="M1 0v9" stroke="#6e7980"/></pattern>
+<clipPath id="film"><rect x="644" y="57" width="506" height="117" rx="5"/></clipPath>
+</defs>
+<rect fill="url(#ticks)" x="644" y="36" width="506" height="9"/>
+<g clip-path="url(#film)">
+<rect width="1200" height="190" fill="#354950"/>
+<circle cx="923" cy="108" r="37" fill="#ffb47b"/>
+<path d="M630 142 735 74 803 127 851 89 936 151 1068 69 1170 114V180H630" fill="#7a9192"/>
+<path d="M638 75 770 150 862 106 945 165 1008 122 1043 133 1161 78V180H638" fill="#456269"/>
+<path d="M630 124 785 167 833 140 945 178 1085 143 1170 111V180H630" fill="#22353c"/>
+<path d="M810 56v120m170-120v120" stroke="#13171b" stroke-width="7"/>
+</g>
+<path d="M644 194h506" stroke="#44515a" stroke-width="5"/>
+<path d="M644 194h228" stroke="#ffb47b" stroke-width="5"/>
+<path d="M872 43v163" stroke="#ffb47b" stroke-width="2"/>
+<path fill="#ffb47b" d="M865 31h14v12l-7 6-7-6z"/>
+</svg>

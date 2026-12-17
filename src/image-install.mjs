@@ -120,7 +120,7 @@ export async function installImages(status,limit,signal,report,pack='image',sour
    const name=pack==='span'?'span.onnx':'style.safetensors'
    if(!match||source.includes('..')||!match[2].endsWith(pack==='span'?'.onnx':'.safetensors'))
      throw Error('ใช้ลิงก์ไฟล์ Hugging Face สาธารณะจากสาขา main ให้ตรงกับชนิดที่เลือก')
-   const root=fileURLToPath(new URL('./runtime/',import.meta.url))
+   const root=fileURLToPath(new URL('../runtime/',import.meta.url))
    if(await entry(join(root,'assets',name)))throw Error('มีไฟล์ '+name+' แล้ว หากต้องการเปลี่ยน ให้ย้ายไฟล์เดิมออกจาก runtime/assets ก่อน')
    const file=await describe([match[1],'assets',name,match[2]],root,signal)
    if(file.size>4*1024**3)throw Error('ไฟล์เสริมใหญ่เกิน 4 GiB')

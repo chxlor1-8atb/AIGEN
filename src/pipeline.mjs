@@ -5,20 +5,20 @@ import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {execute,checkSource} from './render.mjs'
 import {writer,releaseWriter,assertWriter} from './writer.mjs'
-import {episodeSize} from './public/plan.js'
+import {episodeSize} from '../public/plan.js'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {modelStatus} from './models.mjs'
 
 import {stageConfig} from './stage-config.mjs'
 import {assertStage} from './model-identity.mjs'
-const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
+const driver=fileURLToPath(new URL('../tools/stage.py',import.meta.url))
 const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
 // Read one authorized sample at a time. Bind the queue key to the same audio
 // and transcript that will actually be used, even after replacing a library slot.
 async function voiceSource(slot){
   const source=slot===0?await stageConfig():JSON.parse(await readFile(
-    new URL('./runtime/reference/voice-'+slot+'.json',import.meta.url),'utf8'))
+    new URL('../runtime/reference/voice-'+slot+'.json',import.meta.url),'utf8'))
   const {voiceWav,voiceText}=source
   if(!isAbsolute(voiceWav)||!voiceText?.trim())throw Error('Missing voice')
   const info=await stat(voiceWav)

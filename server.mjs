@@ -1,15 +1,15 @@
-import './local-runtime.mjs'
-import {installedBuild,cleanupUpdates,updateRequest,restarting} from './update.mjs'
-import {singleWindow,desktopRequest,reopen,startDesktop} from './desktop.mjs'
+import './src/local-runtime.mjs'
+import {installedBuild,cleanupUpdates,updateRequest,restarting} from './src/update.mjs'
+import {singleWindow,desktopRequest,reopen,startDesktop} from './src/desktop.mjs'
 const desktop=process.argv.includes('--desktop')
 import {execFile} from 'node:child_process'
 import {totalmem,arch} from 'node:os'
-import {comfyStatus} from './comfy.mjs'
-import {componentStatus,pipelineStatus,voiceAvailability} from './pipeline.mjs'
+import {comfyStatus} from './src/comfy.mjs'
+import {componentStatus,pipelineStatus,voiceAvailability} from './src/pipeline.mjs'
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
-import {busy,engines,videoRequest,closeVideoFiles,safeToRestart} from './video-api.mjs'
-import {writer} from './writer.mjs'
+import {busy,engines,videoRequest,closeVideoFiles,safeToRestart} from './src/video-api.mjs'
+import {writer} from './src/writer.mjs'
 const types=new Map([['/jobs.js','text/javascript'],['/storage.js','text/javascript'],['/h3.html','text/html'],['/h3.js','text/javascript'],['/series.html','text/html'],['/series.css','text/css'],['/series.js','text/javascript'],
   ['/story.js','text/javascript'],['/shot-timing.js','text/javascript'],['/models.js','text/javascript'],['/plan.js','text/javascript'],['/video.js','text/javascript'],['/index.html','text/html'],['/studio.css','text/css'],['/studio.js','text/javascript'],['/art.js','text/javascript']])
 types.set('/shot-strip.js','text/javascript')

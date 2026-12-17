@@ -5,10 +5,10 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {setTimeout as wait} from 'node:timers/promises'
 import {execFileSync} from 'node:child_process'
-import {createQueue} from '../queue.mjs'
-import {chooseBudget,fallbackBudget} from '../memory.mjs'
+import {createQueue} from '../src/queue.mjs'
+import {chooseBudget,fallbackBudget} from '../src/memory.mjs'
 import {episodePlan,planVideo} from '../public/plan.js'
-import {processEpisode} from '../checkpoints.mjs'
+import {processEpisode} from '../src/checkpoints.mjs'
 
 const sample=(episode=1)=>({
   plan:planVideo('tela',8,0),format:'int8',budget:'adaptive',

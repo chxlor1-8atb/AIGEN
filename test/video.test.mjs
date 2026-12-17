@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {planVideo,durations} from '../public/plan.js'
-import {telaArguments,renderZoom} from '../render.mjs'
+import {telaArguments,renderZoom} from '../src/render.mjs'
 
 test('bounded schedules cover the timeline, including partial final chunks',()=>{
   for (const engine of ['mp4','tela']) {

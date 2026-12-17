@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs'
 import {mkdir,writeFile,rename} from 'node:fs/promises'
 
 const choices=['qwen3:4b','qwen3:8b']
-const settings=new URL('./.runtime/writer.json',import.meta.url)
+const settings=new URL('../.runtime/writer.json',import.meta.url)
 function savedWriter(){
   try{
     const name=JSON.parse(readFileSync(settings,'utf8')).name

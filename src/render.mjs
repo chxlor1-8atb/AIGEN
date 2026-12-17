@@ -7,7 +7,7 @@ import {createInterface} from 'node:readline'
 
 import {variants,refVariants,modelStatus} from './models.mjs'
 import {telaCommand} from './tela-engine.mjs'
-import {episodeSize} from './public/plan.js'
+import {episodeSize} from '../public/plan.js'
 
 const run = promisify(execFile)
 

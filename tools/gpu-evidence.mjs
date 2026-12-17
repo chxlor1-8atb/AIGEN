@@ -1,11 +1,11 @@
 // Run separately from the app, using licensed reference and mask fixtures.
 import {readFile,mkdir,mkdtemp,stat,writeFile} from 'node:fs/promises'
 import {resolve,join} from 'node:path'
-import {modelStatus} from '../models.mjs'
-import {renderH3,h3Options} from '../h3.mjs'
-import {monitor} from '../resources.mjs'
-import {chooseBudget} from '../memory.mjs'
-import {capabilities} from '../render.mjs'
+import {modelStatus} from '../src/models.mjs'
+import {renderH3,h3Options} from '../src/h3.mjs'
+import {monitor} from '../src/resources.mjs'
+import {chooseBudget} from '../src/memory.mjs'
+import {capabilities} from '../src/render.mjs'
 
 const [folder,format]=process.argv.slice(2)
 if(!folder||!['int8','int4','nvfp4'].includes(format))throw Error('Usage: node tools/gpu-evidence.mjs FIXTURE_DIR FORMAT')

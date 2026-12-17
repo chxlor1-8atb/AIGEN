@@ -24,7 +24,20 @@ if not data.startswith(b'MZ') or digest+'  AIGEN-Setup.exe' not in git('show','H
     raise SystemExit('Inconsistent Windows package')
 tag = 'v0.1.0-preview.'+version
 url = f'https://github.com/{repo}/raw/{commit}/downloads/AIGEN-Setup.exe'
-notes = f'[ดาวน์โหลด AIGEN-Setup.exe]({url})\n\n{sys.argv[1]}\n\n```text\nAIGEN-Setup-v1 {commit} {len(data)} {digest}\n```'
+notes = f"""**[ดาวน์โหลดสำหรับ Windows x64]({url})** · [คู่มือ](https://github.com/{repo}/blob/main/docs/INSTALL.md) · [SHA-256](https://github.com/{repo}/blob/{commit}/downloads/SHA256SUMS.txt)
+
+### สิ่งที่เปลี่ยนใน Preview {version}
+
+{sys.argv[1]}
+
+<details>
+<summary>ข้อมูลสำหรับระบบอัปเดต</summary>
+
+```text
+AIGEN-Setup-v1 {commit} {len(data)} {digest}
+```
+
+</details>"""
 subprocess.run(['gh','release','create',tag,'--repo',repo,'--target',commit,'--prerelease',
                 '--title','AIGEN Studio • Windows Preview '+version,'--notes-file','-'],
                input=notes.encode(),check=True,cwd=root)

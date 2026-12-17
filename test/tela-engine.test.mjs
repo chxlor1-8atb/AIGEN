@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {mkdtemp,mkdir,rm,writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {dirname,join} from 'node:path'
-import {executable,localRuntime,selectTela} from '../tela-engine.mjs'
-import {modelStatus} from '../models.mjs'
+import {executable,localRuntime,selectTela} from '../src/tela-engine.mjs'
+import {modelStatus} from '../src/models.mjs'
 
 test('Tela discovery pins explicit, project, then PATH executables and supports spaces',async t=>{
   const cwd=await mkdtemp(join(tmpdir(),'aigen tela test '))

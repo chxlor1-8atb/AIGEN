@@ -4,9 +4,9 @@ import {execFileSync} from 'node:child_process'
 import {mkdtemp,rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {compilePrompt,h3Options} from '../h3.mjs'
-import {telaArguments,finishEpisode} from '../render.mjs'
-import {refVariants} from '../models.mjs'
+import {compilePrompt,h3Options} from '../src/h3.mjs'
+import {telaArguments,finishEpisode} from '../src/render.mjs'
+import {refVariants} from '../src/models.mjs'
 import {longTake,episodePlan} from '../public/plan.js'
 
 test('long take covers all 20–60 second requests without undershooting',()=>{

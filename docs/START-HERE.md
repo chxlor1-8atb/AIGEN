@@ -1,12 +1,14 @@
+[AIGEN Studio](../README.md)　/　[สารบัญคู่มือ](README.md)
+
 # AIGEN • โปรแกรมสร้างวิดีโอซีรีส์ในเครื่อง
 
-**[ดาวน์โหลด ZIP สาขา main](https://github.com/chxlor1-8atb/AIGEN/archive/refs/heads/main.zip)** · [คู่มือฉบับเต็ม](README.md) · [รายการตรวจที่ยังค้าง](TEST_PENDING.md)
+**[ดาวน์โหลด ZIP สาขา main](https://github.com/chxlor1-8atb/AIGEN/archive/refs/heads/main.zip)** · [คู่มือฉบับเต็ม](../README.md) · [รายการตรวจที่ยังค้าง](TEST_PENDING.md)
 
-**Tela ใช้ [BUSL-1.1](LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](LICENSES/Tela-Studio-MIT.txt)** อ่าน [ที่มาและเงื่อนไข](THIRD_PARTY.md) และ [ประกาศสิทธิ์](LICENSES/THIRD_PARTY_NOTICES.txt) ก่อนนำไปใช้หรือแจกจ่าย
+**Tela ใช้ [BUSL-1.1](../LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](../LICENSES/Tela-Studio-MIT.txt)** อ่าน [ที่มาและเงื่อนไข](THIRD_PARTY.md) และ [ประกาศสิทธิ์](../LICENSES/THIRD_PARTY_NOTICES.txt) ก่อนนำไปใช้หรือแจกจ่าย
 
 ## ติดตั้งบน Windows 10/11 x64
 
-[ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) รุ่น ZIP ต้องเตรียมเอนจินและ FFmpeg แยก ส่วน EXE เลือกติดตั้ง FFmpeg, ComfyUI + RIFE และส่วนเสริม Python ได้ [เลือกตามงานและโหลดโมเดล](README.md) ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
+[ดาวน์โหลด AIGEN-Setup.exe](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe) แล้วเปิดไฟล์เพื่อติดตั้งพร้อม Node.js หรือใช้ [ZIP แบบพกพา](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Windows-x64.zip) รุ่น ZIP ต้องเตรียมเอนจินและ FFmpeg แยก ส่วน EXE เลือกติดตั้ง FFmpeg, ComfyUI + RIFE และส่วนเสริม Python ได้ [เลือกตามงานและโหลดโมเดล](../README.md) ก่อนอัปเดต ให้สำรอง JSON และวิดีโอแล้วปิด AIGEN ก่อนลงทับ
 
 ตัวติดตั้ง EXE เลือก Tela ไว้ให้แล้ว โดยโหลด [Tela 0.5.22](https://github.com/sfumato-ai/tela/releases/tag/v0.5.22) จาก GitHub ตรวจ SHA-256 แล้วแตกลงใน `runtime/tela-0.5.22` ใช้ cu134 เมื่อพบไดรเวอร์ NVIDIA R580 ขึ้นไป หรือ cu128 เมื่อเก่ากว่าหรือตรวจไม่ได้ (ต้องใช้ R570 ขึ้นไปเพื่อเรนเดอร์) หากข้ามหรือโหลดไม่สำเร็จ ให้เปิดตัวติดตั้งซ้ำ ระบบยังให้ความสำคัญกับ `TELA_BIN` และรุ่นที่สร้างเองใน `.runtime` ก่อน รุ่นนี้ใช้ไบนารีทางการ ฟีเจอร์เฉพาะของซอร์สที่แนบมาอาจต่างกัน
 
@@ -23,7 +25,7 @@
 
 ## เตรียมการเรนเดอร์ AI
 
-เขียนบทและจัดเวลาได้ก่อนติดตั้ง GPU หรือโมเดล การสร้างวิดีโอ AI ต้องใช้ NVIDIA ที่รองรับ CUDA, FFmpeg พร้อม ffprobe และ libx264 รวมถึงโมเดล H3 ดู [รายละเอียดฟิลเตอร์และโมเดล](README.md) ชุดซอร์สนี้ยังไม่มีไฟล์เอนจินที่คอมไพล์แล้วหรือไฟล์น้ำหนักโมเดล
+เขียนบทและจัดเวลาได้ก่อนติดตั้ง GPU หรือโมเดล การสร้างวิดีโอ AI ต้องใช้ NVIDIA ที่รองรับ CUDA, FFmpeg พร้อม ffprobe และ libx264 รวมถึงโมเดล H3 ดู [รายละเอียดฟิลเตอร์และโมเดล](../README.md) ชุดซอร์สนี้ยังไม่มีไฟล์เอนจินที่คอมไพล์แล้วหรือไฟล์น้ำหนักโมเดล
 
 ### เลือกเอนจิน
 

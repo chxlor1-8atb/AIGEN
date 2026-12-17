@@ -1,7 +1,7 @@
 import {spawnSync} from 'node:child_process'
 import {join} from 'node:path'
 import {stat} from 'node:fs/promises'
-import {root,localRuntime} from '../tela-engine.mjs'
+import {root,localRuntime} from '../src/tela-engine.mjs'
 
 const windows=process.platform==='win32'
 const help='Usage: node tools/build-tela.mjs [--jobs N] [--check]'
