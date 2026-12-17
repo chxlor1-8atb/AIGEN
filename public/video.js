@@ -54,7 +54,14 @@ export function updatePlan(ratio) {
   $('explain').textContent = details+' · '+fps+' fps · ไม่มีเสียง ประมวลผลบนเครื่องที่รัน AIGEN'
 }
 
-export async function videoForm({canvas,text,ratio,seconds,board,reuseDone,wanSelection,expectedRevision,expectedImage,expectedWriter}) {
+export async function openingPNG(canvas){
+  if(!canvas)return
+  const image=await new Promise(resolve=>canvas.toBlob(resolve))
+  if(!image)throw Error('แปลงภาพเปิดเป็น PNG ไม่สำเร็จ ลองลดขนาดภาพหรือปิดงานอื่น')
+  return image
+}
+
+export async function videoForm({canvas,opening,text,ratio,seconds,board,reuseDone,wanSelection,expectedRevision,expectedImage,expectedWriter}) {
   const engine = board ? 'tela' : $('renderer').value
   const body = new FormData()
   if(board&&$('episodeRest'))body.set('episodeRest',$('episodeRest').value)
@@ -78,10 +85,8 @@ export async function videoForm({canvas,text,ratio,seconds,board,reuseDone,wanSe
     else body.set('text',text)
   }
   if(board?.musicLevel)body.set('music',$('musicFile').files[0],'music.mp3')
-  if (canvas) {
-    const image = await new Promise(resolve => canvas.toBlob(resolve))
-    body.set('image',image,'source.png')
-  }
+  const image=opening??await openingPNG(canvas)
+  if(image)body.set('image',image,'source.png')
   return body
 }
 

@@ -6,7 +6,7 @@ import {shotId,shotDirection,hasShotData,setShotDirection,previewTiming} from '.
 import {episodePlan,episodeSize,timecode,windowCount} from './plan.js'
 import {memoryBefore,newProject,originalSeries,validateProject,endingFor,beats,boardFor,shotText,context,writerContext,assess,cueSheet} from './story.js'
 import {engineSummary,fillFormats,readEvents,queueChoices} from './models.js'
-import {renderVideo} from './video.js'
+import {renderVideo,openingPNG} from './video.js'
 import {initQueue,enqueue,refresh,pendingJobs,reviewBeforeNext} from './jobs.js'
 
 const $=id=>document.getElementById(id)
@@ -1396,13 +1396,13 @@ function enqueueEpisodes(auto){
         await rangeEpisode(number-1,false)
       }
       number=start
-      const opening=!firstParent||!chain||$('generator').value==='identity'?await openingPicture(ratio):undefined
+      const opening=!firstParent||!chain||$('generator').value==='identity'?await openingPNG(await openingPicture(ratio)):undefined
       for(;number<=end;number++){
         signal.throwIfAborted()
         feedback('กำลังเพิ่มตอน '+number+' · หยุดส่งได้ งานที่รับแล้วจะอยู่ในคิว')
         const board=await rangeEpisode(number-1,true)
         if(previousId)board.previousId=previousId
-        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedRevision,expectedImage,expectedWriter,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
+        const item=await admitEpisode({reuseDone:auto,wanSelection,expectedRevision,expectedImage,expectedWriter,board,opening:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
         if(item.modelRevision&&!expectedRevision){
           if(item.generator==='wan')wanSelection=JSON.stringify(item.modelFiles.slice(0,3).map(file=>file.name))
           expectedRevision=item.modelRevision
