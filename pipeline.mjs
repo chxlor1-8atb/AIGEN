@@ -3,7 +3,7 @@ import {join,isAbsolute} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {execute,checkSource} from './render.mjs'
-import {writer,releaseWriter} from './writer.mjs'
+import {writer,releaseWriter,assertWriter} from './writer.mjs'
 import {episodeSize} from './public/plan.js'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
@@ -165,7 +165,10 @@ export async function preparePipeline({dir,job,input,signal,commit,progress,cool
     await cool()
     progress('1/5 · เขียนบทจีนและไทย',undefined,'writer')
     await waitForGpu(signal,probe)
-    await writeFile(file,JSON.stringify(await script(board,signal)))
+    await assertWriter(input.dialogueWriter,signal)
+    const lines=await script(board,signal)
+    await assertWriter(input.dialogueWriter,signal)
+    await writeFile(file,JSON.stringify(lines))
   })
   if(!input.image&&(job['scene.png']||c.generateImage)){
     await save('scene.png',()=>run('image','2/5 · SDXL + Donghua LoRA'))

@@ -65,6 +65,11 @@ function card(item){
     const summary=document.createElement('summary')
     summary.textContent='ไฟล์ '+(item.generator==='wan'?'Wan':'Tela H3')+' ของงานนี้'
     models.append(summary)
+    if(item.dialogueWriter){
+      const row=document.createElement('p')
+      row.textContent='Ollama · บทพูด · '+item.dialogueWriter.name+' · '+item.dialogueWriter.digest
+      models.append(row)
+    }
     const fileRows=new Map()
     function markFiles(changed,label){
       for(const [key,{row,file}] of fileRows){

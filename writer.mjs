@@ -11,6 +11,32 @@ function savedWriter(){
 }
 export let writer=process.env.AIGEN_OLLAMA_MODEL||savedWriter()
 
+export async function writerIdentity(signal){
+  if(!writer)throw Error('เลือกโมเดลเขียนบทในหน้าคลังโมเดลก่อน')
+  const name=writer
+  const tag=name.split('/').at(-1).includes(':')?name:name+':latest'
+  try{
+    const response=await fetch('http://127.0.0.1:11434/api/tags',{
+      signal:AbortSignal.any([signal,AbortSignal.timeout(5000)]),redirect:'error'
+    })
+    if(!response.ok)throw Error()
+    const {models}=await response.json()
+    const model=models.find(m=>[m.name,m.model].some(v=>v===name||v===tag))
+    const digest=model?.digest?.replace(/^sha256:/,'')
+    if(!/^[a-f0-9]{64}$/i.test(digest))throw Error()
+    return {name,digest:digest.toLowerCase()}
+  }catch{
+    signal.throwIfAborted()
+    throw Error('ตรวจรุ่น '+name+' ไม่ได้ เปิด Ollama และตรวจโมเดลในเครื่อง')
+  }
+}
+export async function assertWriter(expected,signal){
+  if(!expected)return
+  const actual=await writerIdentity(signal)
+  if(expected.digest!==actual.digest||expected.name!==actual.name)
+    throw Error('โมเดล Ollama เปลี่ยน กรุณาตรวจรุ่นก่อนสร้างบทต่อ')
+}
+
 async function installed(signal){
   const response=await fetch('http://127.0.0.1:11434/api/tags',{
     signal:AbortSignal.any([signal,AbortSignal.timeout(5000)]),redirect:'error'
