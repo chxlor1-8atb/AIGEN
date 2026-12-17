@@ -209,3 +209,72 @@ export function exportSize(box,item,token){
   }
   return ()=>controller?.abort()
 }
+
+// Only retain one full-resolution pair across all visible episode cards.
+let closeComparison
+export function compareShot(controls,box,item,token,field){
+  const trigger=document.createElement('button')
+  trigger.textContent='เทียบต้นฉบับกับ MP4'
+  controls.append(trigger)
+  const panel=document.createElement('div')
+  panel.className='shotCompare'
+  panel.hidden=true
+  box.append(panel)
+  let url,controller
+  function close(){
+    controller?.abort()
+    controller=undefined
+    if(url)URL.revokeObjectURL(url)
+    url=undefined
+    panel.replaceChildren()
+    panel.hidden=true
+    trigger.textContent='เทียบต้นฉบับกับ MP4'
+    if(closeComparison===close)closeComparison=undefined
+  }
+  trigger.onclick=async()=>{
+    if(!panel.hidden)return close()
+    if(!field.reportValidity())return
+    closeComparison?.()
+    closeComparison=close
+    const shot=field.value
+    controller=new AbortController()
+    const {signal}=controller
+    panel.hidden=false
+    trigger.textContent='ปิดภาพเทียบ'
+    panel.textContent='กำลังอ่านภาพกลางช็อต '+shot
+    try{
+      const response=await fetch('/api/jobs/'+item.id+'/compare',{method:'POST',signal,
+        headers:{'X-Aigen-Queue':token(),'X-Aigen-Shot':shot,'X-Aigen-Version':String(item.version)}})
+      if(!response.ok)throw Error((await response.json()).error)
+      const blob=await response.blob()
+      signal.throwIfAborted()
+      url=URL.createObjectURL(blob)
+      const left=new Image(),right=new Image()
+      left.src=right.src=url
+      left.alt='ต้นฉบับช็อต '+shot
+      right.alt='วิดีโอส่งออกช็อต '+shot
+      await Promise.all([left.decode(),right.decode()])
+      signal.throwIfAborted()
+      const title=document.createElement('small')
+      title.textContent='ช็อต '+shot+' · ซ้าย ต้นฉบับปรับขนาดให้เท่ากัน · ขวา MP4 หลังส่งออก · '+left.naturalWidth/2+' × '+left.naturalHeight
+      const viewport=document.createElement('div')
+      const frame=document.createElement('div')
+      viewport.className='compareViewport'
+      frame.className='compareFrame'
+      frame.style.setProperty('--pixels',left.naturalWidth/2+'px')
+      const slider=document.createElement('input')
+      Object.assign(slider,{type:'range',min:0,max:100,value:50})
+      slider.setAttribute('aria-label','สัดส่วนภาพต้นฉบับ')
+      slider.oninput=()=>frame.style.setProperty('--split',slider.value+'%')
+      const zoom=document.createElement('button')
+      zoom.textContent='ดูขนาดจริง'
+      zoom.onclick=()=>{zoom.textContent=frame.classList.toggle('actual')?'พอดีหน้าต่าง':'ดูขนาดจริง'}
+      frame.append(right,left)
+      viewport.append(frame)
+      panel.replaceChildren(title,viewport,slider,zoom)
+    }catch(err){
+      if(!signal.aborted)panel.textContent=err.message
+    }
+  }
+  return close
+}

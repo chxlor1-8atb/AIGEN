@@ -1,3 +1,6 @@
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {episodeSize} from './public/plan.js'
 import {setTimeout as delay} from 'node:timers/promises'
 import {planVoices,snapshotVoices} from './pipeline.mjs'
 import {inspectEpisode} from './quality.mjs'
@@ -296,6 +299,28 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       else readers.set(id,readers.get(id)-1)
     }
   }
+  async function compareFrame(dir,job,board,index,signal){
+    const {shots,target}=board.schedule
+    const shot=shots[index]
+    if(!Number.isInteger(index)||index<0||!shot)throw failure('เลือกหมายเลขช็อตก่อน',400)
+    const hash=job.hashes[index]
+    if(!/^[a-f0-9]{64}$/.test(hash))throw failure('ต้นฉบับช็อตไม่ครบ')
+    const file=index+'-'+hash+'.mp4'
+    if(board.pipeline&&job.sync?.[index]!==file)throw failure('ไม่พบช็อตหลังซิงก์ปาก')
+    const source=join(dir,board.pipeline?'synced':'clips',file)
+    const {width,height}=episodeSize(board.picture.ratio,board.picture.resolution)
+    // Even 24 fps source frame indices land on exact 60 fps timestamps.
+    const offset=Math.max(0,2*Math.floor(Math.min(shot.frames,target-shot.start)/4))
+    const take=(path,frame)=>['-threads','1','-ss',String(Math.floor(frame*1000000/24)/1000000),'-i',path]
+    const scale='scale='+width+':'+height+':flags=bicubic,setsar=1,format=rgb24'
+    const {stdout}=await promisify(execFile)('ffmpeg',['-nostdin','-v','error','-filter_complex_threads','1',
+      ...take(source,offset),...take(join(dir,'episode.mp4'),shot.start+offset),
+      '-filter_complex','[0:v]'+scale+'[a];[1:v]'+scale+'[b];[a][b]hstack=inputs=2:shortest=1',
+      '-frames:v','1','-threads','1','-c:v','png','-f','image2pipe','pipe:1'],
+      {encoding:'buffer',windowsHide:true,maxBuffer:20*1024**2,timeout:30000,signal})
+    if(!stdout.length)throw failure('อ่านภาพช็อตนี้ไม่ได้')
+    return stdout
+  }
   async function variant(dir,job,board,resolution,signal,progress){
     if(!publish||!['native','hd','fullhd'].includes(resolution))throw failure('ตรวจขนาดที่เลือก')
     const disk=await statfs(root)
@@ -363,7 +388,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
           return {status:job.status,version:job.version,message:details(job).message,previousId:needsOpening(job)?job.previousId:undefined}
         }))
       }
-      if(id&&['quality','variant'].includes(action)&&req.method==='POST'){
+      if(id&&['quality','variant','compare'].includes(action)&&req.method==='POST'){
         const controller=new AbortController()
         const version=await change(()=>{
           const job=jobs.get(id)
@@ -376,9 +401,16 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
         try{
           res.once('close',()=>controller.abort())
           if(res.destroyed)return
-          res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
           const dir=folder(id)
           const {board}=JSON.parse(await readFile(join(dir,'input.json'),'utf8'))
+          if(action==='compare'){
+            if(Number(req.headers['x-aigen-version'])!==version)throw failure('รุ่นเปลี่ยนแล้ว กดรีเฟรชคิว')
+            const png=await compareFrame(dir,jobs.get(id),board,Number(req.headers['x-aigen-shot'])-1,controller.signal)
+            res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'})
+            res.write(png)
+            return
+          }
+          res.writeHead(200,{'Content-Type':'application/x-ndjson','Cache-Control':'no-store'})
           if(action==='variant'){
             const url=await variant(dir,jobs.get(id),board,req.headers['x-aigen-resolution'],
               controller.signal,progress=>send({progress}))
@@ -388,8 +420,10 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
           const report=await inspectEpisode(join(dir,'episode.mp4'),board.schedule,
             controller.signal,progress=>send({progress}))
           send({report,version})
-        }catch(err){send({error:err.status?err.message:action==='variant'?'ส่งออกไม่สำเร็จ ตรวจคลิปต้นทาง พื้นที่ดิสก์ และ FFmpeg':'ตรวจภาพไม่สำเร็จ ตรวจ FFmpeg และไฟล์ MP4'})}
-        finally{scan=null;release();kick();res.end()}
+        }catch(err){
+          if(!res.headersSent)return reply(err.status||500,{error:err.status?err.message:'อ่านต้นฉบับไม่ได้ ตรวจ FFmpeg และไฟล์ช็อต'})
+          send({error:err.status?err.message:action==='variant'?'ส่งออกไม่สำเร็จ ตรวจคลิปต้นทาง พื้นที่ดิสก์ และ FFmpeg':'ตรวจภาพไม่สำเร็จ ตรวจ FFmpeg และไฟล์ MP4'})}
+        finally{scan=null;release();kick();if(!res.writableEnded)res.end()}
         return
       }
       if(id&&action==='subtitles'&&req.method==='GET'){

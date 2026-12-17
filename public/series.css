@@ -108,3 +108,12 @@ header{flex-wrap:wrap;gap:12px}
 .frameReport>div{max-height:240px;overflow:auto;display:grid;gap:6px}
 .frameReport>div button{text-align:left;white-space:normal;font-variant-numeric:tabular-nums}
 .frameReport small{display:block;margin:10px 0}
+.shotCompare{margin-block:12px;min-width:0}
+.compareViewport{overflow:auto;max-height:65vh;background:#111;margin:8px 0}
+.compareFrame{position:relative;overflow:hidden;--split:50%;width:100%}
+.compareFrame.actual{width:var(--pixels)}
+#jobs .compareFrame img{display:block;width:200%;max-width:none;height:auto;max-height:none;margin:0;border:0;border-radius:0}
+.compareFrame img:first-child{transform:translateX(-50%)}
+.compareFrame img:last-child{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split) / 2) 0 0)}
+.compareFrame::after{content:"";position:absolute;inset:0 auto 0 var(--split);width:1px;background:white;box-shadow:0 0 4px #000}
+.shotCompare input[type=range]{display:block;width:100%;cursor:ew-resize}

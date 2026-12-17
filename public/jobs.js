@@ -1,5 +1,5 @@
 import {readEvents} from './models.js'
-import {screening,fullScreening,exportSize,rememberReport,recentReport} from './screening.js'
+import {screening,fullScreening,exportSize,compareShot,rememberReport,recentReport} from './screening.js'
 import {videoForm} from './video.js'
 import {timecode} from './plan.js'
 
@@ -183,7 +183,8 @@ function card(item){
     if(preview){
       const stopScan=fullScreening(controls,box,item,token,field,preview)
       const stopExport=exportSize(box,item,token)
-      scanCleanup.set(box,()=>{stopScan();stopExport()})
+      const stopCompare=compareShot(controls,box,item,token,field)
+      scanCleanup.set(box,()=>{stopScan();stopExport();stopCompare()})
     }
   }
   if(done&&status!=='running'){
