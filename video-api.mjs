@@ -139,9 +139,11 @@ async function readOptions(req) {
         png.toString('ascii',12,16) !== 'IHDR' || png.readUInt32BE(16) !== plan.width ||
         png.readUInt32BE(20) !== plan.height) throw Error()
   }
+  const episodeRest=Number(form.get('episodeRest')||0)
+  if(![0,30,60,180].includes(episodeRest))throw Error()
   const heatLimit=Number(form.get('heatLimit')||0)
   if(![0,75,80,85].includes(heatLimit))throw Error()
-  return {plan,text,budget,image:png,format,board,music,heatLimit,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
+  return {plan,text,budget,image:png,format,board,music,episodeRest,heatLimit,reuseDone:req.url==='/api/jobs'&&form.get('reuseDone')==='1'}
 }
 
 const discard = dir => rm(dir,{recursive:true,force:true,maxRetries:3})

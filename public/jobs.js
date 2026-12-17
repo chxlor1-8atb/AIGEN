@@ -40,7 +40,7 @@ function showUsage(box,live){
   const g=live.gpu
   node.textContent=['ทั้งเครื่อง',live.cpu!=null&&'CPU '+live.cpu+'%',
     'RAM '+gib(live.ram)+' / '+gib(live.total)+' GiB',
-    g?.load!=null&&'GPU '+g.load+'%',g?.temp!=null&&g.temp+' °C',
+    g?.watts!=null&&g.watts.toFixed(1)+' W',g?.load!=null&&'GPU '+g.load+'%',g?.temp!=null&&g.temp+' °C',
     g&&'VRAM '+gib(g.used)+(g.total?' / '+gib(g.total):'')+' GiB',
     live.disk!=null&&'ดิสก์ว่าง '+gib(live.disk)+' GiB'].filter(Boolean).join(' · ')
 }
@@ -57,6 +57,7 @@ function card(item){
   }
   if(item.series)add('small',item.series+' · '+id.slice(0,6))
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
+  if(item.episodeRest)add('small','เว้นช่วง '+item.episodeRest+' วินาทีหลังงานก่อนหน้า')
   if(item.heatLimit)add('small','พักที่ '+item.heatLimit+' °C · ทำต่อที่ '+(item.heatLimit-5)+' °C')
   if(status==='running'){
     add('small','').dataset.usage=''
@@ -69,7 +70,7 @@ function card(item){
   if(item.promptHits)add('small','Tela ใช้แคชพรอมต์สะสม '+item.promptHits+' ครั้ง')
   if(item.oomCount)add('small','VRAM ไม่พอ '+item.oomCount+' ครั้ง · จำกัดการลองใหม่ที่ '+item.adaptiveCap+' · คงโมเดลและความละเอียดเดิม')
   if(item.resources){
-    const labels={wan:'Wan 5B',prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
+    const labels={rest:'พักระหว่างงาน',cooldown:'รออุณหภูมิ',wan:'Wan 5B',prepare:'เตรียมงาน',writer:'เขียนบท',image:'ภาพเปิด',tela:'Tela',verify:'ตรวจช็อต',voice:'พากย์',sync:'ขยับปาก',scale:'ขยายภาพ',export:'ส่งออก'}
     const panel=add('details','')
     const summary=document.createElement('summary')
     summary.textContent='เวลาและหน่วยความจำแต่ละขั้น'
@@ -77,6 +78,8 @@ function card(item){
     for(const [name,r] of Object.entries(item.resources)){
       const line=document.createElement('small')
       line.textContent=(labels[name]||name)+' · '+(r.ms/1000).toFixed(1)+' วิ · RAM '+r.ramMiB+' MiB · VRAM '+(r.vramMiB==null?'ไม่มีข้อมูล':r.vramMiB+' MiB')
+      if(r.peakC!=null)line.textContent+=' · GPU '+r.peakC+' °C'
+      if(r.peakWatts!=null)line.textContent+=' · '+r.peakWatts.toFixed(1)+' W'
       if(r.minFreeMiB!=null)line.textContent+=' · ดิสก์ว่างต่ำสุด '+r.minFreeMiB+' MiB'
       panel.append(line)
     }

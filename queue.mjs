@@ -1,3 +1,4 @@
+import {setTimeout as delay} from 'node:timers/promises'
 import {planVoices,snapshotVoices} from './pipeline.mjs'
 import {inspectEpisode} from './quality.mjs'
 import {monitor,endSnapshot,waitForCooling} from './resources.mjs'
@@ -42,10 +43,11 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       message=parent?'รอตอน '+parent.episode+' ส่งภาพท้ายตอน'+
         (['paused','failed'].includes(parent.status)?' · กดทำต่อที่ตอนนั้น':''):'ไม่พบตอนก่อนหน้า กรุณาลบงานนี้แล้วเข้าคิวใหม่'
     }
-    return {heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
+    return {episodeRest:job.episodeRest,heatLimit:job.heatLimit,outputBytes:job.outputBytes,profile:job.profile,live:active?.job===job?active.meter?.live():undefined,generator:job.generator,subtitles:!!job.cues,promptHits:job.promptHits,end:job.end,previousMs:job.previousMs,oomCount:job.oomCount,adaptiveCap:job.adaptiveCap,span:job.span,windows:job.windows,windowGroup:job.windowGroup,comparison:job.comparison,resources:job.resources,failureSite:job.failureSite,failureCode:job.failureCode,failedAt:job.failedAt,id,episode,created,status,total,seconds,batch,budget,message,version,repair,format,ratio,
       series:job.series,seriesSeed:job.seriesSeed,previousId,previousVersion:job.previousVersion,
       reference:!!(job.hasImage||job.openingHash||job['scene.png']),hasOpening:!!job.openingHash,done:job.hashes.length}
   }
+  let lastFinished=-Infinity
   let scan,active,closed=false,ready,pending=Promise.resolve()
   async function load(){
     await mkdir(root,{recursive:true,mode:0o700})
@@ -132,6 +134,13 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     let patch
     try{
       await save(dir,job)
+      if([30,60,180].includes(job.episodeRest)){
+        const until=lastFinished+job.episodeRest*1000
+        for(let remaining=until-performance.now();remaining>0;remaining=until-performance.now()){
+          progress('พักระหว่างงาน · เหลือ '+Math.ceil(remaining/1000)+' วินาที',undefined,'rest')
+          await delay(Math.min(remaining,2000),undefined,{signal})
+        }
+      }
       const text=await readFile(join(dir,'input.json'),'utf8')
       const image=job.hasImage?await readFile(join(dir,'opening.png')):undefined
       if(digest(text,image)!==job.key)throw Error('ข้อมูลตั้งต้นเสียหาย กรุณาสร้างงานใหม่')
@@ -160,6 +169,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const message=/[ก-๙]/.test(err.message)?err.message:'ตรวจ Tela, FFmpeg และพื้นที่ดิสก์ แล้วกดทำต่อ'
       patch=signal.aborted?{status:'paused',message:diskLow?'พื้นที่คิวเหลือน้อยกว่า 1 GiB เพิ่มพื้นที่ก่อนทำต่อ':'พักงานแล้ว'}:{status:'failed',message,failureSite:errorSite(err),failureCode:errorCode(err),failedAt:Date.now()}
     }
+    if(patch.status==='done')lastFinished=performance.now()
     patch.resources=meter.stop()
     if(!closed)patch.end=await endSnapshot(dir,patch.status==='done').catch(()=>null)
     try{await commit(patch)}
@@ -178,7 +188,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     if(pending>=12)throw failure('มีงานที่ยังไม่เสร็จครบ 12 งานแล้ว รอให้เสร็จหรือจัดการงานที่พักไว้',429)
   }
   async function add(owner,options){
-    const {image,music,reuseDone,heatLimit,...input}=options
+    const {image,music,reuseDone,episodeRest,heatLimit,...input}=options
     if(music)input.musicDigest=digest(music)
     const {board,format,budget}=input
     const {episode,schedule,picture,previousId,series}=board
@@ -209,7 +219,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const comparison=digest(JSON.stringify({...input,format:null}),image)
       const windowGroup=digest(JSON.stringify({...input,plan:{...input.plan,span:null,count:null}}),image)
       const profile={requestedBudget:budget,resolution:picture.resolution,smoothing:board.smoothing,pipeline:!!board.pipeline,audio:picture.audio}
-      const job={profile,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
+      const job={profile,episodeRest,heatLimit,generator:board.generator,windowGroup,span:input.plan?.span,windows:input.plan?.count,comparison,id,owner,episode,key,created,order:created,format,budget,hasImage:!!image,seconds:schedule.seconds,
         total:schedule.shots.length,batch:picture.audio?1:board.batch,version:0,repair:null,
         previousId,series,seriesSeed,ratio:picture.ratio,endingFrame:schedule.target-schedule.shots.at(-1).start-1,
         status:'queued',message:'รอเครื่องว่าง',hashes:[]}

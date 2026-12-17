@@ -1111,7 +1111,7 @@ function rangeEstimate(duration,longest){
       const delta=Math.max(0,j.end.diskFreeMiB-low)
       headroom=Math.max(headroom??0,Math.ceil(delta*Math.max(1,longest/j.seconds)))
     }
-    const elapsed=Object.values(j.resources||{}).reduce((sum,r)=>sum+r.ms,0)
+    const elapsed=Object.entries(j.resources||{}).reduce((sum,[stage,r])=>sum+(['rest','cooldown'].includes(stage)?0:r.ms),0)
     if(elapsed>0){timed+=j.seconds;ms+=elapsed}
   }
   const time=timed?'เรนเดอร์ประมาณ '+Math.ceil(duration*ms/timed/60000)+' นาที · ':''
@@ -1119,7 +1119,7 @@ function rangeEstimate(duration,longest){
   const extra=headroom===null?'ยังไม่มีข้อมูลพื้นที่ชั่วคราว':
     'เผื่อชั่วคราวตามการใช้ดิสก์ทั้งเครื่องประมาณ '+headroom+' MiB และพื้นที่สำรองอย่างน้อย 1 GiB'
   return time+storage+'MP4 ประมาณ '+Math.ceil(duration*bytes/seconds/1024**2)+' MiB จาก '+samples.length+
-    ' งาน หากสร้างใหม่ทั้งหมด ไม่รวมเวลารอคิวและร่างบท · '+extra
+    ' งาน หากสร้างใหม่ทั้งหมด ไม่รวมเวลาพัก รอคิว และร่างบท · '+extra
 }
 for(const id of ['generator','pipeline','audio','resolution','smoothing','budget','ratio','format'])
   $(id).addEventListener('change',showRange)
@@ -1156,6 +1156,8 @@ $('restoreRange').onclick=()=>{
   $('toEpisode').value=r.end
   $('chainEpisodes').checked=r.chain
   $('reviewRange').checked=!!r.review
+  $('heatLimit').value=r.heatLimit||'0'
+  $('episodeRest').value=r.episodeRest||'0'
   showPrevious()
   $('previousJob').value=r.parent
   showRange()
@@ -1314,6 +1316,7 @@ function enqueueEpisodes(auto){
       try{
         if(next>end)localStorage.removeItem(key)
         else localStorage.setItem(key,JSON.stringify({next,end,parent:parent||'',chain,ratio,review,
+          heatLimit:$('heatLimit').value,episodeRest:$('episodeRest').value,
           aspect:$('ratio').selectedOptions[0].textContent,generator:$('generator').value,
           resolution:$('resolution').value,format:$('format').value,budget:$('budget').value}))
         showCheckpoint()

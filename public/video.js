@@ -57,6 +57,7 @@ export function updatePlan(ratio) {
 export async function videoForm({canvas,text,ratio,seconds,board,reuseDone}) {
   const engine = board ? 'tela' : $('renderer').value
   const body = new FormData()
+  if(board&&$('episodeRest'))body.set('episodeRest',$('episodeRest').value)
   if(board&&$('heatLimit'))body.set('heatLimit',$('heatLimit').value)
   if(reuseDone)body.set('reuseDone','1')
   body.set('engine',engine)

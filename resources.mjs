@@ -42,7 +42,7 @@ export function monitor(previous={},dir,onLowSpace){
     row.ramMiB=Math.max(row.ramMiB||0,live.ram)
     if(busy||missing||closed)return
     busy=true
-    execFile('nvidia-smi',['--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu','--format=csv,noheader,nounits'],{timeout:2000,windowsHide:true},(err,out)=>{
+    execFile('nvidia-smi',['--query-gpu=memory.used,memory.total,utilization.gpu,temperature.gpu,power.draw','--format=csv,noheader,nounits'],{timeout:2000,windowsHide:true},(err,out)=>{
       busy=false
       if(err?.code==='ENOENT')missing=true
       if(closed||current!==row)return
@@ -50,7 +50,10 @@ export function monitor(previous={},dir,onLowSpace){
       if(err||out.trim().includes('\n'))return
       const [used,total,load,temp]=out.trim().split(/,\s*/).map(x=>/^\d+$/.test(x)?Number(x):null)
       if(used==null)return
-      live.gpu={used,total,load,temp}
+      const watts=Number(out.trim().split(',')[4]?.trim()||NaN)
+      live.gpu={used,total,load,temp,watts:Number.isFinite(watts)?watts:null}
+      if(temp!=null)row.peakC=Math.max(row.peakC??0,temp)
+      if(Number.isFinite(watts))row.peakWatts=Math.max(row.peakWatts??0,watts)
       row.vramMiB=Math.max(row.vramMiB||0,used)
       row.samples++
     })
