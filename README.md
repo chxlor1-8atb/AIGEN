@@ -8,13 +8,22 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.24) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.25) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 24** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 25** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
 
 [สถานะงาน 100 ข้อและลำดับพัฒนาต่อ](ROADMAP-TH.md)
+
+### ตรวจภาพทีละตอนใน Preview 25
+
+เปิด **ตรวจภาพทีละตอนก่อนส่งตอนถัดไป** แล้วกด **ร่างบทที่ว่างแล้วสร้างซีรีส์** เมื่อไม่มีงานอื่นใช้เครื่อง ตัวส่งจะรอ MP4 แต่ละตอนและตรวจภาพย่อทุกเฟรมด้วย CPU ก่อนส่งตอนต่อไป ตัวเลือกนี้ปิดไว้เป็นค่าเริ่มต้นเพราะใช้เวลาเพิ่ม เปิดหน้าเดิมไว้ตลอดงาน งานที่ส่งเข้าคิวไปก่อนหน้านี้จะยังทำงานตามปกติ
+
+- หากพบภาพนิ่งนาน แสงกะพริบ หรือภาพกระโดด ให้เปิดการ์ดงานในคลัง กดจุดที่แจ้งเพื่อดูคลิป แล้วซ่อมช็อตหรืออนุมัติวิดีโอรุ่นนี้หากเป็นภาพที่ตั้งใจไว้ จากนั้นเลือกช่วงที่ยังส่งไม่ครบแล้วส่งต่อ โปรแกรมข้ามการตรวจรุ่นที่อนุมัติแล้ว เก็บรายงานอัตโนมัติล่าสุดที่มีคำเตือนไว้ในหน่วยความจำสูงสุด 4 งานต่อหน้า หากปิดหน้าแล้วให้กด **ตรวจทุกเฟรม** อีกครั้ง
+- ใช้ความสว่างและความต่างของภาพย่อ 64×36 พิกเซล ฉากนิ่งหรือเอฟเฟกต์อาจทำให้เกิดคำเตือน การตรวจนี้ยังระบุใบหน้าเพี้ยนหรือความต่อเนื่องของเนื้อเรื่องไม่ได้
+- **เสียงพากย์** เก็บเสียงรายช็อตในโฟลเดอร์งานระหว่างสร้าง WAV หากหยุดกลางทาง โปรแกรมตรวจ SHA-256 และข้อมูลบท ผู้พูด อารมณ์ ความยาว และข้อมูลไฟล์โมเดลก่อนใช้ซ้ำ เมื่อบันทึก WAV สำเร็จแล้วจะล้างไฟล์พัก ไม่ควรเปลี่ยนน้ำหนักโมเดลระหว่างทำงาน
+- **พื้นที่ว่าง** ตัวประมาณใช้ผลต่างระหว่างพื้นที่ว่างหลังจบกับค่าต่ำสุดที่สุ่มอ่านระหว่างงานใกล้เคียง แล้วปรับตามตอนยาวที่สุด ตัวเลขอาจรวมการเขียนดิสก์ของแอปอื่นและพลาดช่วงสั้น ๆ ให้เผื่อพื้นที่เพิ่มเสมอ
 
 ### กู้ช่วงที่ส่งไม่ครบใน Preview 24
 
@@ -160,8 +169,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บงานที่ยังไม่เสร็จ 12 งานต่อโปรไฟล์ เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -177,13 +186,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.24) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.25) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.24/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.25/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 24 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 25 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 
