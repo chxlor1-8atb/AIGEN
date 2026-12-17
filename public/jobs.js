@@ -12,8 +12,9 @@ function token(){
   if(!localStorage.getItem(key))localStorage.setItem(key,crypto.randomUUID())
   return localStorage.getItem(key)
 }
-async function request(path='',method='GET',body,signal,shot){
+async function request(path='',method='GET',body,signal,shot,cooling){
   const headers={'X-Aigen-Queue':token()}
+  if(cooling)headers['X-Aigen-Cooling']=cooling
   if(shot!==undefined)headers['X-Aigen-Shot']=String(shot)
   const response=await fetch('/api/jobs'+path,{method,headers,body,signal})
   const data=await response.json()
@@ -137,25 +138,34 @@ function card(item){
       review(box,item)
     }
   }
-  function button(label,action,field){
+  function button(label,action,field,adjust=false){
     const button=document.createElement('button')
     controls.append(button)
     button.textContent=label
     button.dataset.action=action
     button.onclick=async()=>{
       if(field&&!field.reportValidity())return
+      let cooling
+      if(adjust){
+        const heat=$('heatLimit').value,rest=$('episodeRest').value
+        if(!confirm('ทำต่อโดยใช้ค่าจากหน้าคิวสำหรับงานนี้?\nอุณหภูมิ '+(heat==='0'?'ปิด':heat+' °C')+' · เว้นช่วง '+rest+' วินาที'))return
+        cooling=heat+','+rest
+      }
       if(action==='remove'&&!confirm('ลบคลิปย่อย ข้อมูลคิว และ MP4 ของงานนี้ออกจากเซิร์ฟเวอร์?'))return
       if(action==='repair'&&!confirm('สร้างช็อต '+field.value+' ใหม่ด้วย seed ใหม่และภาพข้างเคียง แล้วส่งออกทั้งตอนอีกครั้ง? ดาวน์โหลดรุ่นเดิมก่อนหากต้องการเก็บไว้'))return
       button.disabled=true
       try{
-        await request('/'+id+(action==='remove'?'':'/'+action),action==='remove'?'DELETE':'POST',undefined,undefined,field?.value)
+        await request('/'+id+(action==='remove'?'':'/'+action),action==='remove'?'DELETE':'POST',undefined,undefined,field?.value,cooling)
         await refresh()
       }catch(err){window.aigenError('คิว',err);$('queueStatus').textContent=err.message}
       finally{button.disabled=false}
     }
   }
   if(['running','queued'].includes(status))button('พักงาน','pause')
-  if(['failed','paused'].includes(status))button('ทำต่อ','resume')
+  if(['failed','paused'].includes(status)){
+    button('ทำต่อ','resume')
+    button('ทำต่อด้วยค่าพักใหม่','resume',undefined,true)
+  }
   if(status==='done'){
     const field=document.createElement('input')
     Object.assign(field,{type:'number',min:1,max:total,value:1,required:true})

@@ -237,7 +237,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
     })
   }
 
-  function control(owner,id,action,index){
+  function control(owner,id,action,index,limits){
     return change(async()=>{
       const job=jobs.get(id)
       if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
@@ -259,7 +259,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       let patch
       if(action==='pause'&&job.status==='queued')patch={status:'paused',message:'พักงานแล้ว'}
       else if(action==='resume'&&['paused','failed'].includes(job.status))
-        patch={status:'queued',message:'รอทำต่อ',order:Date.now()}
+        patch={status:'queued',message:'รอทำต่อ',order:Date.now(),...limits}
       else if(action==='repair'&&job.status==='done'&&Number.isInteger(index)&&index>=0&&index<job.total)
         patch={status:'queued',message:'รอซ่อมช็อต '+(index+1),order:Date.now(),repair:index,repaired:false,resources:{},
           previousMs:(job.previousMs||0)+Object.values(job.resources||{}).reduce((n,r)=>n+r.ms,0)}}
@@ -442,6 +442,12 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       }
       if(id&&req.method==='DELETE'&&!action)return reply(200,await control(owner,id,'remove'))
       if(id&&req.method==='POST'&&['pause','resume','repair'].includes(action)){
+        if(action==='resume'&&req.headers['x-aigen-cooling']){
+          const [heatLimit,episodeRest]=req.headers['x-aigen-cooling'].split(',').map(Number)
+          if(![0,75,80,85].includes(heatLimit)||![0,30,60,180].includes(episodeRest))
+            throw failure('ตั้งค่าพักงานไม่ถูกต้อง',400)
+          return reply(200,await control(owner,id,action,undefined,{heatLimit,episodeRest}))
+        }
         const shot=req.headers['x-aigen-shot']
         return reply(200,await control(owner,id,action,Number(shot)-1))
       }
