@@ -170,6 +170,6 @@ export async function fullModelHashes(job,signal,report){
     const c=f.candidates[0]
     if(f.candidates.length!==1||c.revision!==before[i].candidates[0].revision||!c.sha256)
       throw Error('ไฟล์เปลี่ยนระหว่างตรวจ กรุณาเริ่มใหม่')
-    return {name:f.name,sha256:c.sha256}
+    return {directory:f.directory,name:f.name,sha256:c.sha256}
   })
 }

@@ -407,6 +407,14 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
       const token=req.headers['x-aigen-queue']
       if(!uuid.test(token))throw failure('ไม่พบกุญแจคิว',403)
       const owner=digest(token)
+      if(id&&action==='hash-history'&&req.method==='GET'){
+        const history=await change(()=>{
+          const job=jobs.get(id)
+          if(!job||job.owner!==owner)throw failure('ไม่พบงาน',404)
+          return {baseline:job.fullHashes,checks:job.hashChecks||[]}
+        })
+        return reply(200,history)
+      }
       if(id&&action==='models'&&req.method==='POST'){
         const record=await change(()=>{
           const job=jobs.get(id)
@@ -458,8 +466,11 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
               const files=await fullModelHashes(job,controller.signal,send)
               const first=!job.fullHashes
               const baseline=job.fullHashes||{time:Date.now(),files}
-              const changed=files.filter((f,i)=>f.sha256!==baseline.files[i]?.sha256).map(f=>f.name)
-              const patch={fullHashes:baseline,hashMismatch:changed.length>0}
+              const differences=files.filter((f,i)=>f.sha256!==baseline.files[i]?.sha256)
+              const changed=differences.map(f=>f.directory+'/'+f.name)
+              const entry={time:Date.now(),version,first,differences}
+              const hashChecks=[...(job.hashChecks||[]),entry].slice(-10)
+              const patch={fullHashes:baseline,hashChecks,hashMismatch:changed.length>0}
               controller.signal.throwIfAborted()
               await save(dir,{...job,...patch})
               Object.assign(job,patch)
@@ -522,7 +533,7 @@ export function createQueue({root=resolve(process.env.AIGEN_QUEUE_DIR||'.aigen-q
               shots.push({...row,matchesCurrentClip:job.hashes[row.shot-1]===row.clip})
             }catch{ /* Ignore a partial record from a hard stop. */ }
           }
-          return {episode:job.episode,version:job.version,stageIdentity:job.stageIdentity,fullHashes:job.fullHashes,hashMismatch:job.hashMismatch,telaIdentity:job.telaIdentity,wanIdentity:job.wanIdentity,resources:job.resources,shots}
+          return {episode:job.episode,version:job.version,hashChecks:job.hashChecks,stageIdentity:job.stageIdentity,fullHashes:job.fullHashes,hashMismatch:job.hashMismatch,telaIdentity:job.telaIdentity,wanIdentity:job.wanIdentity,resources:job.resources,shots}
         })
         return reply(200,report)
       }

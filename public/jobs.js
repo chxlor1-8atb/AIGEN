@@ -65,9 +65,18 @@ function card(item){
     const summary=document.createElement('summary')
     summary.textContent='ไฟล์ '+(item.generator==='wan'?'Wan':'Tela H3')+' ของงานนี้'
     models.append(summary)
+    const fileRows=new Map()
+    function markFiles(changed,label){
+      for(const [key,{row,file}] of fileRows){
+        const issue=changed.includes(key)
+        row.textContent=key+' · '+(issue?'เปลี่ยนแปลง':file.count===1?label:'ยืนยันพาธไม่ได้')
+        row.style.color=issue?'#ffbca7':''
+      }
+    }
     for(const file of item.modelFiles||[]){
       const row=document.createElement('p')
       row.textContent=file.directory+' / '+file.name+' · '+(file.count===1?'มีข้อมูลตัวอย่าง':file.count?'พบหลายพาธ':'ยืนยันไฟล์ในเครื่องไม่ได้')
+      fileRows.set(file.directory+'/'+file.name,{row,file})
       models.append(row)
     }
     if(!item.modelFiles)models.append('งานเก่าไม่มีข้อมูลตัวอย่างไฟล์')
@@ -81,6 +90,7 @@ function card(item){
         note.textContent='กำลังอ่านตัวอย่างไฟล์'
         try{
           const result=await request('/'+id+'/models','POST')
+          markFiles(result.changed,'ข้อมูลตัวอย่างตรงกัน')
           note.textContent=result.changed.length?'พบการเปลี่ยนแปลง · '+result.changed.join(' · '):
             result.uncertain?'มีไฟล์ที่ระบุพาธไม่ได้แน่ชัด ตรวจโฟลเดอร์โมเดลเพิ่มเติม':'ข้อมูลไฟล์และตัวอย่างตรงกับตอนส่งงาน'
         }catch(err){note.textContent=err.message}
@@ -110,6 +120,8 @@ function card(item){
               if(e.total)state.textContent=e.name+' · '+Math.floor(e.done/e.total*100)+'%'
               if(e.files){
                 complete=true
+                log.open=false
+                markFiles(e.changed,e.first?'บันทึกค่าเริ่มต้นแล้ว':'SHA-256 ตรงกัน')
                 state.textContent=e.first?'บันทึกค่าเริ่มต้นแล้ว · ดูค่าแฮชในประวัติช็อต JSON':
                   e.changed.length?'ผลไม่ตรง · '+e.changed.join(' · '):'SHA-256 ตรงกับค่าเริ่มต้นทุกไฟล์'
               }
@@ -119,7 +131,31 @@ function card(item){
           finally{controller=null;check.disabled=false;audit.textContent=label}
         }
         hashCleanup.set(box,()=>controller?.abort())
-        models.append(audit,state)
+        const log=document.createElement('details')
+        const heading=document.createElement('summary')
+        heading.textContent='ประวัติ SHA-256 ล่าสุด 10 ครั้ง'
+        const rows=document.createElement('div')
+        log.append(heading,rows)
+        log.ontoggle=async()=>{
+          if(!log.open)return
+          rows.textContent='กำลังอ่านประวัติ'
+          try{
+            const {baseline,checks}=await request('/'+id+'/hash-history')
+            rows.textContent=baseline?'ค่าเริ่มต้น · '+new Date(baseline.time).toLocaleString('th-TH'):'ยังไม่มีค่าเริ่มต้น'
+            for(const entry of checks.reverse()){
+              const row=document.createElement('p')
+              row.textContent=new Date(entry.time).toLocaleString('th-TH')+' · รุ่น '+entry.version+' · '+
+                (entry.first?'บันทึกค่าเริ่มต้น':entry.differences.length?'พบการเปลี่ยนแปลง':'ตรงกับค่าเริ่มต้น')
+              for(const f of entry.differences){
+                const line=document.createElement('small')
+                line.textContent=f.directory+'/'+f.name+' · '+f.sha256
+                row.append(line)
+              }
+              rows.append(row)
+            }
+          }catch(err){rows.textContent=err.message}
+        }
+        models.append(audit,state,log)
       }
     }
   }
