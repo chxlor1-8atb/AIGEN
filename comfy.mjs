@@ -1,3 +1,5 @@
+import {selectedComfy} from './model-location.mjs'
+import {writeFile} from 'node:fs/promises'
 // Only a fixed local ComfyUI workflow is accepted. Never accept graphs or URLs from the UI.
 import {randomUUID,randomInt} from 'node:crypto'
 import {join} from 'node:path'
@@ -33,9 +35,17 @@ export async function releaseWan(){
 }
 async function boot(){
   if(!child){
+    const extra=[]
+    if(selectedComfy){
+      // JSON is a YAML subset. Restrict additions to weight directories.
+      const config=join(portable,'aigen-paths.yaml')
+      await writeFile(config,JSON.stringify({aigen:{base_path:selectedComfy,is_default:true,
+        diffusion_models:'diffusion_models',text_encoders:'text_encoders',vae:'vae'}}))
+      extra.push('--extra-model-paths-config',config)
+    }
     const proc=spawn(join(portable,'python_embeded','python.exe'),[
       '-s','ComfyUI/main.py','--windows-standalone-build','--listen','127.0.0.1','--port','8199',
-      '--lowvram','--disable-smart-memory','--cache-none','--disable-auto-launch'
+      '--lowvram','--disable-smart-memory','--cache-none','--disable-auto-launch',...extra
     ],{cwd:portable,windowsHide:true,stdio:'ignore'})
     child=proc
     proc.once('error',()=>{if(child===proc)child=null})

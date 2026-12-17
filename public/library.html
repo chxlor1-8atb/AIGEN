@@ -11,15 +11,18 @@
  <section>
   <h1>คลังโมเดลในเครื่อง</h1>
   <details class="plan" style="overflow-wrap:anywhere">
-   <summary>โฟลเดอร์ Tela และไฟล์ที่ยังขาด</summary>
+   <summary>โฟลเดอร์ Tela, ComfyUI และไฟล์ที่ยังขาด</summary>
+   <label for="rootEngine">เปลี่ยนที่เก็บของ</label>
+   <select id="rootEngine"><option value="tela">Tela · H3</option><option value="comfy">ComfyUI · Wan</option></select>
+   <small>ComfyUI ที่เปิดแยกต้องตั้งค่าให้เห็นโฟลเดอร์เดียวกันด้วย</small>
    <label for="telaRoot">โฟลเดอร์ models ที่มี diffusion_models</label>
    <input id="telaRoot" style="width:100%" placeholder="D:&#92;AI&#92;models" maxlength="2000">
    <p><button id="pickRoot" hidden>เลือกโฟลเดอร์</button> <button id="checkRoot">ตรวจโฟลเดอร์</button> <button id="activeRoot">ดูที่ใช้อยู่</button></p>
    <small id="rootInfo" role="status">เลือกหรือวางพาธเต็มแล้วตรวจไฟล์ก่อนบันทึก</small>
    <div id="rootFiles"></div>
    <button id="saveRoot" hidden>ใช้โฟลเดอร์นี้เมื่อเปิดครั้งถัดไป</button>
-   <button id="resetRoot">คืนค่าเริ่มต้นของ Tela</button>
-   <small>ตรวจชื่อและช่วงข้อมูลจากส่วนหัว SafeTensors สูงสุด 32 MiB ยังไม่ได้ยืนยันว่าโหลดได้ ไม่ย้ายหรือลบไฟล์ ไม่เปลี่ยนที่ตั้ง ComfyUI</small>
+   <button id="resetRoot">คืนค่าเริ่มต้นของเอนจินที่เลือก</button>
+   <small>ตรวจชื่อและช่วงข้อมูลจากส่วนหัว SafeTensors สูงสุด 32 MiB ยังไม่ได้ยืนยันว่าโหลดได้ ไม่ย้ายหรือลบไฟล์</small>
   </details>
   <small id="device">กำลังอ่านสถานะเครื่อง…</small>
   <label for="pack">งานที่ต้องการทำ</label>

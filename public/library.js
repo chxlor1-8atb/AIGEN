@@ -254,11 +254,14 @@ function clearLocation(){
  $('rootInfo').textContent='ตรวจโฟลเดอร์ก่อนบันทึก'
 }
 rootInput.oninput=clearLocation
+$('rootEngine').onchange=()=>{rootInput.value='';clearLocation()}
 async function locationAction(mode){
  if(current)return
  const folder=rootInput.value.trim()
+ const engine=$('rootEngine').value
+ const label=engine==='comfy'?'ComfyUI':'Tela'
  if(mode==='save'&&(!inspected||inspected!==folder))return clearLocation()
- if(mode==='save'&&!confirm('ใช้ '+folder+' เป็นที่อ่านและติดตั้งโมเดล Tela เมื่อเปิด AIGEN ครั้งถัดไป?'))return
+ if(mode==='save'&&!confirm('ใช้ '+folder+' เป็นที่อ่านและติดตั้งโมเดล '+label+' เมื่อเปิด AIGEN ครั้งถัดไป?'))return
  if(mode==='reset'&&!confirm('ใช้การตั้งค่าเดิมของระบบเมื่อเปิดครั้งถัดไป? ไฟล์โมเดลจะอยู่ที่เดิม'))return
  const job=current=new AbortController()
  clearLocation()
@@ -267,7 +270,7 @@ async function locationAction(mode){
  const info=$('rootInfo')
  info.textContent='กำลังอ่านโฟลเดอร์ในเครื่อง…'
  try{
-   const headers={'X-Aigen-Pack':'location','X-Aigen-Mode':mode}
+   const headers={'X-Aigen-Pack':'location','X-Aigen-Mode':mode,'X-Aigen-Engine':engine}
    if(mode==='preview'||mode==='save')headers['X-Aigen-Folder']=encodeURIComponent(folder)
    const res=await fetch('/api/image-models',{method:'POST',headers,signal:job.signal})
    let state
@@ -275,8 +278,9 @@ async function locationAction(mode){
    if(!state)throw Error('ไม่ได้รับรายการไฟล์')
    rootInput.value=state.checking
    info.textContent=(mode==='save'||mode==='reset'?'บันทึกแล้ว ปิดและเปิดแอปใหม่เพื่อใช้ค่าใหม่ · ':'')+
-    'Tela ปัจจุบัน '+state.active+' · ค่าที่บันทึก '+(state.saved||'ตามระบบ')+' · ComfyUI '+state.comfy+
-    ' · รายการด้านล่างตรวจจาก '+state.checking+' และ ComfyUI'
+    'Tela ปัจจุบัน '+state.active+' · ComfyUI ปัจจุบัน '+state.comfy+
+    ' · ค่าที่บันทึกของ '+label+' '+((engine==='comfy'?state.comfySaved:state.saved)||'ตามระบบ')+
+    ' · กำลังแสดงผลตรวจ '+label+' '+state.checking
    for(const group of state.checklist){
      const panel=document.createElement('details')
      const title=document.createElement('summary')

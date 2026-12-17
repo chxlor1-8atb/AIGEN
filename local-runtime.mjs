@@ -1,3 +1,4 @@
+import {selectedComfy} from './model-location.mjs'
 import {existsSync} from 'node:fs'
 import {join,delimiter} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -9,4 +10,5 @@ if(process.platform==='win32'&&existsSync(join(ff,'ffmpeg.exe')))
 export const portable=join(runtime,'comfy')
 export const managed=process.platform==='win32'&&!process.env.COMFYUI_MODELS&&
   existsSync(join(portable,'python_embeded','python.exe'))&&existsSync(join(portable,'ComfyUI','main.py'))
-if(managed)process.env.COMFYUI_MODELS=join(portable,'ComfyUI','models')
+if(selectedComfy)process.env.COMFYUI_MODELS=selectedComfy
+else if(managed)process.env.COMFYUI_MODELS=join(portable,'ComfyUI','models')

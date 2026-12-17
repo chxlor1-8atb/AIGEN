@@ -224,10 +224,12 @@ export async function videoRequest(req,res) {
         if(req.url==='/api/image-models'&&req.headers['x-aigen-pack']==='location'){
           const mode=req.headers['x-aigen-mode']
           if(!['current','preview','save','reset'].includes(mode))throw Error('คำสั่งโฟลเดอร์ไม่ถูกต้อง')
-          const path=mode==='current'?null:await selectRoot(decodeURIComponent(req.headers['x-aigen-folder']||''),mode)
+          const type=req.headers['x-aigen-engine']||'tela'
+          const path=mode==='current'?null:await selectRoot(decodeURIComponent(req.headers['x-aigen-folder']||''),mode,type)
           const location=locations()
-          const checking=path||location.active
-          const checklist=await modelChecklist(checking,location.comfy,controller.signal)
+          const checking=path||(type==='comfy'?location.comfy:location.active)
+          const checklist=await modelChecklist(type==='tela'?checking:location.active,
+            type==='comfy'?checking:location.comfy,controller.signal)
           report({location:{...location,checking,checklist}})
           return
         }
