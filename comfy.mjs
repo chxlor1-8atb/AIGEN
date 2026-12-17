@@ -100,8 +100,8 @@ async function inspect(signal){
 }
 export async function comfyStatus(){
  try{
-   const {missing,rife}=await withComfy(()=>inspect(AbortSignal.timeout(10000)))
-   return {missing,rife:!!rife}
+   const {files,missing,rife}=await withComfy(()=>inspect(AbortSignal.timeout(10000)))
+   return {missing,rife:!!rife,selected:files.map((name,i)=>({loader:weights[i][0],name:name||null}))}
  }catch{return {missing:[managed?'ตรวจ ComfyUI ที่ติดตั้งพร้อมแอปและพอร์ต 8199':'เปิด ComfyUI ในเครื่องที่พอร์ต 8188'],rife:false}}
 }
 export function renderWan(options){

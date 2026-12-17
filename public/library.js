@@ -160,9 +160,14 @@ async function awaitWanScan(){
  const state=$('wanState')
  state.textContent='กำลังตรวจ ComfyUI…'
  try{
-   const {missing,rife}=await fetch('/api/comfy').then(r=>r.json())
+   const {missing,rife,selected}=await fetch('/api/comfy').then(r=>r.json())
    state.textContent=(missing.length?'ตรวจเพิ่มเติม · '+missing.join(', '):'พบไฟล์ Wan 5B')+
      ' · '+(rife?'พบโหนด RIFE VFI':'ไม่พบโหนด RIFE VFI')
+   for(const {loader,name} of selected||[]){
+     const row=document.createElement('small')
+     row.textContent=loader+' · '+(name||'ไม่พบไฟล์ที่ตรงกัน')
+     state.append(document.createElement('br'),row)
+   }
  }catch{state.textContent='ติดต่อ ComfyUI ไม่สำเร็จ'}
 }
 
@@ -292,6 +297,11 @@ async function locationAction(mode){
        const line=document.createElement('p')
        line.textContent=file.dir+' / '+file.names.join(' หรือ ')+' · '+(file.unreadable?'อ่านโฟลเดอร์ไม่ได้':file.found||'ไม่พบ')
        panel.append(line)
+       for(const path of file.matches||[]){
+         const match=document.createElement('p')
+         match.textContent=path
+         panel.append(match)
+       }
        for(const text of file.warnings||[]){
          const warning=document.createElement('p')
          warning.textContent=text

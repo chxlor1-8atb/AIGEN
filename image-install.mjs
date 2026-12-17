@@ -31,7 +31,7 @@ async function entry(path){
  try{return await lstat(path)}catch(e){if(e.code!=='ENOENT')throw e}
 }
 // Match ComfyUI's nested model directories without walking junctions.
-async function hasWanFile(folder,names,signal){
+async function* wanFiles(folder,names,signal){
  const pending=[folder]
  const allowed=new Set(names.map(n=>n.toLowerCase()))
  while(pending.length){
@@ -43,8 +43,13 @@ async function hasWanFile(folder,names,signal){
      if(item.isSymbolicLink())continue
      const path=join(current,item.name)
      if(item.isDirectory())pending.push(path)
-     else if(item.isFile()&&allowed.has(item.name.toLowerCase())&&(await entry(path))?.size>0)return path
+     else if(item.isFile()&&allowed.has(item.name.toLowerCase()))yield path
    }
+ }
+}
+async function hasWanFile(folder,names,signal){
+ for await(const path of wanFiles(folder,names,signal)){
+   if((await entry(path))?.size>0)return true
  }
  return false
 }
@@ -195,14 +200,16 @@ export async function modelChecklist(tela,comfy,signal){
        names.push(variantsForPack.int4.file,variantsForPack.nvfp4.file)
      }
      let found='',unreadable=false
-     const invalid=[],warnings=[]
+     const invalid=[],warnings=[],matches=[]
      try{
        if(pack==='wan'){
-         const path=await hasWanFile(join(comfy,dir),names,signal)
-         if(path){
-           if(await header(path,warnings))found='ComfyUI · '+path
+         for await(const path of wanFiles(join(comfy,dir),names,signal)){
+           if(await header(path,warnings))matches.push(path)
            else invalid.push(path)
          }
+         matches.sort()
+         if(matches.length)found='ผ่านการตรวจส่วนหัว '+matches.length+' ไฟล์'
+         if(matches.length+invalid.length>1)warnings.push('พบหลายไฟล์ในกลุ่มเดียวกัน กดตรวจ ComfyUI เพื่อดูชื่อที่ระบบเลือก')
        }else{
          for(const [root,label] of [[tela,'Tela'],[comfy,'ComfyUI']]){
            if(!(await entry(join(root,dir)))?.isDirectory())continue
@@ -217,7 +224,7 @@ export async function modelChecklist(tela,comfy,signal){
          }
        }
      }catch{signal.throwIfAborted();unreadable=true}
-     files.push({dir,names,found,unreadable,invalid,warnings})
+     files.push({dir,names,found,unreadable,invalid,warnings,matches})
    }
    result.push({pack,files})
  }
