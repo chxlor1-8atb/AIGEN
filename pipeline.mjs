@@ -144,6 +144,8 @@ export async function preparePipeline({dir,job,input,signal,commit,progress,cool
     await assertStage(input,stage)
     try{await runStage(c[stage+'Python'],stage,dir,args,signal,msg=>progress(msg,undefined,stage))}
     catch(err){if(signal.aborted||err.code==='GPU_OOM')throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
+    signal.throwIfAborted()
+    await assertStage(input,stage)
   }
   const save=async(name,produce)=>{
     const file=path(name)

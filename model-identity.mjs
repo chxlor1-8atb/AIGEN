@@ -96,22 +96,32 @@ async function collect(files,tela,full){
 export async function stageIdentity(only,full){
   const c=await stageConfig()
   const rows=[]
-  async function add(stage,path){
+  async function add(stage,path,label){
     if(!path||!isAbsolute(path))throw Error('ตรวจพาธโมเดล '+stage)
     const name=basename(path)
     const candidate=await sample(dirname(path),'.',name,full)
     if(!candidate)throw Error('อ่านไฟล์โมเดลไม่ได้ · '+name)
-    rows.push({directory:stage,name,candidates:[candidate]})
+    rows.push({directory:stage,name:label||name,candidates:[candidate]})
   }
   if(!only||only==='voice'){
     if(!isAbsolute(c.cosyModel||''))throw Error('ตรวจพาธ cosyModel')
     const names=(await readdir(c.cosyModel)).filter(n=>/\.(pt|pth|onnx|safetensors|yaml|bin)$/i.test(n)).sort()
     if(!names.some(n=>!n.endsWith('.yaml')))throw Error('ไม่พบไฟล์น้ำหนัก CosyVoice')
     for(const name of names)await add('voice',join(c.cosyModel,name))
+    const base=join(c.cosyModel,'CosyVoice-BlankEN')
+    const extra=await readdir(base).catch(e=>{if(e.code==='ENOENT')return [];throw e})
+    for(const name of extra.filter(n=>/\.(safetensors|bin|json)$/i.test(n)).sort())
+      await add('voice',join(base,name),'CosyVoice-BlankEN/'+name)
   }
   if(!only||only==='sync'){
     await add('sync',c.syncConfig)
     await add('sync',c.syncCheckpoint)
+    if(isAbsolute(c.syncRepo||'')){
+      const base=join(c.syncRepo,'checkpoints','whisper')
+      const entries=await readdir(base).catch(e=>{if(e.code==='ENOENT')return [];throw e})
+      for(const name of ['tiny.pt','small.pt'])if(entries.includes(name))
+        await add('sync',join(base,name),'whisper/'+name)
+    }
   }
   if(!only||only==='scale')await add('scale',c.upscaler)
   return rows
