@@ -1452,6 +1452,27 @@ function enqueueEpisodes(auto){
 }
 
 const resumeKey='aigen.update.resume'
+const resumeSelects=['generator','ratio','resolution','smoothing','heatLimit','episodeRest']
+const resumeChecks=['pipeline','audio','chainEpisodes','reviewRange','normalize','deflicker','denoise','clarity']
+function resumeControls(values){
+  for(const id of resumeSelects){
+    const el=$(id)
+    if(!el.disabled&&Array.from(el.options).some(o=>!o.disabled&&o.value===values[id]))el.value=values[id]
+  }
+  showPicture()
+  for(const id of resumeChecks){
+    if(!$(id).disabled&&typeof values[id]==='boolean')$(id).checked=values[id]
+  }
+  const {fromEpisode:start,toEpisode:end}=values
+  if(Number.isInteger(start)&&Number.isInteger(end)&&start>=1&&end>=start&&end<=project.episodes.length){
+    $('fromEpisode').value=start
+    $('toEpisode').value=end
+  }
+  smoothHint()
+  showPicture()
+  showPrevious()
+  update()
+}
 let resumeEdit
 if(window.installedBuild&&window.chrome?.webview){
   try{
@@ -1473,11 +1494,15 @@ if(resumeEdit&&schedule&&!firstLoadError){
   requestAnimationFrame(()=>scrollTo(0,resumeEdit.top||0))
 }
 configure(await fetch('/api/status').then(r=>r.json()).catch(err=>{window.aigenError('สถานะระบบ',err);return ({telaIssue:'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้',formats:[]})}))
+if(resumeEdit?.controls&&schedule&&!firstLoadError)resumeControls(resumeEdit.controls)
 initQueue(items=>{savedJobs=items;showPrevious();showRange()})
 window.saveForUpdate=async()=>{
   if(current||firstLoadError||!schedule||issues().length||!await persist(index))
     throw Error('ยังบันทึกตอนนี้ไม่ได้ ตรวจบทและรอให้งานเสร็จก่อนอัปเดต')
-  return {title:project.title,seed:project.seed,episode:index,shot:$('shotList').selectedIndex}
+  const controls={fromEpisode:$('fromEpisode').valueAsNumber,toEpisode:$('toEpisode').valueAsNumber}
+  for(const id of resumeSelects)controls[id]=$(id).value
+  for(const id of resumeChecks)controls[id]=$(id).checked
+  return {title:project.title,seed:project.seed,episode:index,shot:$('shotList').selectedIndex,controls}
 }
 
 $('probeModels').onclick=()=>job('ตรวจชุดวิดีโอในเครื่อง',async signal=>{
