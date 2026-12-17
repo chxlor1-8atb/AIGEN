@@ -8,13 +8,20 @@
 
 **[ดาวน์โหลด AIGEN-Setup.exe สำหรับ Windows 10/11 รุ่น 64 บิต](https://github.com/chxlor1-8atb/AIGEN/raw/refs/heads/main/downloads/AIGEN-Setup.exe)**
 
-[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.34) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
+[รายละเอียดรุ่นทดลอง](https://github.com/chxlor1-8atb/AIGEN/releases/tag/v0.1.0-preview.35) · [คู่มือติดตั้ง AI](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/START-HERE.md) · [ตรวจ SHA-256 ของตัวติดตั้ง](https://github.com/chxlor1-8atb/AIGEN/blob/main/downloads/SHA256SUMS.txt)
 
 </div>
 
-> **Windows Preview 34** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
+> **Windows Preview 35** มี Node.js ในชุดสำหรับเปิดหน้าเขียนบทและวางแผนตอน การสร้างวิดีโอ AI ต้องติดตั้งส่วนเสริมและโมเดลแยก รุ่นนี้ยังไม่ได้ทดสอบบน Windows หรือ GPU จริง ตัวเปิดยังไม่ได้ลงนามดิจิทัล
 
 [สถานะงาน 100 ข้อและลำดับพัฒนาต่อ](ROADMAP-TH.md)
+
+### ติดตามรุ่นโมเดลภาพเปิดและบทใน Preview 35
+
+- **สตอรีบอร์ด** หลังร่างด้วย Ollama จะเห็นชื่อและรหัสรุ่นย่อของการร่างสามช่วงและรายละเอียดรายช็อตล่าสุดของตอนนั้น ข้อมูลนี้บันทึกพร้อมเรื่อง การแก้ข้อความเองในภายหลังยังคงแสดงประวัติการร่างล่าสุด หากเปลี่ยนรุ่นระหว่างร่างหลายตอนด้วยคำสั่งเดียว ระบบจะหยุดก่อนรับร่างจากรุ่นอื่น
+- **บทพูดในคิว 5 ขั้น** เมื่อบทจีนหรือไทยไม่ครบ โปรแกรมจะอ่านรหัสรุ่นจาก Ollama ในเครื่องก่อนรับงานและตรวจอีกครั้งตอนสร้างบทพูด ตรวจชื่อและรหัสเต็มในการ์ดงานและประวัติช็อต JSON หากกรอกบทสองภาษาครบทุกช็อต จะข้ามการตรวจรุ่นสำหรับขั้นนี้ รหัสมาจากรายการโมเดลของ Ollama จึงไม่รวมในปุ่มตรวจ SHA-256 ทั้งไฟล์
+- **ภาพเปิดในคิว 5 ขั้น** เมื่อไม่ได้ส่งภาพเปิดหรือเลือกต่อเฟรมจากตอนก่อนหน้า โปรแกรมจะติดตาม SDXL และ LoRA ที่ตั้งค่าไว้ รองรับไฟล์เดี่ยวและไฟล์น้ำหนักหรือค่าตั้งในโฟลเดอร์มาตรฐานของ Diffusers งานที่ใช้ภาพอ้างอิงหรือรับเฟรมจากตอนก่อนหน้าจะไม่ต้องตรวจชุด SDXL
+- ในการส่งหลายตอน ระบบจดจำรุ่นจากตอนแรกที่ใช้แต่ละขั้น เมื่อพบการเปลี่ยนแปลงในขั้นเดียวกันจะหยุดส่งเพิ่ม ตอนที่ไม่ได้ใช้ขั้นนั้นยังส่งได้ตามปกติ
 
 ### ตรวจไฟล์เสียงและอัปสเกลใน Preview 34
 
@@ -24,7 +31,7 @@
 
 **ประวัติ SHA-256 ล่าสุด 10 ครั้ง** เก็บผลการตรวจทั้งไฟล์ที่เสร็จสมบูรณ์ต่อหนึ่งงาน พร้อมเวลา รุ่นวิดีโอ และค่าแฮชของไฟล์ที่เปลี่ยนไป ดูค่าอ้างอิงใน **ประวัติช็อต JSON** การตรวจตัวอย่างแบบเร็วและการตรวจที่ยกเลิกจะไม่เพิ่มรายการในประวัตินี้
 
-ขอบเขตยังไม่รวมโมเดลเขียนบท SDXL, LoRA, ไลบรารี Python และไฟล์อื่นนอกตำแหน่งที่รองรับ งานเก่าที่ไม่มีข้อมูลส่วนเสริมจะไม่มีการตรวจย้อนหลัง หลีกเลี่ยงการเปลี่ยนชุดโมเดลระหว่างเดินคิว
+การตรวจไฟล์ส่วนเสริมไม่รวมไลบรารี Python และไฟล์อื่นนอกตำแหน่งที่รองรับ งานเก่าที่ไม่มีข้อมูลส่วนเสริมจะไม่มีการตรวจย้อนหลัง หลีกเลี่ยงการเปลี่ยนชุดโมเดลระหว่างเดินคิว
 
 ### ตรวจโมเดล Tela H3 และ Wan ใน Preview 33
 
@@ -247,8 +254,8 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 | --- | --- |
 | วางเรื่อง 1–500 ตอน จัดเวลา ตรวจแต้ม ขั้นพลัง และของติดตัว ส่งออก JSON หรือ SRT | ชุด Windows ด้านบนและเบราว์เซอร์ |
 | ให้ AI ช่วยร่างบทและกำกับช็อต | Ollama กับโมเดลภาษาในเครื่อง |
-| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/START-HERE.md) |
-| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/LOW-VRAM.md) |
+| เรนเดอร์ทีละช็อต ส่งภาพท้ายตอนต่อไปตอนใหม่ พักงานและซ่อมเฉพาะช็อต | NVIDIA CUDA, Tela, MiniMax H3, FFmpeg และ ffprobe [ดูวิธีตั้งค่า](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/START-HERE.md) |
+| เพิ่มเสียงจีน ขยับปาก และอัปสเกลแบบแบ่งไทล์ | Python และโมเดลเสริมตาม [เช็กลิสต์ 5 ขั้น](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/LOW-VRAM.md) |
 
 วิดีโอซีรีส์ใช้ต้นฉบับ 24 fps แล้วเพิ่มเฟรมเป็น 60 fps ในขั้นส่งออก MP4 คิวเก็บงานที่ยังไม่เสร็จ 12 งานต่อโปรไฟล์ เป้าหมาย VRAM 6–8 GB ยังอยู่ระหว่างพัฒนา
 
@@ -264,13 +271,13 @@ ComfyUI เก็บภาพที่อัปโหลดและผลลั
 
 ## สำหรับนักพัฒนา
 
-[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.34) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/TEST_PENDING.md)
+[ซอร์สตรงกับรุ่น Windows](https://github.com/chxlor1-8atb/AIGEN/tree/v0.1.0-preview.35) · [ซอร์สล่าสุดบน main](https://github.com/chxlor1-8atb/AIGEN/tree/main) · [ขอบเขตที่ยังไม่ได้ทดสอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/TEST_PENDING.md)
 
-Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.34/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
+Tela ใช้ [Business Source License 1.1](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/LICENSES/Tela-BUSL-1.1.txt) และ Tela Studio ใช้ [MIT](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/LICENSES/Tela-Studio-MIT.txt) โปรดอ่าน [ข้อกำหนดส่วนประกอบ](https://github.com/chxlor1-8atb/AIGEN/blob/v0.1.0-preview.35/THIRD_PARTY.md) และสิทธิ์ของแต่ละโมเดลก่อนเผยแพร่ผลงาน
 
 ## คู่มือซอร์สล่าสุดบน main
 
-ชุดติดตั้งและ ZIP รุ่น Preview 34 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
+ชุดติดตั้งและ ZIP รุ่น Preview 35 สร้างจากโค้ดเดียวกับรุ่นที่รวมคิว การปรับงบ VRAM และการแก้เวลาแต่ละช็อตแล้ว ดู [วิธีสร้างชุด Windows](packaging/windows/README.md)
 
 [เช็กลิสต์โมเดลและวิธีเปิดโหมดประหยัด VRAM 5 ขั้น](LOW-VRAM.md)
 
