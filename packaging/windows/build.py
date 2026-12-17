@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(here/'launcher.nsi',folder)
     subprocess.run(['makensis','-V2','launcher.nsi'],cwd=folder,check=True)
     subprocess.run(['makensis','-V2','-DBROWSER','launcher.nsi'],cwd=folder,check=True)
+    subprocess.run(['mcs','-platform:x64','-optimize+','-out:'+str(folder/'Cleanup.exe'),str(here/'Cleanup.cs')],check=True)
     shutil.copy(here/'setup.nsi',folder)
     paths = sorted(app.rglob('*'))
     with (folder/'remove.nsh').open('w',encoding='utf-8') as manifest:

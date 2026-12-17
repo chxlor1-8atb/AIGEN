@@ -23,11 +23,25 @@ SetCompressorDictSize 32
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "Thai"
 !define REGKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AIGENStudioPreview"
-VIProductVersion "0.1.0.37"
+VIProductVersion "0.1.0.38"
 VIAddVersionKey "ProductName" "AIGEN Studio"
 VIAddVersionKey "FileDescription" "AIGEN Studio Windows Setup"
-VIAddVersionKey "FileVersion" "0.1.0.37"
+VIAddVersionKey "FileVersion" "0.1.0.38"
 VIAddVersionKey "LegalCopyright" "AIGEN Studio - see bundled license notices"
+!macro CheckClosed
+  StrCmp "$INSTDIR" "$LOCALAPPDATA\Programs\AIGEN Studio" +2
+  Abort
+  IfFileExists "$INSTDIR\runtime\node.exe" 0 ready
+  check:
+  System::Call 'kernel32::CreateFileW(w "$INSTDIR\runtime\node.exe",i 0xC0000000,i 0,p 0,i 3,i 0,p 0)p.r0'
+  StrCmp $0 -1 busy
+  System::Call 'kernel32::CloseHandle(p r0)'
+  Goto ready
+  busy:
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ปิด AIGEN และรอให้งานเบื้องหลังจบ แล้วลองอีกครั้ง" /SD IDCANCEL IDRETRY check
+  Abort
+  ready:
+!macroend
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_OK "ต้องใช้ Windows 64 บิต"
@@ -40,7 +54,19 @@ Function Launch
 FunctionEnd
 Section "AIGEN Studio"
   SectionIn RO
+  !insertmacro CheckClosed
+  IfFileExists "$INSTDIR\.aigen-setup" owned
+  IfFileExists "$INSTDIR\Uninstall.exe" 0 fresh
+  IfFileExists "$INSTDIR\server.mjs" owned
+  fresh:
+  IfFileExists "$INSTDIR\*.*" 0 owned
+  MessageBox MB_OK|MB_ICONSTOP "พบโฟลเดอร์เดิมที่ไม่ทราบเจ้าของ โปรดสำรองและย้ายออกก่อนติดตั้ง" /SD IDOK
+  Abort
+  owned:
   SetOutPath "$INSTDIR"
+  FileOpen $1 "$INSTDIR\.aigen-setup" w
+  FileWrite $1 "AIGEN-Setup-v1"
+  FileClose $1
   File /r "setup-files\*.*"
   SetOutPath "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio - Browser.lnk" "$INSTDIR\AIGEN-Browser.exe" "" "$INSTDIR\AIGEN.ico"
@@ -48,7 +74,7 @@ Section "AIGEN Studio"
   CreateShortcut "$DESKTOP\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   CreateShortcut "$SMPROGRAMS\AIGEN Studio.lnk" "$INSTDIR\AIGEN.exe" "" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "DisplayName" "AIGEN Studio (Preview)"
-  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.37"
+  WriteRegStr HKCU "${REGKEY}" "DisplayVersion" "0.1.0.38"
   WriteRegStr HKCU "${REGKEY}" "DisplayIcon" "$INSTDIR\AIGEN.ico"
   WriteRegStr HKCU "${REGKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${REGKEY}" "NoModify" 1
@@ -137,13 +163,33 @@ retry:
 done:
 SectionEnd
 Section "Uninstall"
-  RMDir /r "$INSTDIR\runtime\ffmpeg"
-  RMDir /r "$INSTDIR\runtime\tela-0.5.22"
+  SetOutPath "$TEMP"
+  !insertmacro CheckClosed
+  IfSilent keep
+  MessageBox MB_YESNOCANCEL|MB_ICONQUESTION|MB_DEFBUTTON2 "ล้างข้อมูล AIGEN ทั้งหมดด้วยหรือไม่?$\r$\n$\r$\nใช่ = ลบทุกไฟล์ใน $INSTDIR รวมงาน คิว เสียง โมเดล ส่วนเสริม และโปรเจกต์ในโปรไฟล์ WebView2$\r$\nไม่ = ถอนเฉพาะโปรแกรม เก็บข้อมูลสำหรับติดตั้งใหม่$\r$\nยกเลิก = หยุดการถอน" IDYES confirm IDNO keep
+  Abort
+  confirm:
+  MessageBox MB_YESNO|MB_ICONEXCLAMATION|MB_DEFBUTTON2 "สำรองงานออกนอกโฟลเดอร์ก่อน การลบย้อนกลับไม่ได้$\r$\n$INSTDIR$\r$\n$LOCALAPPDATA\AIGEN Studio\WebView2$\r$\nยืนยันลบทั้งสองตำแหน่งหรือไม่?" IDYES purge
+  Abort
+  purge:
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\Cleanup.exe "Cleanup.exe"
+  again:
+  nsExec::ExecToLog '"$PLUGINSDIR\Cleanup.exe" "$INSTDIR"'
+  Pop $0
+  StrCmp $0 0 finish
+  MessageBox MB_RETRYCANCEL|MB_ICONSTOP "ล้างข้อมูลไม่ครบ ตรวจไฟล์ที่ล็อก สิทธิ์ และตำแหน่งติดตั้ง แล้วลองอีกครั้ง ตัวถอนยังอยู่" /SD IDCANCEL IDRETRY again
+  Abort
+  keep:
+  !include "remove.nsh"
+  Goto shortcuts
+  finish:
+  Delete "$INSTDIR\.aigen-setup"
+  shortcuts:
   Delete "$DESKTOP\AIGEN Studio.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio - Browser.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio.lnk"
   DeleteRegKey HKCU "${REGKEY}"
-  !include "remove.nsh"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

@@ -55,7 +55,7 @@ async function setupStage(name,tmp,extract){
   const runStage=async(exe,args)=>{
     console.log('Installing '+name+' · '+args[0])
     await run(exe,args,{cwd:folder,windowsHide:true,timeout:7200000,maxBuffer:32*1024*1024,
-      env:{...process.env,UV_PYTHON_INSTALL_DIR:join(root,'python'),UV_LINK_MODE:'copy',UV_NO_PROGRESS:'1',HF_HUB_DISABLE_TELEMETRY:'1'}})
+      env:{...process.env,UV_CACHE_DIR:join(root,'uv-cache'),UV_PYTHON_INSTALL_DIR:join(root,'python'),UV_LINK_MODE:'copy',UV_NO_PROGRESS:'1',HF_HUB_DISABLE_TELEMETRY:'1'}})
   }
   await extract('uv.zip')
   if(!existsSync(py))await runStage(uv,['venv','--managed-python','--python','3.10',env])
@@ -148,7 +148,7 @@ async function install(name){
     const weights=join(node,'ckpts','rife')
     await mkdir(weights,{recursive:true})
     await rename(await get(tmp,'rife49.pth'),join(weights,'rife49.pth'))
-    await exec(join(folder,'python_embeded','python.exe'),['-s','-m','pip','install','--disable-pip-version-check','--only-binary=:all:','-r',join(node,'requirements-no-cupy.txt')],folder)
+    await exec(join(folder,'python_embeded','python.exe'),['-s','-m','pip','install','--no-cache-dir','--disable-pip-version-check','--only-binary=:all:','-r',join(node,'requirements-no-cupy.txt')],folder)
     await rename(folder,target)
   }finally{await rm(tmp,{recursive:true,force:true,maxRetries:3})}
 }
