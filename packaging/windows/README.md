@@ -40,3 +40,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed. Do not distribute previous files
 ```text
 AIGEN-Setup-v1 <commit> <bytes> <sha256>
 ```
+
+หลังสร้างแพ็กเกจและพุช main แล้ว ใช้คำสั่งด้านล่างเพื่อเผยแพร่ Preview พร้อมข้อมูลอัปเดตจากไฟล์ใน Git โดยอัตโนมัติ คำสั่งนี้สร้าง Release สาธารณะทันที
+
+```sh
+python packaging/windows/publish.py "สรุปสิ่งที่เปลี่ยนในรุ่นนี้"
+```
