@@ -27,3 +27,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed. Do not distribute previous files
 ```
 
 เผยแพร่เฉพาะผลลัพธ์จากรอบที่สำเร็จใน dist-signed พร้อม SHA256SUMS.txt ระบบลงนาม Launcher ทั้งสองตัว หน้าต่าง WebView2 ตัวช่วยล้างข้อมูล ตัวถอน และ Setup ก่อนสร้างค่าแฮช ตรวจสอบผู้ลงนาม ความน่าเชื่อถือ และ RFC 3161 timestamp ทุกครั้งที่ลงนาม ตัวเลือกนี้ไม่เปลี่ยนไฟล์ Preview เดิมใน downloads และไม่รับประกันว่า SmartScreen จะไม่แสดงคำเตือน
+
+## ช่องทางอัปเดต Preview
+
+เลขรุ่นมาจาก VIProductVersion ใน setup.nsi และบันทึกลง runtime/build.txt ตอนแพ็ก ให้เพิ่มเลขท้ายใน setup.nsi และ launcher.nsi พร้อมกัน ใช้แท็ก v0.1.0-preview.N ที่ตรงกับเลขท้าย และแนบ downloads/AIGEN-Setup.exe เป็น release asset ชื่อ AIGEN-Setup.exe ก่อนเปิดเผยแพร่ พร้อม SHA256SUMS.txt สำหรับการตรวจด้วยตนเอง หาก GitHub ไม่คืนค่า digest ของ asset แอปจะหยุดอัปเดต การพุชไฟล์ขึ้น main อย่างเดียวไม่ประกาศรุ่นใหม่
+
+ตัวติดตั้งที่เริ่มด้วย /AIGENUPDATE ใช้เฉพาะการติดตั้งเดิมของบัญชีนี้ รอให้แอปปิด ข้ามส่วนเสริมและเปิดใหม่ ช่องทางนี้เชื่อถือผู้เผยแพร่บน GitHub ควรแยกช่องทางและบังคับตรวจผู้ลงนามก่อนเผยแพร่รุ่นลงนามจริง
