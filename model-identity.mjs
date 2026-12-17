@@ -1,7 +1,8 @@
 import {variants,refVariants} from './models.mjs'
 import {createHash} from 'node:crypto'
-import {open,realpath} from 'node:fs/promises'
-import {join,relative,isAbsolute,sep} from 'node:path'
+import {stageConfig} from './stage-config.mjs'
+import {open,realpath,readdir} from 'node:fs/promises'
+import {join,relative,isAbsolute,sep,dirname,basename} from 'node:path'
 import {managed,portable} from './local-runtime.mjs'
 import {locations} from './model-location.mjs'
 import {validWanFiles} from './comfy.mjs'
@@ -92,24 +93,66 @@ async function collect(files,tela,full){
   return result
 }
 
-export async function currentIdentity(input,full){
-  if(input.wanIdentity)return wanIdentity(input.wanFiles||input.wanIdentity.map(f=>f.name),full)
-  return telaIdentity(input.format,input.generator==='identity'||input.board?.generator==='identity',
-    input.telaIdentity.length===4,full)
+export async function stageIdentity(only,full){
+  const c=await stageConfig()
+  const rows=[]
+  async function add(stage,path){
+    if(!path||!isAbsolute(path))throw Error('ตรวจพาธโมเดล '+stage)
+    const name=basename(path)
+    const candidate=await sample(dirname(path),'.',name,full)
+    if(!candidate)throw Error('อ่านไฟล์โมเดลไม่ได้ · '+name)
+    rows.push({directory:stage,name,candidates:[candidate]})
+  }
+  if(!only||only==='voice'){
+    if(!isAbsolute(c.cosyModel||''))throw Error('ตรวจพาธ cosyModel')
+    const names=(await readdir(c.cosyModel)).filter(n=>/\.(pt|pth|onnx|safetensors|yaml|bin)$/i.test(n)).sort()
+    if(!names.some(n=>!n.endsWith('.yaml')))throw Error('ไม่พบไฟล์น้ำหนัก CosyVoice')
+    for(const name of names)await add('voice',join(c.cosyModel,name))
+  }
+  if(!only||only==='sync'){
+    await add('sync',c.syncConfig)
+    await add('sync',c.syncCheckpoint)
+  }
+  if(!only||only==='scale')await add('scale',c.upscaler)
+  return rows
 }
-export async function assertModelIdentity(input){
-  const original=input.wanIdentity||input.telaIdentity
-  if(!original)return
-  const actual=await currentIdentity(input)
-  const changed=actual.find((file,i)=>JSON.stringify(file)!==JSON.stringify(original[i]))
-  if(changed)throw Error('ไฟล์โมเดลเปลี่ยนหรือหายไป · '+changed.name+' · กรุณาตรวจโฟลเดอร์แล้วส่งงานใหม่')
+
+export function storedModels(input){
+  const primary=input.wanIdentity||input.telaIdentity
+  return primary&&primary.concat(input.stageIdentity||[])
+}
+
+function verify(original,actual){
+  if(JSON.stringify(original)===JSON.stringify(actual))return
+  const i=original.findIndex((file,i)=>JSON.stringify(file)!==JSON.stringify(actual[i]))
+  const changed=i<0?actual[original.length]:original[i]
+  throw Error('ไฟล์โมเดลเปลี่ยนหรือหายไป · '+changed.name+' · กรุณาตรวจโฟลเดอร์แล้วส่งงานใหม่')
+}
+export async function assertStage(input,stage){
+  if(!input.stageIdentity||stage==='image')return
+  verify(input.stageIdentity.filter(f=>f.directory===stage),await stageIdentity(stage))
+}
+
+export async function currentIdentity(input,full,includeStages=true){
+  const primary=input.wanIdentity?
+    await wanIdentity(input.wanFiles||input.wanIdentity.map(f=>f.name),full):
+    await telaIdentity(input.format,input.generator==='identity'||input.board?.generator==='identity',
+      input.telaIdentity.length===4,full)
+  if(includeStages&&input.stageIdentity)primary.push(...await stageIdentity(undefined,full))
+  return primary
+}
+export async function assertModelIdentity(input,includeStages=false){
+  const original=includeStages?storedModels(input):input.wanIdentity||input.telaIdentity
+  if(original)verify(original,await currentIdentity(input,undefined,includeStages))
 }
 
 export async function fullModelHashes(job,signal,report){
-  const original=job.wanIdentity||job.telaIdentity
+  const original=storedModels(job)
   if(!original?.length||original.some(f=>f.candidates.length!==1))
     throw Error('ต้องมีพาธที่ยืนยันได้หนึ่งตำแหน่งต่อไฟล์')
   const before=await currentIdentity(job)
+  if(original.length!==before.length||original.some((f,i)=>f.name!==before[i].name||f.directory!==before[i].directory))
+    throw Error('รายการไฟล์เปลี่ยน กรุณาตรวจโฟลเดอร์โมเดล')
   if(before.some(f=>f.candidates.length!==1))throw Error('ตรวจโฟลเดอร์โมเดลอีกครั้ง มีไฟล์หายหรือพบหลายตำแหน่ง')
   if(!job.fullHashes&&JSON.stringify(before)!==JSON.stringify(original))
     throw Error('ตัวอย่างไฟล์เปลี่ยนจากตอนเข้าคิว จึงไม่บันทึกค่าเริ่มต้น')

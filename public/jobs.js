@@ -67,7 +67,7 @@ function card(item){
     models.append(summary)
     for(const file of item.modelFiles||[]){
       const row=document.createElement('p')
-      row.textContent=file.name+' · '+(file.count===1?'มีข้อมูลตัวอย่าง':file.count?'พบหลายพาธ':'ยืนยันไฟล์ในเครื่องไม่ได้')
+      row.textContent=file.directory+' / '+file.name+' · '+(file.count===1?'มีข้อมูลตัวอย่าง':file.count?'พบหลายพาธ':'ยืนยันไฟล์ในเครื่องไม่ได้')
       models.append(row)
     }
     if(!item.modelFiles)models.append('งานเก่าไม่มีข้อมูลตัวอย่างไฟล์')

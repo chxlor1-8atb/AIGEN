@@ -9,24 +9,10 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {modelStatus} from './models.mjs'
 
-const configFile=new URL('./pipeline.local.json',import.meta.url)
+import {stageConfig} from './stage-config.mjs'
+import {assertStage} from './model-identity.mjs'
 const driver=fileURLToPath(new URL('./tools/stage.py',import.meta.url))
 const signature=bytes=>createHash('sha256').update(bytes).digest('hex')
-async function stageConfig(){
-  const config={}
-  for(const name of ['image','voice','sync','scale','reference']){
-    const file=new URL('./runtime/'+name+'/settings.json',import.meta.url)
-    const data=await readFile(file,'utf8').catch(err=>{if(err.code!=='ENOENT')throw err})
-    if(data)Object.assign(config,JSON.parse(data))
-  }
-  for(const [key,name] of [['lora','style.safetensors'],['upscaler','span.onnx']]){
-    const file=fileURLToPath(new URL('./runtime/assets/'+name,import.meta.url))
-    if(await stat(file).catch(()=>null))config[key]=file
-  }
-  const custom=await readFile(configFile,'utf8').catch(err=>{if(err.code!=='ENOENT')throw err})
-  if(custom)Object.assign(config,JSON.parse(custom.replace(/^\uFEFF/,'')))
-  return config
-}
 // Read one authorized sample at a time. Bind the queue key to the same audio
 // and transcript that will actually be used, even after replacing a library slot.
 async function getVoice(slot){
@@ -155,6 +141,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress,cool
     if(stage!=='scale')await cool()
     progress(label,undefined,stage)
     if(stage!=='scale')await waitForGpu(signal,probe)
+    await assertStage(input,stage)
     try{await runStage(c[stage+'Python'],stage,dir,args,signal,msg=>progress(msg,undefined,stage))}
     catch(err){if(signal.aborted||err.code==='GPU_OOM')throw err;throw Error(label+' ไม่สำเร็จ ตรวจไฟล์ stage-error.log ในโฟลเดอร์งาน')}
   }

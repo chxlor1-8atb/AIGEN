@@ -1352,7 +1352,7 @@ function enqueueEpisodes(auto){
         if(previousId)board.previousId=previousId
         const item=await admitEpisode({reuseDone:auto,wanSelection,expectedRevision,board,canvas:previousId&&board.generator!=='identity'?undefined:opening,ratio,seconds:board.cadence,signal},number,end)
         if(item.modelRevision&&!expectedRevision){
-          if(item.generator==='wan')wanSelection=JSON.stringify(item.modelFiles.map(file=>file.name))
+          if(item.generator==='wan')wanSelection=JSON.stringify(item.modelFiles.slice(0,3).map(file=>file.name))
           expectedRevision=item.modelRevision
           savePosition(number,previousId)
         }
