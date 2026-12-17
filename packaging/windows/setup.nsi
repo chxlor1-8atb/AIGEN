@@ -175,21 +175,45 @@ Section "Uninstall"
   InitPluginsDir
   File /oname=$PLUGINSDIR\Cleanup.exe "Cleanup.exe"
   again:
+  Delete "$PLUGINSDIR\blocked.txt"
   nsExec::ExecToLog '"$PLUGINSDIR\Cleanup.exe" "$INSTDIR"'
   Pop $0
   StrCmp $0 0 finish
-  MessageBox MB_RETRYCANCEL|MB_ICONSTOP "ล้างข้อมูลไม่ครบ ตรวจไฟล์ที่ล็อก สิทธิ์ และตำแหน่งติดตั้ง แล้วลองอีกครั้ง ตัวถอนยังอยู่" /SD IDCANCEL IDRETRY again
+  StrCpy $2 "ตรวจโฟลเดอร์และไฟล์ยืนยันการติดตั้ง"
+  IfFileExists "$PLUGINSDIR\blocked.txt" 0 prompt
+  FileOpen $1 "$PLUGINSDIR\blocked.txt" r
+  FileReadUTF16LE $1 $2
+  FileClose $1
+  prompt:
+  MessageBox MB_RETRYCANCEL|MB_ICONSTOP "$2$\r$\nล้างข้อมูลไม่ครบ ตรวจไฟล์ที่ล็อก สิทธิ์ และตำแหน่งติดตั้ง แล้วลองอีกครั้ง ตัวถอนยังอยู่" /SD IDCANCEL IDRETRY again
   Abort
   keep:
+  StrCpy $3 "keep"
   !include "remove.nsh"
   Goto shortcuts
   finish:
-  Delete "$INSTDIR\.aigen-setup"
+  StrCpy $3 "purge"
   shortcuts:
+  ClearErrors
   Delete "$DESKTOP\AIGEN Studio.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio - Browser.lnk"
   Delete "$SMPROGRAMS\AIGEN Studio.lnk"
-  DeleteRegKey HKCU "${REGKEY}"
+  IfErrors shortcutError
+  removeSelf:
   Delete "$INSTDIR\Uninstall.exe"
+  IfErrors shortcutError
+  StrCmp $3 "keep" unregister
+  removeRoot:
+  ClearErrors
+  Delete "$INSTDIR\.aigen-setup"
   RMDir "$INSTDIR"
+  IfErrors 0 unregister
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "ยังลบโฟลเดอร์ $INSTDIR ไม่ได้ ปิดหน้าต่างที่ใช้โฟลเดอร์นี้แล้วลองใหม่ หากยกเลิกให้ตรวจไฟล์ที่เหลือก่อนติดตั้งใหม่" /SD IDCANCEL IDRETRY removeRoot
+  SetErrorLevel 1
+  Goto unregister
+  shortcutError:
+  MessageBox MB_RETRYCANCEL|MB_ICONSTOP "ลบทางลัดหรือตัวถอนไม่ครบ ตรวจสิทธิ์และไฟล์ที่เปิดอยู่แล้วลองใหม่" /SD IDCANCEL IDRETRY shortcuts
+  Abort
+  unregister:
+  DeleteRegKey HKCU "${REGKEY}"
 SectionEnd
