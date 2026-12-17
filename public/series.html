@@ -268,6 +268,9 @@
   <div class="bar"><b>คิวเรนเดอร์</b><button id="refreshJobs">รีเฟรช</button></div>
   <small>คิวทำทีละตอน ปิดหน้าต่างได้เมื่อเพิ่มงานแล้ว หากเซิร์ฟเวอร์เริ่มใหม่ ให้กดทำต่อจากชุดล่าสุดที่ตรวจผ่าน</small>
   <div class="plan">
+   <label for="heatLimit">พักเมื่อ GPU ร้อนถึง</label>
+   <select id="heatLimit"><option value="0">ปิด</option><option value="75">75 °C</option><option value="80">80 °C</option><option value="85">85 °C</option></select>
+   <small>ตรวจการ์ด NVIDIA ทุกใบก่อนเริ่มชุดเรนเดอร์และขั้น AI ของคิวใหม่ รอให้เย็นลง 5 °C หากอ่านค่าไม่ได้ 3 ครั้ง งานจะหยุดให้ตรวจสอบ</small>
    <label class="check"><input id="pipeline" type="checkbox" disabled> โหมด 5 ขั้น · ประหยัด VRAM (ทดลอง)</label>
    <small>ชุดแนะนำ · Qwen 2.5 7B → Tela H3 หรือ Wan → CosyVoice 3 และ LatentSync → SPAN บน CPU</small>
    <small id="pipelineHint"></small>

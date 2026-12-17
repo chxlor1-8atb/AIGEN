@@ -114,7 +114,7 @@ async function split(work,shots,plan,audio,signal){
   return parts
 }
 
-export async function processEpisode({job,dir,input,signal,commit,progress},{render=renderTela,inspect=modelStatus}={}){
+export async function processEpisode({job,dir,input,signal,commit,progress,cool=async()=>{}},{render=renderTela,inspect=modelStatus}={}){
   const {board,plan,format}=input
   const wan=board.generator==='wan'
   const identity=board.generator==='identity'
@@ -163,7 +163,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
   let adaptiveCap=job.adaptiveCap
   try{
     if(!wan||board.pipeline)await releaseWan()
-    const finishPipeline=board.pipeline?await preparePipeline({dir,job,input,signal,commit,progress},hashClip):null
+    const finishPipeline=board.pipeline?await preparePipeline({dir,job,input,signal,commit,progress,cool},hashClip):null
     while(repair||job.hashes.length<shots.length){
       signal.throwIfAborted()
       const start=repair?job.repair:job.hashes.length
@@ -174,6 +174,7 @@ export async function processEpisode({job,dir,input,signal,commit,progress},{ren
       if(start)await frame(clip(start-1),shots[start-1].frames-1,join(work,'source.png'),signal)
       else if(input.image&&(!identity||job.previousId))await writeFile(join(work,'source.png'),input.image)
       await releaseWriter()
+      await cool()
       const info=wan?{formats:[format]}:board.pipeline?await waitForGpu(signal,profile):await profile()
       if(info.telaIssue||!info.formats.includes(format)||(picture.audio&&!info.audioVae))
         throw Error(info.telaIssue||'ตรวจโมเดลและ GPU ด้วย tela doctor แล้วทำต่อ')

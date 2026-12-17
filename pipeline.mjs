@@ -138,7 +138,7 @@ async function runStage(python,stage,dir,args,signal,notify){
 }
 
 // Each Python invocation owns one model. execute resolves only after process close.
-export async function preparePipeline({dir,job,input,signal,commit,progress},hashFile){
+export async function preparePipeline({dir,job,input,signal,commit,progress,cool},hashFile){
   const c=await config(!!input.image||!!job['scene.png'],!!input.voices,!!job['dialogue.json']||!!input.board.dialogue?.every(line=>line.zh&&line.th)),{board,plan}=input
   const path=name=>join(dir,name)
   // Python stages only need CUDA memory, not an installed FL2VA checkpoint.
@@ -152,6 +152,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
     return {vramFreeMiB:info.vramFreeMiB}
   }
   const run=async(stage,label,...args)=>{
+    if(stage!=='scale')await cool()
     progress(label,undefined,stage)
     if(stage!=='scale')await waitForGpu(signal,probe)
     try{await runStage(c[stage+'Python'],stage,dir,args,signal,msg=>progress(msg,undefined,stage))}
@@ -172,6 +173,7 @@ export async function preparePipeline({dir,job,input,signal,commit,progress},has
       await writeFile(file,JSON.stringify(board.dialogue))
       return
     }
+    await cool()
     progress('1/5 · เขียนบทจีนและไทย',undefined,'writer')
     await waitForGpu(signal,probe)
     await writeFile(file,JSON.stringify(await script(board,signal)))

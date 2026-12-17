@@ -57,6 +57,7 @@ function card(item){
   }
   if(item.series)add('small',item.series+' · '+id.slice(0,6))
   add('b','ตอน '+episode+' · '+timecode(seconds)+' · '+labels[status])
+  if(item.heatLimit)add('small','พักที่ '+item.heatLimit+' °C · ทำต่อที่ '+(item.heatLimit-5)+' °C')
   if(status==='running'){
     add('small','').dataset.usage=''
     showUsage(box,item.live)

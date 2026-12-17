@@ -1,3 +1,5 @@
+import {setTimeout as delay} from 'node:timers/promises'
+import {promisify} from 'node:util'
 import {join} from 'node:path'
 import {statfs,opendir,lstat} from 'node:fs/promises'
 import {execFile} from 'node:child_process'
@@ -99,4 +101,31 @@ export async function endSnapshot(dir,completed=false){
   row.vramMiB=await new Promise(resolve=>execFile('nvidia-smi',['--query-gpu=memory.used','--format=csv,noheader,nounits'],
     {timeout:2000,windowsHide:true},(err,out)=>resolve(!err&&/^\d+$/.test(out.trim())?Number(out.trim()):null)))
   return row
+}
+
+// Read all visible NVIDIA cards. The busiest card need not be device zero.
+const query=promisify(execFile)
+export async function waitForCooling(limit,signal,progress){
+  if(![75,80,85].includes(limit))return
+  let cooling=false,misses=0
+  for(;;){
+    signal.throwIfAborted()
+    let readings=[]
+    try{
+      const {stdout}=await query('nvidia-smi',['--query-gpu=temperature.gpu','--format=csv,noheader,nounits'],
+        {windowsHide:true,timeout:3000,signal})
+      readings=stdout.trim().split(/\s+/).map(n=>/^\d+$/.test(n)?Number(n):NaN)
+    }catch{signal.throwIfAborted()}
+    if(!readings.length||readings.some(n=>!Number.isFinite(n))){
+      if(++misses>=3)throw Error('อ่านอุณหภูมิ GPU ไม่ได้ ตรวจ nvidia-smi แล้วกดทำต่อ')
+      progress('รอข้อมูลอุณหภูมิ GPU · '+misses+' / 3',undefined,'cooldown')
+    }else{
+      misses=0
+      const hottest=Math.max(...readings)
+      if(cooling?hottest<=limit-5:hottest<limit)return
+      cooling=true
+      progress('พักระบายความร้อน · GPU '+hottest+' °C · ทำต่อที่ '+(limit-5)+' °C',undefined,'cooldown')
+    }
+    await delay(5000,undefined,{signal})
+  }
 }
